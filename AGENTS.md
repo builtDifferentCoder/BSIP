@@ -15,10 +15,9 @@ Before any task, read context/00-README.md and the files it points to for that t
 
 ## Commands
 
-Fill these in after scaffolding.
-
-- Install dependencies — pending
-- Start local development — pending
-- Build, lint, typecheck and test — pending
+- Install dependencies — `pnpm install`
+- Start local development — `pnpm dev`
+- Check and build — `pnpm lint`, `pnpm typecheck`, `pnpm test`, `pnpm build`
+- Serve the production build — `pnpm start`
 
 When you change behaviour, update the matching context file in the same change.

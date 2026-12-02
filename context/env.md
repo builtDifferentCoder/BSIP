@@ -1,6 +1,6 @@
 # Environment variables
 
-Only `src/lib/env.ts` reads environment variables. Client components consume derived public configuration from `src/config/site.ts`. Keep server-only values out of client bundles and version control. Examples for credentials are placeholders. Phase 1 runs with browser mocks and no server credentials. Rows marked Phase 1 remain applicable in later phases where relevant.
+Only `src/lib/env.ts` reads environment variables. Server consumers import `serverEnv` from the guarded `src/lib/env.server.ts` entry point. Client components consume derived public configuration from `src/config/site.ts`. Keep server-only values out of client bundles and version control. Copy `.env.example` to `.env.local` for local development. Examples for credentials are placeholders. Phase 1 runs with browser mocks and no server credentials. Rows marked Phase 1 remain applicable in later phases where relevant.
 
 | Variable | Visibility | Example | Controls | First phase |
 |---|---|---|---|---|

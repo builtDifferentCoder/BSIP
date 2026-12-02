@@ -1,0 +1,128 @@
+import { z } from 'zod';
+
+const text = z.string().trim().min(1);
+const integer = z.coerce.number().int();
+const boolean = z.stringbool({ truthy: ['true', '1'], falsy: ['false', '0'] });
+const csv = text.transform((value) => [...new Set(value.split(',').map((item) => item.trim().toLowerCase()))]);
+
+function blankAsUndefined<T extends z.ZodType>(schema: T) {
+  return z.preprocess((value) => value === '' ? undefined : value, schema);
+}
+
+export const publicEnvSchema = z.object({
+  NEXT_PUBLIC_APP_URL: z.httpUrl().default('http://localhost:3000'),
+  NEXT_PUBLIC_APP_NAME: text.default('Online Application Form'),
+  NEXT_PUBLIC_AGENCY_NAME: text.default('Explore Talent Testing & Exam Agency (ETTA)'),
+  NEXT_PUBLIC_AGENCY_ADDRESS: text.default('Gulbela Stop, Main Charsadda Road, Peshawar'),
+  NEXT_PUBLIC_CLIENT_ORG_NAME: text.default('Bureau of Aircraft Safety and Investigation Pakistan'),
+  NEXT_PUBLIC_CLIENT_ORG_SHORT: text.default('BASIP'),
+  NEXT_PUBLIC_CONTACT_PHONE: text.default('0302-6425344'),
+  NEXT_PUBLIC_CONTACT_WEBSITE: z.httpUrl().default('https://www.ettapk.com'),
+  NEXT_PUBLIC_RECRUITMENT_YEAR: integer.min(1980).max(9999).default(2026),
+  NEXT_PUBLIC_FEE_PER_POST: integer.nonnegative().default(1500),
+  NEXT_PUBLIC_CURRENCY_LABEL: text.default('Rs.'),
+  NEXT_PUBLIC_CLOSING_DATE: z.union([z.iso.date(), z.literal('')]).default(''),
+  NEXT_PUBLIC_AGE_MIN: integer.nonnegative().default(18),
+  NEXT_PUBLIC_AGE_MAX: integer.nonnegative().default(25),
+  NEXT_PUBLIC_MAX_UPLOAD_MB: z.coerce.number().positive().default(5),
+  NEXT_PUBLIC_ALLOWED_UPLOAD_TYPES: z.preprocess((value) => value ?? '.jpg,.jpeg,.png,.pdf', csv.pipe(z.array(z.string().regex(/^\.[a-z0-9]+$/)).min(1))),
+  NEXT_PUBLIC_VOUCHER_PREFIX: text.default('1BILL-ETTA-'),
+  NEXT_PUBLIC_APPLICATION_PREFIX: text.default('BASIP-2026-'),
+  NEXT_PUBLIC_PAYMENT_METHODS: z.preprocess((value) => value ?? '1bill,jazzcash', csv.pipe(z.array(z.enum(['1bill', 'jazzcash'])).min(1))),
+  NEXT_PUBLIC_APPLICATIONS_OPEN: boolean.default(true),
+  NEXT_PUBLIC_USE_MOCK_API: boolean.default(true),
+  NEXT_PUBLIC_ENABLE_STYLEGUIDE: boolean.default(false),
+  NEXT_PUBLIC_CLOUDINARY_CLOUD_NAME: blankAsUndefined(text.optional()),
+}).refine((env) => env.NEXT_PUBLIC_AGE_MAX >= env.NEXT_PUBLIC_AGE_MIN, {
+  path: ['NEXT_PUBLIC_AGE_MAX'],
+  message: 'Must be greater than or equal to NEXT_PUBLIC_AGE_MIN',
+}).refine((env) => env.NEXT_PUBLIC_USE_MOCK_API || Boolean(env.NEXT_PUBLIC_CLOUDINARY_CLOUD_NAME), {
+  path: ['NEXT_PUBLIC_CLOUDINARY_CLOUD_NAME'],
+  message: 'Required when mock services are disabled',
+});
+
+function readEnv<T extends z.ZodType>(schema: T, values: Record<string, string | undefined>, scope: string): z.output<T> {
+  const result = schema.safeParse(values);
+  if (!result.success) {
+    const details = result.error.issues.map((issue) => {
+      const key = String(issue.path[0]);
+      const missing = values[key] === undefined;
+      return `- ${key}: ${missing && issue.code === 'invalid_type' ? 'Required' : issue.message}`;
+    });
+    throw new Error(`Invalid ${scope} configuration:\n${details.join('\n')}`);
+  }
+  return result.data;
+}
+
+// Keep each access explicit so Next.js replaces it in the browser build.
+export const publicEnv = readEnv(publicEnvSchema, {
+  NEXT_PUBLIC_APP_URL: process.env.NEXT_PUBLIC_APP_URL,
+  NEXT_PUBLIC_APP_NAME: process.env.NEXT_PUBLIC_APP_NAME,
+  NEXT_PUBLIC_AGENCY_NAME: process.env.NEXT_PUBLIC_AGENCY_NAME,
+  NEXT_PUBLIC_AGENCY_ADDRESS: process.env.NEXT_PUBLIC_AGENCY_ADDRESS,
+  NEXT_PUBLIC_CLIENT_ORG_NAME: process.env.NEXT_PUBLIC_CLIENT_ORG_NAME,
+  NEXT_PUBLIC_CLIENT_ORG_SHORT: process.env.NEXT_PUBLIC_CLIENT_ORG_SHORT,
+  NEXT_PUBLIC_CONTACT_PHONE: process.env.NEXT_PUBLIC_CONTACT_PHONE,
+  NEXT_PUBLIC_CONTACT_WEBSITE: process.env.NEXT_PUBLIC_CONTACT_WEBSITE,
+  NEXT_PUBLIC_RECRUITMENT_YEAR: process.env.NEXT_PUBLIC_RECRUITMENT_YEAR,
+  NEXT_PUBLIC_FEE_PER_POST: process.env.NEXT_PUBLIC_FEE_PER_POST,
+  NEXT_PUBLIC_CURRENCY_LABEL: process.env.NEXT_PUBLIC_CURRENCY_LABEL,
+  NEXT_PUBLIC_CLOSING_DATE: process.env.NEXT_PUBLIC_CLOSING_DATE,
+  NEXT_PUBLIC_AGE_MIN: process.env.NEXT_PUBLIC_AGE_MIN,
+  NEXT_PUBLIC_AGE_MAX: process.env.NEXT_PUBLIC_AGE_MAX,
+  NEXT_PUBLIC_MAX_UPLOAD_MB: process.env.NEXT_PUBLIC_MAX_UPLOAD_MB,
+  NEXT_PUBLIC_ALLOWED_UPLOAD_TYPES: process.env.NEXT_PUBLIC_ALLOWED_UPLOAD_TYPES,
+  NEXT_PUBLIC_VOUCHER_PREFIX: process.env.NEXT_PUBLIC_VOUCHER_PREFIX,
+  NEXT_PUBLIC_APPLICATION_PREFIX: process.env.NEXT_PUBLIC_APPLICATION_PREFIX,
+  NEXT_PUBLIC_PAYMENT_METHODS: process.env.NEXT_PUBLIC_PAYMENT_METHODS,
+  NEXT_PUBLIC_APPLICATIONS_OPEN: process.env.NEXT_PUBLIC_APPLICATIONS_OPEN,
+  NEXT_PUBLIC_USE_MOCK_API: process.env.NEXT_PUBLIC_USE_MOCK_API,
+  NEXT_PUBLIC_ENABLE_STYLEGUIDE: process.env.NEXT_PUBLIC_ENABLE_STYLEGUIDE,
+  NEXT_PUBLIC_CLOUDINARY_CLOUD_NAME: process.env.NEXT_PUBLIC_CLOUDINARY_CLOUD_NAME,
+}, 'public');
+
+// The guarded env.server entry point is the only caller.
+export function loadServerEnv() {
+  if (typeof window !== 'undefined') throw new Error('Server configuration is only available on the server.');
+
+  const postgresUrl = z.url({ protocol: /^postgres(ql)?$/ });
+  const requiredServerEnvSchema = z.object({
+    DATABASE_URL: postgresUrl,
+    DATABASE_URL_UNPOOLED: postgresUrl,
+    JWT_SECRET: z.string().min(32),
+    JWT_EXPIRES_IN: text.regex(/^\d+[smhdw]$/).default('7d'),
+    AUTH_COOKIE_NAME: text.default('basip_session'),
+    BCRYPT_ROUNDS: integer.min(4).max(31).default(12),
+    CLOUDINARY_API_KEY: text,
+    CLOUDINARY_API_SECRET: text,
+    CLOUDINARY_UPLOAD_FOLDER: text.default('basip/applications'),
+    ADMIN_SEED_EMAIL: z.email(),
+    ADMIN_SEED_PASSWORD: z.string().min(8),
+  });
+
+  const mockServerEnvSchema = requiredServerEnvSchema.partial({
+    DATABASE_URL: true,
+    DATABASE_URL_UNPOOLED: true,
+    JWT_SECRET: true,
+    CLOUDINARY_API_KEY: true,
+    CLOUDINARY_API_SECRET: true,
+    ADMIN_SEED_EMAIL: true,
+    ADMIN_SEED_PASSWORD: true,
+  });
+
+  const values = {
+    DATABASE_URL: process.env.DATABASE_URL || undefined,
+    DATABASE_URL_UNPOOLED: process.env.DATABASE_URL_UNPOOLED || undefined,
+    JWT_SECRET: process.env.JWT_SECRET || undefined,
+    JWT_EXPIRES_IN: process.env.JWT_EXPIRES_IN || undefined,
+    AUTH_COOKIE_NAME: process.env.AUTH_COOKIE_NAME || undefined,
+    BCRYPT_ROUNDS: process.env.BCRYPT_ROUNDS || undefined,
+    CLOUDINARY_API_KEY: process.env.CLOUDINARY_API_KEY || undefined,
+    CLOUDINARY_API_SECRET: process.env.CLOUDINARY_API_SECRET || undefined,
+    CLOUDINARY_UPLOAD_FOLDER: process.env.CLOUDINARY_UPLOAD_FOLDER || undefined,
+    ADMIN_SEED_EMAIL: process.env.ADMIN_SEED_EMAIL || undefined,
+    ADMIN_SEED_PASSWORD: process.env.ADMIN_SEED_PASSWORD || undefined,
+  };
+  const schema = publicEnv.NEXT_PUBLIC_USE_MOCK_API ? mockServerEnvSchema : requiredServerEnvSchema;
+  return readEnv(schema, values, 'server');
+}

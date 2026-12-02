@@ -12,3 +12,8 @@ These decisions are accepted for the indicated phase. Record any new dependency 
 | 006 | Drizzle ORM in Phase 2 | Define and migrate the Neon schema in TypeScript. |
 | 007 | jose for JWT in Phase 2 | Use the same token library for signing and verification. |
 | 008 | Native `<select>` controls on mobile | Preserve platform keyboard, touch and assistive-technology behaviour. |
+| 009 | Next.js, React, React DOM and their TypeScript types | Provide the App Router runtime, rendering and strict type checking. |
+| 010 | PostCSS, Tailwind's PostCSS plugin, ESLint and eslint-config-next | Compile Tailwind v4 and check Next.js and TypeScript conventions with the framework's flat config. |
+| 011 | Lucide React | Use a consistent set of small, meaningful icons across primitives. |
+| 012 | Vitest | Run focused tests for pure configuration and form rules on Node. |
+| 013 | server-only | Mark the server configuration entry point as unavailable to client components. |
