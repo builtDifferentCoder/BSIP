@@ -8,6 +8,9 @@ Only `src/lib/env.ts` reads environment variables. Server consumers import `serv
 | `NEXT_PUBLIC_APP_NAME` | Public | `Online Application Form` | Portal title | 1 |
 | `NEXT_PUBLIC_AGENCY_NAME` | Public | `Explore Talent Testing & Exam Agency (ETTA)` | Agency display name | 1 |
 | `NEXT_PUBLIC_AGENCY_ADDRESS` | Public | `Gulbela Stop, Main Charsadda Road, Peshawar` | Footer address | 1 |
+| `NEXT_PUBLIC_FOOTER_CREDIT` | Public | `Developed by ETTA — Explore Talent Testing & Exam Agency (Pvt.) Ltd.` | Footer attribution before the agency address | 1 |
+| `NEXT_PUBLIC_NOTICE_TITLE` | Public | Empty or `SAMPLE v10 — for testing the flow only.` | Optional bold text at the start of the notice | 1 |
+| `NEXT_PUBLIC_NOTICE_TEXT` | Public | Empty or configured notice copy | Notice bar body. An empty value hides the bar. | 1 |
 | `NEXT_PUBLIC_CLIENT_ORG_NAME` | Public | `Bureau of Aircraft Safety and Investigation Pakistan` | Client organisation name | 1 |
 | `NEXT_PUBLIC_CLIENT_ORG_SHORT` | Public | `BASIP` | Client organisation abbreviation | 1 |
 | `NEXT_PUBLIC_CONTACT_PHONE` | Public | `0302-6425344` | Recruitment helpline | 1 |
@@ -23,7 +26,7 @@ Only `src/lib/env.ts` reads environment variables. Server consumers import `serv
 | `NEXT_PUBLIC_VOUCHER_PREFIX` | Public | `1BILL-ETTA-` | Voucher number prefix | 1 |
 | `NEXT_PUBLIC_APPLICATION_PREFIX` | Public | `BASIP-2026-` | Application number prefix | 1 |
 | `NEXT_PUBLIC_PAYMENT_METHODS` | Public | `1bill,jazzcash` | Available methods in display order | 1 |
-| `NEXT_PUBLIC_APPLICATIONS_OPEN` | Public | `true` | Enables entry into the application wizard | 1 |
+| `NEXT_PUBLIC_APPLICATIONS_OPEN` | Public | `true` | Enables the single-page application | 1 |
 | `NEXT_PUBLIC_USE_MOCK_API` | Public | `true` | Selects browser mocks in Phase 1. Set false when switching to the Phase 2 backend. | 1 |
 | `NEXT_PUBLIC_ENABLE_STYLEGUIDE` | Public | `true` | Exposes the private development route when enabled. Set false in production. | 1 |
 | `NEXT_PUBLIC_CLOUDINARY_CLOUD_NAME` | Public | `etta-recruitment` | Cloudinary cloud name used by the upload client | 2 |

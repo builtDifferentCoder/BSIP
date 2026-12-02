@@ -8,7 +8,7 @@ Before any task, read context/00-README.md and the files it points to for that t
 
 - Use strict TypeScript. Never use `any`.
 - Read configurable values through `src/lib/env.ts`. Never read `process.env` elsewhere. Do not hardcode URLs, fees, dates, contact details or secrets.
-- Follow `context/design.md` exactly.
+- The visual design must match `context/reference/BASIP_Online_Application_Form_SAMPLE_v10.html` exactly. If a later instruction conflicts with the sample's look or layout, the sample wins. Ask before deviating.
 - Record the reason for any new dependency in `context/decisions.md` before adding it.
 - Write business rules as pure functions with tests.
 - Keep `context/reference/BASIP_Online_Application_Form_SAMPLE_v10.html` untouched.

@@ -1,6 +1,6 @@
 # Application form specification
 
-The sections below follow the displayed order in v10. [Eligibility rules](eligibility-rules.md) gives exact blocking and advisory conditions and messages. [Open questions](open-questions.md) records intentional changes and inconsistencies.
+The application is one page at `/apply`. Render the seven numbered cards together in v10 order. The first five are visible together. Payment stays hidden until eligibility permits payment. Declaration & Submit stays hidden until demo payment is recorded. Preserve the reference’s field order, labels, hints, placeholders and button text verbatim. Interpolate recruitment values from configuration. [Eligibility rules](eligibility-rules.md) gives exact blocking and advisory conditions and messages. [Open questions](open-questions.md) records intentional changes and inconsistencies.
 
 Unless marked otherwise, text inputs are optional, trimmed for presence checks and have no sample pattern or length restriction. “Required” means the sample eligibility or submission handler checks it, unless a row explicitly describes a label-only requirement. Image/PDF uploads accept `.jpg,.jpeg,.png,.pdf`. The Step 4 hint advertises a 5 MB per-file limit. The sample does not check size or inspect content. The portal enforces the configured type and size limits. Uploads are single-file unless marked multiple.
 
@@ -20,7 +20,7 @@ All fields show for every candidate except the district detail field.
 | CNIC — back | Image/PDF file | Required |
 | Gender | Select with a blank initial choice, then Male, Female, Transgender | Required |
 | Mobile number | Telephone input with numeric keypad, maximum 11 characters | Required. Exactly 11 digits starting with 03. |
-| Email (optional) | Email with email autocomplete | Optional. Use email validation when entered. The sample eligibility handler does not check it. |
+| Email (optional) | Email with email autocomplete | Optional. Use the native email input. The sample eligibility handler does not check it. |
 | House no. | Text | Required |
 | Street no. | Text | Optional |
 | Tehsil / suburb | Text | Required |
@@ -45,7 +45,7 @@ Each post is an independent checkbox. At least one is needed for eligibility. �
 
 - When one or more posts are selected → show the count, each selected label with fee, skill test, advertised education and technical licence category if present, and the total. Calculate the total from the configured per-post fee × count, and derive the examples for two and three posts from that same fee.
 - When no post is selected → hide the selected-post summary and all conditional Step 3 blocks. The post-specific walkthrough starts after at least one is selected.
-- When posts change → recompute Step 3 options and requirements, and reset all eligibility, payment and declaration state. Prompt for confirmation before clearing filled answers that cease to apply. The sample rebuilds the qualification choices, technical radios and office table.
+- When posts change → recompute Step 3 options and requirements, and reset all eligibility, payment and declaration state. Rebuild the qualification choices, technical radios and office table as in the sample.
 
 ## 3. Post-Specific Requirements
 
@@ -65,7 +65,7 @@ Show each applicable block once. Combine visibility across selected groups.
 - When posts are selected → show the required “Qualification relevant to this post” select. Use the union of `eduOptions` in catalogue order, preserving the first appearance of each option and beginning with “— Select your qualification —”. Before a post is selected the prompt is “— Select a post first —”.
 - When “Others — specify” (value `others`) is selected → show and require the text field “Please specify your qualification”. Otherwise test the choice against each selected post.
 - When the relevant qualification changes → update the first academic row's read-only “Qualification” label. When Others is selected, use the entered qualification or the option label if still blank.
-- When “+ Add another qualification” is used → append an optional row with “Qualification” as a level select (ordered levels in the appendix, Matric initially selected). When “Other” is selected in that row → show a “Specify” text field. The wizard permits removing any extra row.
+- When “+ Add another qualification” is used → append an optional row with “Qualification” as a level select (ordered levels in the appendix, Matric initially selected). When “Other” is selected in that row → show a “Specify” text field.
 
 | Column, left to right | Input | Validation |
 |---|---|---|
@@ -88,7 +88,7 @@ Show each applicable block once. Combine visibility across selected groups.
 
 - When the optional “I am a PCAA licence holder.” checkbox is checked → show “PCAA licence number” (text) and “My licence is valid & PCAA certified.” (checkbox). Both are checked for eligibility when the technical qualification is a non-None selection. An unchecked validity box fails eligibility.
 - When validity is checked for a holder → show “Licence photograph” and “Valid-upto photograph” (image/PDF files), both required in the applicable eligibility branch.
-- When holder is unchecked → hide number, validity and both files. The sample resets validity only. The wizard clears all dependent fields.
+- When holder is unchecked → hide number, validity and both files. Reset the validity checkbox as in the sample.
 
 ### Technical Experience — Aviation Maintenance / Engineering Field
 
@@ -96,7 +96,7 @@ Show four panels, “Organisation 01” to “Organisation 04”. At least one m
 
 - When an organisation is named → require its certificate on its letterhead signed by Head of HR. The sample does not validate sector or individual rows.
 - When “+ Add another aircraft / helicopter row” is used → append a row inside that organisation with “Aircraft / Helicopter Type” (text), “Years” (number, min 0, step 0.5) and “Months” (integer, 0–11).
-- When row durations change → update “Total technical experience: {total} years”, combining years + months ÷ 12 across all rows and rounding to the nearest tenth. The wizard displays one decimal. Apply no threshold.
+- When row durations change → update “Total technical experience: {total} years”, combining years + months ÷ 12 across all rows and rounding to the nearest tenth. Apply no threshold.
 
 ### Air Traffic Controller Assistant Experience
 
@@ -114,8 +114,8 @@ Show three fixed panels in appendix order, each with “No. of years” (number,
 
 Show nine optional checkboxes in appendix order.
 
-- When a course is ticked → show “Training institute” (optional text) and “Certificate” (required image/PDF file) in the wizard. The sample displays controls whether ticked or not.
-- When a ticked course starts with Other → also show and require “Specify the course” (text).
+- Always show “Training institute” (optional text) and “Certificate” (image/PDF file) for each course. When ticked → require its certificate.
+- For courses starting with Other, show “Specify the course” (text) beside the label. Require it when the corresponding box is ticked.
 
 ### Additional Information — Investigations (if any)
 
@@ -128,7 +128,7 @@ Each of the five appendix categories has an optional “Number of investigations
 
 - When the Office block is visible → show ordered rows from the appendix. When an IT post is selected → insert Networking and Hardware speciality as shown there.
 - When a row is displayed → offer optional Self and Trained radios, with neither selected initially. Any Other Software row also shows “Specify software” (optional text).
-- When Trained is selected → show and require “Qualification Certificate (if trained)” (image/PDF file) in the wizard. The sample shows the upload for every row and only checks it for Trained.
+- Show “Qualification Certificate (if trained)” (image/PDF file) for every row. Require it only when Trained is selected.
 
 ### Driving Licence
 
@@ -138,7 +138,7 @@ Each of the five appendix categories has an optional “Number of investigations
 
 Start with three rows. Columns are “Organisation / Institution” (text), “Designation / Post” (text), “From” and “To” (integer year inputs, minimum 1980, sample maximum recruitment year 2026), and “Years” (editable number, min 0, step 0.5). No individual column is checked for presence.
 
-- When “+ Add another experience row” is used → append a blank row. The wizard also supports removing rows.
+- When “+ Add another experience row” is used → append a blank row.
 - When both years parse and To ≥ From → set Years to To minus From. Otherwise the sample leaves the previous value intact. Editing Years directly remains possible.
 - When any row's years change → show “Total experience: {total} years”, summing positive Years values and rounding to the nearest tenth.
 - When a medical or HF post is selected → require a rounded total above zero and a Step 4 experience certificate. For other groups with this table visible, entries are optional.
@@ -150,25 +150,25 @@ Start with three rows. Columns are “Organisation / Institution” (text), “D
 | Academic degrees / result cards | Multiple image/PDF files | At least one required, independently of the first academic row certificate. |
 | Experience certificate(s) | Multiple image/PDF files | Mark required when any selected catalogue post advertises experience (`exp > 0`). Eligibility checks this upload for medical and HF. See open questions for technical-only selections. |
 
-Show the note that the photograph, both CNIC sides and domicile scan are attached in Step 1. The wizard also shows a read-only checklist covering all steps with missing required items linked to their step.
+Show the note that the photograph, both CNIC sides and domicile scan are attached in Step 1.
 
 ## 5. Check Eligibility
 
-The sample button “Check My Eligibility” runs the rules in [eligibility-rules.md](eligibility-rules.md). Show incomplete items, reasons for ineligibility, warnings with permission to proceed, or success. Payment becomes available only after eligibility with or without warnings. The wizard links issues to their fields.
+The sample button “Check My Eligibility” runs the rules in [eligibility-rules.md](eligibility-rules.md). Show incomplete items, reasons for ineligibility, warnings with permission to proceed, or success. Payment becomes available only after eligibility with or without warnings.
 
 ## 6. Payment
 
-- When eligible → show the total fee, “Screening test fee — non-refundable”, per-post fee, “Your 1Bill voucher number” and the configured methods. The sample uses its configured prefix followed by a random six-digit number on each eligibility pass. The wizard keeps that voucher for the pass and offers a copy button.
+- When eligible → show the total fee, “Screening test fee — non-refundable”, per-post fee, “Your 1Bill voucher number” and the configured methods. The sample uses its configured prefix followed by a random six-digit number on each eligibility pass. Keep the voucher until the eligibility result is invalidated or checked again.
 - Payment method is a radio group, with “1Bill voucher — pay at bank / agent” (`1bill`, selected by default) and “JazzCash — pay online now (wallet / card)” (`jazzcash`). Display methods in configured order.
-- When “I Have Paid / Pay Now (demo)” is pressed → mark the method as recorded and reveal declaration. For JazzCash the sample says “Payment recorded (demo) — JazzCash online. In the live form this opens the JazzCash checkout.” For 1Bill it says “Voucher noted (demo) — pay the 1Bill voucher at any bank / JazzCash / EasyPaisa agent, then your fee status turns to Paid automatically.” The wizard records pending confirmation.
+- When “I Have Paid / Pay Now (demo)” is pressed → mark the method as recorded and reveal declaration. For JazzCash the sample says “Payment recorded (demo) — JazzCash online. In the live form this opens the JazzCash checkout.” For 1Bill it says “Voucher noted (demo) — pay the 1Bill voucher at any bank / JazzCash / EasyPaisa agent, then your fee status turns to Paid automatically.” Payment remains a browser-only demonstration.
 
 ## 7. Declaration & Submit
 
 Show the scrollable 19 terms in appendix order. In the portal, interpolate the configured fee in Term 19. The required checkbox reads “I have read and agree to the terms & conditions of the advertisement, and I declare that all information and documents given above are true and correct.”
 
 - When payment is recorded and agreement checked → enable “Submit Application”. The sample alerts “Please complete the payment step first.” or “Please tick the agreement to the terms & conditions.” if submission is attempted without either condition.
-- When submitted → generate an application number from the configured prefix. The sample appends a random four-digit number. Show the application number, name, selected posts and count, CNIC, total fee and method, voucher and effective district / domicile. The wizard masks CNIC except the last four digits, clears the draft after saving, and adds Print / Save as PDF and dashboard navigation.
-- The sample exposes “Download Excel (CSV) — all selected posts” from its in-memory submission and “Fill Another Application” reloads the page. CSV export belongs to Phase 3. The sample writes a UTF-8 CSV with a BOM, one header and one application row. It exports candidate and post data, entered qualification and experience rows, category and course details where applicable, payment and declaration data, and UTC submission date, without attachment contents.
+- When submitted → generate an application number from the configured prefix. The sample appends a random four-digit number. Show the application number, name, selected posts and count, CNIC, total fee and method, voucher and effective district / domicile. The sample summary is browser-only and clears on reload.
+- “Fill Another Application” reloads the page. The original sample also exposes “Download Excel (CSV) — all selected posts” from its in-memory submission. CSV export belongs to Phase 3. The sample writes a UTF-8 CSV with a BOM, one header and one application row. It exports candidate and post data, entered qualification and experience rows, category and course details where applicable, payment and declaration data, and UTC submission date, without attachment contents.
 
 ## Appendices
 

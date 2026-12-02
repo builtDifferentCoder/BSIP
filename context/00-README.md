@@ -13,7 +13,7 @@
 
 | Task | Read next |
 |---|---|
-| UI or wizard | Design, form spec, relevant eligibility rules and open questions |
+| UI or application layout | Design, form spec, relevant eligibility rules and open questions |
 | Form logic or tests | Form spec, eligibility rules, open questions and the reference sample |
 | Authentication | Project, design (Auth pages), env and decisions |
 | Configuration | Env, decisions and the context file for the affected behaviour |

@@ -1,12 +1,12 @@
 import Link from 'next/link';
-import { buttonClass } from '@/components/ui/button';
+import { buttonClass, Card } from '@/components/ui';
 
 export default function NotFound() {
   return (
-    <div className="form-column content-stack">
-      <h1>Page not found</h1>
-      <p>Check the address or return to the application home page.</p>
-      <div className="actions"><Link href="/" className={buttonClass('primary')}>Go to home page</Link></div>
-    </div>
+    <Card>
+      <h2>Page not found</h2>
+      <p className="hint">Check the address or return to the application home page.</p>
+      <Link href="/" className={buttonClass()}>Go to home page</Link>
+    </Card>
   );
 }
