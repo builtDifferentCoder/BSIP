@@ -1,0 +1,3 @@
+import { withRoute } from '@/server/auth/with-route';
+
+export const GET = withRoute(async ({ user }) => Response.json({ user }), { auth: 'user' });

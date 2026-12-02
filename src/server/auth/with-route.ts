@@ -1,0 +1,51 @@
+import 'server-only';
+import { z } from 'zod';
+import { publicEnv } from '@/lib/env';
+import type { AuthError, SessionUser } from '@/features/auth/types';
+import { RouteError } from './errors';
+import { requireRole, requireUser } from './session';
+
+type Access = 'public' | 'user' | 'admin';
+
+function errorResponse(status: number, error: AuthError, headers?: HeadersInit) {
+  return Response.json({ error }, { status, headers: { 'Cache-Control': 'no-store', ...Object.fromEntries(new Headers(headers)) } });
+}
+
+export function withRoute<T = undefined>(
+  handler: (context: { request: Request; input: T; user: SessionUser | null }) => Promise<Response>,
+  options: { auth: Access; mutating?: boolean; schema?: z.ZodType<T> },
+) {
+  return async function route(request: Request) {
+    try {
+      if (options.mutating && request.headers.get('origin') !== new URL(publicEnv.NEXT_PUBLIC_APP_URL).origin) {
+        throw new RouteError(403, 'INVALID_ORIGIN', 'This request must come from the BASIP portal.');
+      }
+      const user = options.auth === 'admin' ? await requireRole('admin')
+        : options.auth === 'user' ? await requireUser() : null;
+      let input: T;
+      if (options.schema) {
+        let json: unknown;
+        try { json = await request.json(); } catch {
+          throw new RouteError(400, 'INVALID_JSON', 'Send a valid JSON request.');
+        }
+        const parsed = options.schema.safeParse(json);
+        if (!parsed.success) {
+          return errorResponse(422, {
+            code: 'VALIDATION_ERROR', message: 'Check the highlighted fields.',
+            fields: parsed.error.issues.map(({ path, message }) => ({ path: path.join('.'), message })),
+          });
+        }
+        input = parsed.data;
+      } else input = undefined as T;
+
+      const response = await handler({ request, input, user });
+      response.headers.set('Cache-Control', 'no-store');
+      return response;
+    } catch (error) {
+      if (error instanceof RouteError) {
+        return errorResponse(error.status, { code: error.code, message: error.message }, error.headers);
+      }
+      return errorResponse(500, { code: 'INTERNAL_ERROR', message: 'The request could not be completed. Try again.' });
+    }
+  };
+}

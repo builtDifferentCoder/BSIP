@@ -23,6 +23,7 @@ Before any task, read context/00-README.md and the files it points to for that t
 - Start local development — `pnpm dev`
 - Check and build — `pnpm lint`, `pnpm typecheck`, `pnpm test`, `pnpm build`
 - Check shared domain coverage — `pnpm test --coverage`
+- Check candidate authentication in Chrome — `pnpm test:auth` against the migrated development database
 - Generate migrations — `pnpm db:generate`
 - Migrate the development branch — `pnpm db:migrate`
 - Migrate and test the separate test branch — `pnpm db:test:migrate`, `pnpm test:db`

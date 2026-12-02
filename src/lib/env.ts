@@ -124,6 +124,46 @@ export function cacheDatabaseInDevelopment() {
   return process.env.NODE_ENV === 'development';
 }
 
+export function authCookieName() {
+  return readEnv(z.object({ AUTH_COOKIE_NAME: text.regex(/^[A-Za-z0-9_-]+$/).default('basip_session') }), {
+    AUTH_COOKIE_NAME: process.env.AUTH_COOKIE_NAME || undefined,
+  }, 'session cookie').AUTH_COOKIE_NAME;
+}
+
+export function secureAuthCookie() {
+  return process.env.NODE_ENV === 'production';
+}
+
+export function isVercelRuntime() {
+  return process.env.VERCEL === '1';
+}
+
+export function authTestPort() {
+  return readEnv(z.object({ BASIP_AUTH_TEST_PORT: integer.min(1024).max(65535).default(3000) }), {
+    BASIP_AUTH_TEST_PORT: process.env.BASIP_AUTH_TEST_PORT || undefined,
+  }, 'auth tests').BASIP_AUTH_TEST_PORT;
+}
+
+export function loadAuthEnv() {
+  const duration = z.string().regex(/^[1-9][0-9]*[smhdw]$/).default('7d').transform((value) => {
+    const units: Record<string, number> = { s: 1, m: 60, h: 3600, d: 86_400, w: 604_800 };
+    return Number(value.slice(0, -1)) * units[value.slice(-1)];
+  }).pipe(z.number().int().positive());
+  return readEnv(z.object({
+    JWT_SECRET: z.string().min(32),
+    JWT_EXPIRES_IN: duration,
+    BCRYPT_ROUNDS: integer.min(4).max(31).default(12),
+    LOGIN_MAX_ATTEMPTS: integer.positive().default(5),
+    LOGIN_WINDOW_MINUTES: integer.positive().default(15),
+  }), {
+    JWT_SECRET: process.env.JWT_SECRET || undefined,
+    JWT_EXPIRES_IN: process.env.JWT_EXPIRES_IN || undefined,
+    BCRYPT_ROUNDS: process.env.BCRYPT_ROUNDS || undefined,
+    LOGIN_MAX_ATTEMPTS: process.env.LOGIN_MAX_ATTEMPTS || undefined,
+    LOGIN_WINDOW_MINUTES: process.env.LOGIN_WINDOW_MINUTES || undefined,
+  }, 'authentication');
+}
+
 export function loadAdminSeedEnv() {
   return readEnv(z.object({
     ADMIN_SEED_EMAIL: z.string().trim().toLowerCase().max(254).pipe(z.email()),
@@ -152,8 +192,8 @@ export function loadServerEnv() {
     CLOUDINARY_API_KEY: text,
     CLOUDINARY_API_SECRET: text,
     CLOUDINARY_UPLOAD_FOLDER: text.default('basip/applications'),
-    ADMIN_SEED_EMAIL: z.email(),
-    ADMIN_SEED_PASSWORD: z.string().min(8),
+    ADMIN_SEED_EMAIL: z.email().optional(),
+    ADMIN_SEED_PASSWORD: z.string().min(8).optional(),
   });
 
   const mockServerEnvSchema = requiredServerEnvSchema.partial({
@@ -162,8 +202,6 @@ export function loadServerEnv() {
     JWT_SECRET: true,
     CLOUDINARY_API_KEY: true,
     CLOUDINARY_API_SECRET: true,
-    ADMIN_SEED_EMAIL: true,
-    ADMIN_SEED_PASSWORD: true,
   });
 
   const values = {

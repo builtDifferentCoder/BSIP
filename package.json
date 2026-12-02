@@ -18,21 +18,26 @@
     "db:studio": "drizzle-kit studio",
     "db:seed": "tsx scripts/seed-admin.ts",
     "db:test:migrate": "drizzle-kit migrate --config=drizzle.test.config.ts",
-    "test:db": "tsx scripts/test-db.ts"
+    "test:db": "tsx scripts/test-db.ts",
+    "test:auth": "playwright test"
   },
   "dependencies": {
+    "@hookform/resolvers": "^7.0.10",
     "@neondatabase/serverless": "^1.2.2",
     "bcryptjs": "^3.0.3",
     "drizzle-orm": "^0.45.4",
+    "jose": "^6.2.19",
     "next": "16.5.0",
     "react": "^19.2.0",
     "react-dom": "^19.2.0",
+    "react-hook-form": "^7.92.0",
     "server-only": "^0.0.1",
     "ws": "^8.23.1",
     "zod": "^4.3.0"
   },
   "devDependencies": {
     "@next/env": "16.5.0",
+    "@playwright/test": "^1.65.2",
     "@tailwindcss/postcss": "^4.1.0",
     "@types/node": "^20.19.0",
     "@types/react": "^19.2.0",

@@ -29,3 +29,6 @@ These decisions are accepted for the indicated phase. Record any new dependency 
 | 023 | Drizzle ORM, Drizzle Kit, Neon serverless, `ws` and `@types/ws` | Generate and apply versioned PostgreSQL migrations and run typed, interactive transactions over the Neon Node.js Pool. |
 | 024 | bcryptjs | Hash the admin seed password with the configured bcrypt cost. Reuse the algorithm for candidate sign-in. |
 | 025 | `@next/env` and tsx | Load the same local settings as Next.js and run the typed database seed and migration scripts outside the app. |
+| 026 | jose | Issue and verify HS256 sessions with the same signer and verifier in the server and Next.js proxy. |
+| 027 | React Hook Form and its Zod resolver | Reuse the authentication schemas for browser validation and map server errors to the matching fields. |
+| 028 | Playwright | Verify protected navigation, sign-up and logout in a real browser. |

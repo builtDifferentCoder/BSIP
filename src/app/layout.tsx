@@ -1,5 +1,7 @@
 import type { Metadata } from 'next';
+import { LogoutLink } from '@/components/auth/logout-link';
 import { site } from '@/config/site';
+import { getSession } from '@/server/auth/session';
 import '@/lib/env.server';
 import './globals.css';
 
@@ -10,11 +12,13 @@ export const metadata: Metadata = {
 
 const separator = ' \u00a0|\u00a0 ';
 
-export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
+export default async function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
+  const user = await getSession();
   return (
     <html lang="en-PK">
       <body>
         <header>
+          {user && <div className="header-session">{user.email} <LogoutLink className="header-logout" /></div>}
           <div className="gold">{site.agencyName.toUpperCase()}</div>
           <h1>{site.name}</h1>
           <p>{`${site.organisation} (${site.organisationShort}) — ${site.seats} Posts (${site.postRange})`}</p>

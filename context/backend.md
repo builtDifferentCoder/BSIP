@@ -72,6 +72,7 @@ Use shared Zod schemas for JSON inputs. Errors have the shape `{ error: { code, 
 - Use the shared route wrapper for authorization policy, validation, formatting errors and the Origin check. Every protected route or service verifies the session and role. The Next.js proxy is the first gate. Enforce the `NEXT_PUBLIC_APP_URL` origin on every mutating route.
 - Scope reads and writes to the session user. Request bodies never select the acting user or application. Recompute fee, eligibility, application state and voucher state on the server. Sign-up creates `user`. Only the idempotent seed creates or updates admins.
 - Throttle login per normalized email and IP. Record all attempts. Return generic credential errors and omit stack traces and secrets from responses.
+- Serialize login checks and attempt recording using a transaction-scoped lock for the email and IP pair. On Vercel, use the platform's client IP header. At a direct local origin, use the local bucket.
 - Require every Cloudinary public ID to be scoped under `{CLOUDINARY_UPLOAD_FOLDER}/{userId}/`. Verify ownership prefix, existence, resource/delivery type, bytes and format with the Cloudinary Admin API. Use authenticated delivery and expiring signed URLs. Treat stored `secure_url` as metadata and generate a short-lived link for each viewing response.
 
 ## G. Direct uploads

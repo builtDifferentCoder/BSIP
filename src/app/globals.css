@@ -137,4 +137,7 @@ html:not(:has(#appForm)) { scrollbar-gutter: stable; }
 a.btn { font-family: Arial; text-align: center; text-decoration: none; }
 .auth-card { max-width: 420px; margin-inline: auto; }
 .auth-card .muted a { color: inherit; }
+.header-session { color: var(--sample-white); font-size: 13px; text-align: right; margin-bottom: 6px; overflow-wrap: anywhere; }
+.header-logout { background: none; border: 0; padding: 0 0 0 6px; color: var(--sample-gold); font: inherit; cursor: pointer; }
+.header-logout:hover { text-decoration: underline; }
 .checkline > label { display: inline; margin: 0; font: inherit; }

@@ -1,9 +1,8 @@
 import { applicationScript } from '@/features/application/reference.server';
+import { withRoute } from '@/server/auth/with-route';
 
-export const dynamic = 'force-static';
-
-export function GET() {
+export const GET = withRoute(async () => {
   return new Response(applicationScript(), {
     headers: { 'Content-Type': 'text/javascript; charset=utf-8', 'X-Content-Type-Options': 'nosniff' },
   });
-}
+}, { auth: 'user' });
