@@ -1,0 +1,150 @@
+import { z } from 'zod';
+import type { ApplicationConfig } from '../config';
+import { courses } from '../data/courses';
+import { districts, districtOptions, provinces } from '../data/districts';
+import { investigations, investigationExperience } from '../data/investigations';
+import { officeSoftware } from '../data/office';
+import { postKeys } from '../data/posts';
+import { qualificationLevels } from '../data/qualification-levels';
+import {
+  hasPostLicenceConflict, licenceMismatchMessages, qualificationOptionsFor,
+  qualificationValues, technicalChoices, visibleBlocks,
+} from '../logic/derive';
+import { testCenters } from '../test-centers';
+import { trainingDateError } from '../training-duration';
+import { cnicFormat, entry, isoDate, mobileFormat, optionalEntry, optionalNumber } from './common';
+import { fileRefSchema } from './file-ref';
+
+const genders = ['Male', 'Female', 'Transgender'] as const;
+const sectors = ['Civil', 'Military'] as const;
+const drivingLicences = ['LTV', 'HTV', 'LTV & HTV'] as const;
+const date = optionalEntry(isoDate);
+const years = optionalNumber(z.number().min(0).max(100));
+const months = optionalNumber(z.number().int().min(0).max(11));
+const marks = optionalNumber(z.number().int().min(0).max(1_000_000));
+const company = entry(160);
+const shortText = entry(80);
+
+export function draftSchema(config: ApplicationConfig) {
+  const file = fileRefSchema(config).optional();
+  const year = optionalNumber(z.number().int().min(1980).max(config.recruitmentYear));
+  const certificate = { certificate: file };
+  const aircraft = z.strictObject({ type: company, years, months });
+  const organisation = z.strictObject({
+    name: company, sector: optionalEntry(z.enum(sectors)), aircraft: z.array(aircraft).max(100).optional(),
+    ...certificate,
+  });
+  const investigation = z.strictObject({
+    name: optionalEntry(z.enum(investigationExperience)), institute: company, years, ...certificate,
+  });
+  const course = z.strictObject({
+    name: optionalEntry(z.enum(courses)), ticked: z.boolean().optional(), other: company,
+    institute: company, ...certificate,
+  });
+
+  return z.strictObject({
+    personal: z.strictObject({
+      fullName: company, fatherName: company, dateOfBirth: date,
+      cnic: optionalEntry(z.string().regex(cnicFormat, 'CNIC must be exactly 13 digits (no dashes).')),
+      passportNumber: shortText,
+      gender: optionalEntry(z.enum(genders)),
+      mobile: optionalEntry(z.string().regex(mobileFormat, 'Mobile number must be 11 digits starting with 03.')),
+      email: optionalEntry(z.string().max(254).pipe(z.email())),
+      photo: fileRefSchema(config, ['jpg', 'jpeg', 'png']).optional(),
+      cnicFront: file, cnicBack: file, domicile: company, domicileScan: file,
+      address: z.strictObject({
+        houseNo: shortText, streetNo: shortText, tehsil: company, city: company,
+        province: optionalEntry(z.enum(provinces)), district: optionalEntry(z.enum(districtOptions)),
+        districtOther: company,
+      }).optional(),
+    }).optional(),
+    posts: z.array(z.enum(postKeys)).min(1, 'Select at least one post.').max(postKeys.length).optional(),
+    relevantQualification: optionalEntry(z.enum(qualificationValues)),
+    relevantQualificationOther: company,
+    academics: z.array(z.strictObject({
+      level: optionalEntry(z.enum(qualificationLevels)), levelOther: company,
+      institute: company, grade: shortText, obtained: marks, total: marks,
+      percentage: optionalNumber(z.number().min(0).max(100)), ...certificate,
+    })).max(100).optional(),
+    technical: z.strictObject({
+      qualification: optionalEntry(z.enum(technicalChoices, { error: 'Choose one licence category only.' })),
+      trainingInstitute: company, supervisor: company, trainingFrom: date, trainingTo: date, ...certificate,
+      pcaa: z.strictObject({
+        holder: z.boolean().optional(), number: shortText, valid: z.boolean().optional(),
+        photo: file, validUptoPhoto: file,
+      }).optional(),
+    }).optional(),
+    techExperience: z.strictObject({ orgs: z.array(organisation).max(4).optional() }).optional(),
+    atc: z.strictObject({
+      sector: optionalEntry(z.enum(sectors)), institute: company, years, months, ...certificate,
+    }).optional(),
+    investigationExperience: z.array(investigation).max(investigationExperience.length).optional(),
+    courses: z.array(course).max(courses.length).optional(),
+    additionalInformation: z.array(z.strictObject({
+      name: optionalEntry(z.enum(investigations)),
+      count: optionalNumber(z.number().int().min(0).max(11)),
+      rows: z.array(z.strictObject({ type: company, registrationNo: shortText })).max(100).optional(),
+    })).max(investigations.length).optional(),
+    office: z.array(z.strictObject({
+      name: optionalEntry(z.enum(officeSoftware)), other: company,
+      level: optionalEntry(z.enum(['Self', 'Trained'])), ...certificate,
+    })).max(officeSoftware.length).optional(),
+    driving: z.strictObject({ licenceType: optionalEntry(z.enum(drivingLicences)), front: file, back: file }).optional(),
+    experience: z.array(z.strictObject({
+      organisation: company, designation: company, from: year, to: year, years,
+    })).max(100).optional(),
+    documents: z.strictObject({
+      degrees: z.array(fileRefSchema(config)).max(100).optional(),
+      experience: z.array(fileRefSchema(config)).max(100).optional(),
+    }).optional(),
+    testCenter: optionalEntry(z.enum(testCenters)),
+    declarationAccepted: z.boolean().optional(),
+  }).superRefine((values, ctx) => {
+    const issue = (path: Array<string | number>, message: string) => ctx.addIssue({ code: 'custom', path, message });
+    const address = values.personal?.address;
+    if (address?.province && address.district && address.district !== 'Other') {
+      const validDistricts: readonly string[] = districts[address.province];
+      if (!validDistricts.includes(address.district)) {
+        issue(['personal', 'address', 'district'], 'Select a district from the chosen province.');
+      }
+    }
+    values.academics?.forEach((row, index) => {
+      if (row.obtained !== undefined && row.total !== undefined && row.obtained > row.total) {
+        issue(['academics', index, 'obtained'], 'Enter obtained marks no greater than the total marks.');
+      }
+    });
+
+    const posts = values.posts ?? [];
+    if (new Set(posts).size !== posts.length) issue(['posts'], 'Select each post only once.');
+    if (hasPostLicenceConflict(posts)) issue(['posts'], 'B1-only and B2-only posts cannot be selected together.');
+    if (posts.length && values.relevantQualification &&
+        !qualificationOptionsFor(posts).some((option) => option.value === values.relevantQualification)) {
+      issue(['relevantQualification'], 'Select a qualification offered for the selected posts.');
+    }
+    const technical = values.technical;
+    const visible = visibleBlocks(posts);
+    if (visible.technical && technical?.qualification) {
+      for (const message of licenceMismatchMessages(posts, technical.qualification)) {
+        issue(['technical', 'qualification'], message);
+      }
+    }
+    if (visible.technical && technical?.qualification !== 'None') {
+      const range = trainingDateError(Date.parse(technical?.trainingFrom ?? ''),
+        Date.parse(technical?.trainingTo ?? ''), Date.parse(config.today));
+      if (range === 'future-start') issue(['technical', 'trainingFrom'], 'Training from date must be today or earlier (Step 3).');
+      if (range === 'date-order') issue(['technical', 'trainingTo'], 'Training to date must be on or after the from date (Step 3).');
+    }
+
+    const rowGroups = ['investigationExperience', 'courses', 'additionalInformation', 'office'] as const;
+    for (const group of rowGroups) {
+      const names = new Set<string>();
+      values[group]?.forEach(({ name }, index) => {
+        if (!name) return;
+        if (names.has(name)) issue([group, index, 'name'], 'Enter details for this option only once.');
+        names.add(name);
+      });
+    }
+  });
+}
+
+export type DraftValues = z.output<ReturnType<typeof draftSchema>>;

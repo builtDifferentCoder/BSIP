@@ -1,0 +1,43 @@
+import { expect, it } from 'vitest';
+import { diffLockedPaths, isLockedPath, lockedFieldPaths } from '../locked-fields';
+import { applicationFixture, fileRef } from './fixtures';
+
+it('recognizes exact and nested locks, including the first academic row only', () => {
+  expect(lockedFieldPaths.every(isLockedPath)).toBe(true);
+  expect(isLockedPath('academics[0].certificate.publicId')).toBe(true);
+  expect(isLockedPath('personal.photo.publicId')).toBe(true);
+  expect(isLockedPath('technical.pcaa.holder')).toBe(true);
+  expect(isLockedPath('posts[1]')).toBe(true);
+  for (const path of [
+    'academics.1.certificate', 'personal.mobile', 'personal.address', 'personal.photoBackup',
+    'technical.supervisor', 'testCenter', 'voucher.receiptPublicId', 'voucher.verifiedAt',
+  ]) expect(isLockedPath(path)).toBe(false);
+});
+
+it('finds modified leaf fields and reordered posts without flagging editable values', () => {
+  const before = applicationFixture('tech-driver');
+  const after = structuredClone(before);
+  after.personal = { ...after.personal, cnic: '1234512345672', mobile: '03021234567',
+    photo: { ...fileRef('photo'), publicId: 'different' } };
+  after.posts?.reverse();
+  after.testCenter = 'Skardu';
+  expect(diffLockedPaths(before, after)).toEqual([
+    'personal.photo.publicId', 'personal.cnic', 'posts.0', 'posts.1',
+  ]);
+  expect(diffLockedPaths(before, structuredClone(before))).toEqual([]);
+});
+
+it('finds addition, removal and array length changes while comparing plain records by value', () => {
+  expect(diffLockedPaths({}, { personal: { photo: fileRef() }, academics: [{ grade: 'A' }] }))
+    .toEqual(['personal.photo', 'academics.0']);
+  expect(diffLockedPaths({ posts: ['udc'], voucher: { dueDate: '2026-05-12' } }, { posts: [] }))
+    .toEqual(['posts', 'voucher.dueDate']);
+  expect(diffLockedPaths(
+    { voucher: { bankSnapshot: { bank: 'Example', branch: 'Main' } } },
+    { voucher: { bankSnapshot: { branch: 'Main', bank: 'Example' } } },
+  )).toEqual([]);
+  expect(diffLockedPaths({ technical: { pcaa: { valid: true } } },
+    { technical: { pcaa: { valid: true, number: 'A1' } } })).toEqual(['technical.pcaa.number']);
+  expect(diffLockedPaths({ personal: { photo: { format: 'png', bytes: 2 } } },
+    { personal: { photo: { format: 'png' } } })).toEqual(['personal.photo.bytes']);
+});

@@ -22,6 +22,7 @@ Before any task, read context/00-README.md and the files it points to for that t
 - Install dependencies — `pnpm install`
 - Start local development — `pnpm dev`
 - Check and build — `pnpm lint`, `pnpm typecheck`, `pnpm test`, `pnpm build`
+- Check shared domain coverage — `pnpm test --coverage`
 - Serve the production build — `pnpm start`
 
 When you change behaviour, update the matching context file in the same change.

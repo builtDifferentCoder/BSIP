@@ -25,3 +25,4 @@ These decisions are accepted for the indicated phase. Record any new dependency 
 | 019 | Postgres sequence for voucher numbers | Allocate unique sequential references across concurrent submissions. |
 | 020 | Receipt verification lifecycle | Issue pending vouchers, accept one receipt to become unverified and defer verification to the admin phase. |
 | 021 | Per-user local backup | Use localStorage for values and IndexedDB for pending files. Restore after refresh or expiry and wipe on explicit logout. |
+| 022 | Vitest V8 coverage | Measure and enforce the coverage target for shared eligibility, derived values and submitted-field locks. |

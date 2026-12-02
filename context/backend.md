@@ -86,6 +86,8 @@ Explicit logout wipes all app keys and files, cached session info and in-memory 
 
 ## I. Server verification
 
+The shared domain lives under `src/features/application/`. Browser and server construct `draftSchema(config)`, `submitSchema(config)` and `receiptSchema(config)` from trusted settings and explicit ISO calendar dates. Drafts omit unanswered fields. The browser keeps picked files separately as `LocalFile` values until Cloudinary returns a `FileRef`. Run `normalizeForPosts` on parsed values for a clean write payload. Use `deriveApplicationTotals` for age, aggregate experience and fee, which the write schemas do not accept from the browser. Row percentages and date-based experience are recomputed at normalization.
+
 - On save and submit, trim and strictly parse objects. Reject unknown keys and supplied values outside authoritative choices, including post keys, province and district pairs, test centers, relevant qualifications, licence category, software names, courses, investigation counts, sector, gender, driving licence and receipt payment channel.
 - Require a single technical qualification value when applicable. Reject arrays, simultaneous B1 and B2, or a category outside the options derived from the selected posts. A B1/B2 post accepts either B1 or B2. B1-only and B2-only posts cannot coexist in one application. Validate the chosen licence against each selected technical post.
 - Normalize inactive blocks and derived values on the server. Strip values and document rows for hidden blocks before storing. Remove their draft assets after commit. Derive age, percentages, experience totals and fees from validated inputs and trusted configuration.
