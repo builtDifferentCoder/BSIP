@@ -23,6 +23,11 @@ Before any task, read context/00-README.md and the files it points to for that t
 - Start local development — `pnpm dev`
 - Check and build — `pnpm lint`, `pnpm typecheck`, `pnpm test`, `pnpm build`
 - Check shared domain coverage — `pnpm test --coverage`
+- Generate migrations — `pnpm db:generate`
+- Migrate the development branch — `pnpm db:migrate`
+- Migrate and test the separate test branch — `pnpm db:test:migrate`, `pnpm test:db`
+- Open Drizzle Studio — `pnpm db:studio`
+- Seed the configured admin — `pnpm db:seed`
 - Serve the production build — `pnpm start`
 
 When you change behaviour, update the matching context file in the same change.

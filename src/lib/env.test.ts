@@ -33,6 +33,11 @@ describe('portal configuration', () => {
     }
   });
 
+  it.each(['http://localhost:3000', 'http://127.0.0.1:3000'])('allows the local app URL %s', async (url) => {
+    const { publicEnv } = await configuration({ NEXT_PUBLIC_APP_URL: url }).finally(() => vi.unstubAllEnvs());
+    expect(publicEnv.NEXT_PUBLIC_APP_URL).toBe(url);
+  });
+
   it('reports missing private settings when mock mode is off', async () => {
     try {
       const { loadServerEnv } = await configuration({
@@ -44,6 +49,24 @@ describe('portal configuration', () => {
       });
 
       expect(loadServerEnv).toThrow(/DATABASE_URL: Required[\s\S]*JWT_SECRET: Required[\s\S]*CLOUDINARY_API_SECRET: Required/);
+    } finally {
+      vi.unstubAllEnvs();
+    }
+  });
+
+  it('requires a separate test branch even when the dev URL uses the pooler', async () => {
+    try {
+      const { requireDatabaseUrl } = await configuration({
+        DATABASE_URL: 'postgresql://fixture@branch-pooler.example.invalid/dev',
+        DATABASE_URL_UNPOOLED: undefined,
+        DATABASE_URL_TEST: 'postgresql://fixture@branch.example.invalid/other-db',
+      });
+
+      expect(() => requireDatabaseUrl('DATABASE_URL_TEST')).toThrow('separate test branch');
+      vi.stubEnv('DATABASE_URL_TEST', 'postgresql://fixture@isolated.example.invalid/test');
+      expect(requireDatabaseUrl('DATABASE_URL_TEST')).toContain('isolated.example.invalid');
+      vi.stubEnv('DATABASE_URL_TEST', undefined);
+      expect(() => requireDatabaseUrl('DATABASE_URL_TEST')).toThrow('Set DATABASE_URL_TEST');
     } finally {
       vi.unstubAllEnvs();
     }

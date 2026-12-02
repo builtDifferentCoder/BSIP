@@ -4,13 +4,14 @@ const text = z.string().trim().min(1);
 const integer = z.coerce.number().int();
 const boolean = z.stringbool({ truthy: ['true', '1'], falsy: ['false', '0'] });
 const csv = text.transform((value) => [...new Set(value.split(',').map((item) => item.trim().toLowerCase()))]);
+const postgresUrl = z.url({ protocol: /^postgres(ql)?$/ });
 
 function blankAsUndefined<T extends z.ZodType>(schema: T) {
   return z.preprocess((value) => value === '' ? undefined : value, schema);
 }
 
 export const publicEnvSchema = z.object({
-  NEXT_PUBLIC_APP_URL: z.httpUrl().default('http://localhost:3000'),
+  NEXT_PUBLIC_APP_URL: z.url({ protocol: /^https?$/ }).default('http://localhost:3000'),
   NEXT_PUBLIC_APP_NAME: text.default('Online Application Form'),
   NEXT_PUBLIC_AGENCY_NAME: text.default('Explore Talent Testing & Exam Agency (ETTA)'),
   NEXT_PUBLIC_AGENCY_ADDRESS: text.default('Gulbela Stop, Main Charsadda Road, Peshawar'),
@@ -87,14 +88,63 @@ export const publicEnv = readEnv(publicEnvSchema, {
   NEXT_PUBLIC_CLOUDINARY_CLOUD_NAME: process.env.NEXT_PUBLIC_CLOUDINARY_CLOUD_NAME,
 }, 'public');
 
+function databaseValues() {
+  return {
+    DATABASE_URL: process.env.DATABASE_URL?.trim() || undefined,
+    DATABASE_URL_UNPOOLED: process.env.DATABASE_URL_UNPOOLED?.trim() || undefined,
+    DATABASE_URL_TEST: process.env.DATABASE_URL_TEST?.trim() || undefined,
+  };
+}
+
+export function loadDatabaseEnv() {
+  return readEnv(z.object({
+    DATABASE_URL: postgresUrl.optional(),
+    DATABASE_URL_UNPOOLED: postgresUrl.optional(),
+    DATABASE_URL_TEST: postgresUrl.optional(),
+  }), databaseValues(), 'database');
+}
+
+export function requireDatabaseUrl(key: keyof ReturnType<typeof loadDatabaseEnv>) {
+  const settings = loadDatabaseEnv();
+  const url = settings[key];
+  if (!url) throw new Error(`Set ${key} before running this database command.`);
+  if (key === 'DATABASE_URL_TEST') {
+    const target = (value: string) => {
+      const parsed = new URL(value);
+      return parsed.hostname.toLowerCase().replace(/-pooler(?=\.)/, '');
+    };
+    if ([settings.DATABASE_URL, settings.DATABASE_URL_UNPOOLED].some((other) => other && target(other) === target(url))) {
+      throw new Error('DATABASE_URL_TEST must point to a separate test branch.');
+    }
+  }
+  return url;
+}
+
+export function cacheDatabaseInDevelopment() {
+  return process.env.NODE_ENV === 'development';
+}
+
+export function loadAdminSeedEnv() {
+  return readEnv(z.object({
+    ADMIN_SEED_EMAIL: z.string().trim().toLowerCase().max(254).pipe(z.email()),
+    ADMIN_SEED_PASSWORD: z.string().min(8)
+      .refine((password) => new TextEncoder().encode(password).length <= 72, 'Use at most 72 bytes.'),
+    BCRYPT_ROUNDS: integer.min(4).max(31).default(12),
+  }), {
+    ADMIN_SEED_EMAIL: process.env.ADMIN_SEED_EMAIL || undefined,
+    ADMIN_SEED_PASSWORD: process.env.ADMIN_SEED_PASSWORD || undefined,
+    BCRYPT_ROUNDS: process.env.BCRYPT_ROUNDS || undefined,
+  }, 'admin seed');
+}
+
 // The guarded env.server entry point is the only caller.
 export function loadServerEnv() {
   if (typeof window !== 'undefined') throw new Error('Server configuration is only available on the server.');
 
-  const postgresUrl = z.url({ protocol: /^postgres(ql)?$/ });
   const requiredServerEnvSchema = z.object({
     DATABASE_URL: postgresUrl,
     DATABASE_URL_UNPOOLED: postgresUrl,
+    DATABASE_URL_TEST: postgresUrl.optional(),
     JWT_SECRET: z.string().min(32),
     JWT_EXPIRES_IN: text.regex(/^\d+[smhdw]$/).default('7d'),
     AUTH_COOKIE_NAME: text.default('basip_session'),
@@ -117,8 +167,7 @@ export function loadServerEnv() {
   });
 
   const values = {
-    DATABASE_URL: process.env.DATABASE_URL || undefined,
-    DATABASE_URL_UNPOOLED: process.env.DATABASE_URL_UNPOOLED || undefined,
+    ...databaseValues(),
     JWT_SECRET: process.env.JWT_SECRET || undefined,
     JWT_EXPIRES_IN: process.env.JWT_EXPIRES_IN || undefined,
     AUTH_COOKIE_NAME: process.env.AUTH_COOKIE_NAME || undefined,

@@ -26,3 +26,6 @@ These decisions are accepted for the indicated phase. Record any new dependency 
 | 020 | Receipt verification lifecycle | Issue pending vouchers, accept one receipt to become unverified and defer verification to the admin phase. |
 | 021 | Per-user local backup | Use localStorage for values and IndexedDB for pending files. Restore after refresh or expiry and wipe on explicit logout. |
 | 022 | Vitest V8 coverage | Measure and enforce the coverage target for shared eligibility, derived values and submitted-field locks. |
+| 023 | Drizzle ORM, Drizzle Kit, Neon serverless, `ws` and `@types/ws` | Generate and apply versioned PostgreSQL migrations and run typed, interactive transactions over the Neon Node.js Pool. |
+| 024 | bcryptjs | Hash the admin seed password with the configured bcrypt cost. Reuse the algorithm for candidate sign-in. |
+| 025 | `@next/env` and tsx | Load the same local settings as Next.js and run the typed database seed and migration scripts outside the app. |
