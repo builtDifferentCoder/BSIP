@@ -1,0 +1,1259 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>BASIP Online Application Form — SAMPLE v10 | ETTA</title>
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: -apple-system, "Segoe UI", Arial, sans-serif; background: #eef1f6; color: #222; }
+  .wrap { max-width: 760px; margin: 0 auto; padding: 0 12px 40px; }
+  header { background: #1F3B73; color: #fff; padding: 18px 14px 14px; text-align: center; }
+  header .gold { color: #D4AF37; font-weight: 700; letter-spacing: 1px; font-size: 13px; }
+  header h1 { margin: 6px 0 2px; font-size: 21px; }
+  header p { margin: 2px 0; font-size: 13px; opacity: .92; }
+  .samplebar { background: #fff3cd; color: #7a5b00; text-align: center; font-size: 13px; padding: 8px 10px; border-bottom: 1px solid #e6c65a; }
+  .card { background: #fff; border-radius: 10px; padding: 16px; margin-top: 14px; box-shadow: 0 1px 4px rgba(0,0,0,.08); }
+  .card h2 { margin: 0 0 4px; font-size: 17px; color: #1F3B73; border-bottom: 2px solid #D4AF37; padding-bottom: 6px; }
+  .card h2 .step { background: #1F3B73; color: #fff; border-radius: 50%; display: inline-block; width: 24px; height: 24px; line-height: 24px; text-align: center; font-size: 13px; margin-right: 6px; }
+  .card h3 { margin: 16px 0 4px; font-size: 15px; color: #1F3B73; }
+  .hint { font-size: 13px; color: #555; margin: 6px 0 10px; }
+  label { display: block; font-size: 13px; font-weight: 600; margin: 10px 0 3px; }
+  .req { color: #c00; }
+  input, select, textarea { width: 100%; padding: 9px 10px; font-size: 15px; border: 1px solid #bbb; border-radius: 6px; background: #fff; }
+  input:focus, select:focus, textarea:focus { outline: 2px solid #D4AF37; border-color: #1F3B73; }
+  .row2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .row3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 10px; }
+  @media (max-width: 520px) { .row2, .row3 { grid-template-columns: 1fr; } }
+  table.acad { width: 100%; border-collapse: collapse; margin-top: 8px; }
+  table.acad th, table.acad td { border: 1px solid #ccc; padding: 5px; font-size: 13px; }
+  table.acad th { background: #1F3B73; color: #fff; font-size: 12px; }
+  table.acad input, table.acad select { padding: 6px; font-size: 13px; border: 1px solid #ddd; }
+  table.acad input[readonly] { background: #f2f2f2; }
+  .reqbox { background: #f4f7fc; border: 1px solid #c8d4ea; border-radius: 8px; padding: 12px; margin-top: 10px; font-size: 14px; }
+  .reqbox b { color: #1F3B73; }
+  .reqbox ul { margin: 6px 0 0; padding-left: 18px; }
+  .reqbox li { margin: 3px 0; }
+  .notebox { background: #fff8e1; border: 1px solid #e6c65a; border-radius: 8px; padding: 10px 12px; margin-top: 10px; font-size: 13px; }
+  .hidden { display: none !important; }
+  .btn { display: block; width: 100%; padding: 13px; font-size: 16px; font-weight: 700; border: none; border-radius: 8px; cursor: pointer; margin-top: 12px; }
+  .btn-navy { background: #1F3B73; color: #fff; }
+  .btn-gold { background: #D4AF37; color: #1F3B73; }
+  .btn:disabled { opacity: .45; cursor: not-allowed; }
+  .result { border-radius: 8px; padding: 14px; margin-top: 12px; font-size: 15px; }
+  .result.ok { background: #e6f4ea; border: 2px solid #2e7d32; color: #1b5e20; }
+  .result.no { background: #fdecea; border: 2px solid #b3261e; color: #7a1a14; }
+  .result.warn { background: #fff3cd; border: 2px solid #b58900; color: #6d4c00; }
+  .result h3 { margin: 0 0 6px; }
+  .result ul { margin: 6px 0 0; padding-left: 20px; }
+  .paybox { background: #f4f7fc; border: 2px solid #1F3B73; border-radius: 8px; padding: 14px; margin-top: 12px; }
+  .paybox .fee { font-size: 22px; font-weight: 800; color: #1F3B73; }
+  .voucher { font-family: monospace; font-size: 16px; background: #fff; border: 1px dashed #1F3B73; padding: 8px; border-radius: 6px; text-align: center; margin: 8px 0; }
+  .terms { background: #fafafa; border: 1px solid #ddd; border-radius: 8px; padding: 12px; font-size: 13px; max-height: 190px; overflow-y: auto; margin-top: 8px; }
+  .terms li { margin: 4px 0; }
+  .checkline { display: flex; gap: 8px; align-items: flex-start; margin-top: 10px; font-size: 14px; }
+  .checkline input { width: auto; margin-top: 3px; }
+  .post-chk-row { border-bottom: 1px solid #eee; padding: 3px 0; }
+  .post-chk-row span { font-weight: 400; }
+  .post-chk-row input { width: 18px; height: 18px; }
+  #captionBar { position: fixed; left: 0; right: 0; bottom: 0; background: #1F3B73; color: #fff; font-size: 17px; font-weight: 700; text-align: center; padding: 10px 8px; z-index: 9999; display: none; }
+  .success { background: #e6f4ea; border: 2px solid #2e7d32; border-radius: 10px; padding: 18px; margin-top: 14px; text-align: center; }
+  .success h2 { color: #1b5e20; margin: 0 0 6px; }
+  .success .appno { font-size: 20px; font-weight: 800; font-family: monospace; }
+  .filebox { border: 1px dashed #999; border-radius: 8px; padding: 10px; margin-top: 8px; }
+  .filebox label { margin-top: 0; }
+  .muted { font-size: 12px; color: #666; }
+  .orgblock { border: 1px solid #c8d4ea; border-radius: 8px; padding: 12px; margin-top: 10px; background: #fbfcfe; }
+  .orgblock h4 { margin: 0 0 4px; font-size: 14px; color: #1F3B73; }
+  .radioline label { display: inline-block; font-weight: 400; margin: 4px 12px 4px 0; }
+  .radioline input { width: auto; }
+  footer { text-align: center; font-size: 12px; color: #666; margin-top: 18px; }
+</style>
+</head>
+<body>
+<header>
+  <div class="gold">EXPLORE TALENT TESTING &amp; EXAM AGENCY (ETTA)</div>
+  <h1>Online Application Form</h1>
+  <p>Bureau of Aircraft Safety and Investigation Pakistan (BASIP) — 34 Posts (BPS-15 to BPS-04)</p>
+  <p>Screening Test 2026 &nbsp;|&nbsp; www.ettapk.com &nbsp;|&nbsp; 0302-6425344</p>
+</header>
+<div class="samplebar"><b>SAMPLE v10 — for testing the flow only.</b> Nothing you type here is saved or sent anywhere. New: academic qualifications are now one table — the first row is the qualification relevant to this post, and "+ Add another qualification" adds further rows, so the candidate can list every degree from Matric to PhD. Portal work is on hold; this sample is the form only.</div>
+
+<div class="wrap">
+<form id="appForm" onsubmit="return false;">
+
+  <!-- STEP 2 : PERSONAL -->
+  <div class="card">
+    <h2><span class="step">1</span> Personal Information</h2>
+    <label>Full name <span class="req">*</span></label>
+    <input id="fullName" type="text" autocomplete="name">
+    <div class="filebox"><label>Passport-size photograph — white background <span class="req">*</span></label><input id="docPhoto" type="file" accept=".jpg,.jpeg,.png"></div>
+    <div class="row2">
+      <div><label>Father / husband name (as per CNIC) <span class="req">*</span></label><input id="fatherName" type="text"></div>
+      <div><label>Date of birth (DD/MM/YYYY) <span class="req">*</span></label><input id="dob" type="date">
+        <p class="muted" id="ageLine" style="margin-top:4px;">Your age will appear here once you enter your date of birth.</p></div>
+    </div>
+    <div class="row2">
+      <div><label>CNIC number (13 digits, without dashes) <span class="req">*</span></label><input id="cnic" type="text" inputmode="numeric" maxlength="13" placeholder="3520212345678"></div>
+      <div><label>Passport number (optional)</label><input id="passport" type="text" placeholder="e.g. AB1234567"></div>
+    </div>
+    <div class="filebox"><label>CNIC — front <span class="req">*</span></label><input id="docCnicF" type="file" accept=".jpg,.jpeg,.png,.pdf"></div>
+    <div class="filebox"><label>CNIC — back <span class="req">*</span></label><input id="docCnicB" type="file" accept=".jpg,.jpeg,.png,.pdf"></div>
+    <div class="row2">
+      <div><label>Gender <span class="req">*</span></label>
+        <select id="gender"><option value="">— Select —</option><option>Male</option><option>Female</option><option>Transgender</option></select>
+      </div>
+      <div><label>Mobile number <span class="req">*</span></label><input id="mobile" type="tel" inputmode="numeric" maxlength="11" placeholder="03001234567"></div>
+    </div>
+    <label>Email (optional)</label>
+    <input id="email" type="email" autocomplete="email">
+    <h3>Postal Address</h3>
+    <p class="hint">In the order given in the specification: House No., Street No., Tehsil / Suburb, City, Province, District, Domicile. Province is asked before District so the district list for that province appears automatically.</p>
+    <div class="row2">
+      <div><label>House no. <span class="req">*</span></label><input id="houseNo" type="text"></div>
+      <div><label>Street no.</label><input id="streetNo" type="text"></div>
+    </div>
+    <div class="row2">
+      <div><label>Tehsil / suburb <span class="req">*</span></label><input id="tehsil" type="text"></div>
+      <div><label>City <span class="req">*</span></label><input id="city" type="text"></div>
+    </div>
+    <label>Province <span class="req">*</span></label>
+    <select id="province">
+      <option value="">— Select —</option>
+      <option>Punjab</option><option>Sindh</option><option>Khyber Pakhtunkhwa</option>
+      <option>Balochistan</option><option>Gilgit-Baltistan</option><option>Azad Jammu &amp; Kashmir</option>
+      <option>Islamabad (ICT)</option>
+    </select>
+    <div class="row2">
+      <div><label>District <span class="req">*</span></label>
+        <select id="district" disabled><option value="">— Select province first —</option></select>
+        <div id="districtOtherWrap" class="hidden"><label for="districtOther" style="margin-top:8px;">Please specify your district</label><input id="districtOther" type="text" placeholder="Write your district name"></div>
+      </div>
+      <div><label>Domicile <span class="req">*</span></label><input id="domicile" type="text"></div>
+    </div>
+    <div class="filebox"><label>Domicile — scanned picture <span class="req">*</span></label><input id="docDomicile" type="file" accept=".jpg,.jpeg,.png,.pdf"></div>
+  </div>
+
+  <!-- STEP 1 : POST -->
+  <div class="card">
+    <h2><span class="step">2</span> Posts Applied For</h2>
+    <p class="hint">Tick one or more posts. The fee is Rs. 1,500 per post — the total fee below updates automatically as you tick. The rest of the form changes according to the posts you tick.</p>
+    <div id="postChecks"></div>
+    <div class="notebox"><b>Example:</b> tick any 2 posts and the total fee becomes Rs. 3,000. Tick 3 posts and it is Rs. 4,500 — Rs. 1,500 for every post you tick.</div>
+    <div id="reqBox" class="reqbox hidden"></div>
+  </div>
+
+  <!-- STEP 4 : POST-SPECIFIC REQUIREMENTS -->
+  <div class="card" id="postReqCard">
+    <h2><span class="step">3</span> Post-Specific Requirements</h2>
+    <p class="hint">These questions change with the posts you ticked in Step 2. If you ticked posts from different groups, the questions for all of them appear below. The eligibility check uses these answers together with your age.</p>
+
+    <div id="qualRow">
+      <label for="relevantQual">Qualification relevant to this post <span class="req">*</span></label>
+      <select id="relevantQual"><option value="">— Select a post first —</option></select>
+      <div id="qualOtherWrap" class="hidden"><label for="qualOther">Please specify your qualification</label><input id="qualOther" type="text" placeholder="Write the exact name of your degree / certificate"></div>
+      <h4 style="margin-top:12px;">Academic qualifications — Matric to PhD</h4>
+      <p class="hint">Add every qualification you hold, from Matric to your highest degree. The first row is the qualification relevant to this post (chosen above) — its institute, grade, marks and certificate go here. Tap "+ Add another qualification" for each further degree. Certificate is compulsory for the first row only.</p>
+      <table class="acad" id="qualTable"><tr><th>Qualification</th><th>Institute / Board</th><th>Grade / GPA</th><th>Marks Obtained</th><th>Total Marks</th><th>%</th><th>Certificate <span class="req">*</span></th></tr></table>
+      <button type="button" class="btn btn-gold" id="addQualBtn" style="margin-top:8px;">+ Add another qualification</button>
+    </div>
+
+    <!-- TECHNICAL POSTS ONLY -->
+    <div id="techBlock" class="hidden">
+      <h3>Technical Qualification <span class="req">*</span></h3>
+      <p class="hint" id="techQualHint">Only the licence category this post requires is offered, plus Equivalent / Others / None.</p>
+      <div class="radioline" id="techQualRadios"></div>
+      <div id="techQualSpecWrap" class="hidden"><label for="techQualSpec">Please specify (speciality in aircraft maintenance)</label><input id="techQualSpec" type="text" placeholder="e.g. Airframe / Avionics speciality"></div>
+      <p class="muted">If you select <b>None</b>, your application will still be accepted — but you will be automatically rejected for the examination test.</p>
+      <label for="techTrainInst">Training institute</label>
+      <input id="techTrainInst" type="text" placeholder="Name of the training institute">
+      <div class="filebox"><label id="techQualCertLabel">Technical qualification certificate <span class="req">*</span></label><input id="docTechQual" type="file" accept=".jpg,.jpeg,.png,.pdf"></div>
+
+      <h3>PCAA Licence</h3>
+      <div class="checkline"><input id="pcaaHolder" type="checkbox"><span>I am a PCAA licence holder.</span></div>
+      <div id="pcaaHolderWrap" class="hidden">
+      <label for="pcaaNo">PCAA licence number <span class="req">*</span></label>
+      <input id="pcaaNo" type="text" placeholder="e.g. PCAA-B1-12345">
+      <div class="checkline"><input id="pcaaValid" type="checkbox"><span>My licence is valid &amp; PCAA certified. <span class="req">*</span></span></div>
+      <div id="pcaaPhotoWrap" class="hidden">
+        <div class="filebox"><label>Licence photograph <span class="req">*</span></label><input id="docPcaaPhoto" type="file" accept=".jpg,.jpeg,.png,.pdf"></div>
+        <div class="filebox"><label>Valid-upto photograph <span class="req">*</span></label><input id="docPcaaValid" type="file" accept=".jpg,.jpeg,.png,.pdf"></div>
+      </div>
+      </div>
+
+      <h3>Technical Experience — Aviation Maintenance / Engineering Field <span class="req">*</span></h3>
+      <p class="hint">Up to 4 organisations. For each organisation, list the aircraft / helicopter types you worked on, with years and months. Experience certificate on the organisation's letterhead, signed by the Head of HR, is compulsory.</p>
+      <div id="orgBlocks"></div>
+
+      <h3>Air Traffic Controller Assistant Experience</h3>
+      <p class="hint">Only if it applies to you.</p>
+      <div class="row2">
+        <div><label for="atcSector">Sector</label><select id="atcSector"><option value="">— Select —</option><option>Civil</option><option>Military</option></select></div>
+        <div><label for="atcInst">Training institute</label><input id="atcInst" type="text"></div>
+      </div>
+      <div class="row2">
+        <div><label for="atcYears">Years</label><input id="atcYears" type="number" min="0" step="0.5"></div>
+        <div><label for="atcMonths">Months</label><input id="atcMonths" type="number" min="0" max="11"></div>
+      </div>
+      <div class="filebox"><label>ATC qualification certificate</label><input id="docAtc" type="file" accept=".jpg,.jpeg,.png,.pdf"></div>
+
+      <h3>Aircraft Accident Investigation Experience</h3>
+      <div id="invExpRows"></div>
+
+      <h3>Investigation Courses (if any)</h3>
+      <p class="hint">Tick the courses you have done. The qualification certificate from the training institute is compulsory for each ticked course.</p>
+      <div id="courseList"></div>
+
+      <h3>Additional Information — Investigations (if any)</h3>
+      <p class="hint">Choose the number of investigations (1 to 10, or more than 10), then give the aircraft / helicopter type and registration number for each. Rows appear for the number you choose — tap "+ Add another investigation row" for more.</p>
+      <div id="addInfoBlocks"></div>
+    </div>
+
+    <!-- MS OFFICE — technical + non-technical + IT -->
+    <div id="officeBlock" class="hidden">
+      <h3>Command on MS Office</h3>
+      <p class="hint">For each software, choose Self or Trained. If Trained, the qualification certificate is compulsory.</p>
+      <div id="officeTable"></div>
+    </div>
+
+    <!-- DRIVER ONLY -->
+    <div id="driverBlock" class="hidden">
+      <h3>Driving Licence <span class="req">*</span></h3>
+      <div class="radioline" id="licTypeRadios">
+        <label><input type="radio" name="licType" value="LTV"> LTV — Valid</label>
+        <label><input type="radio" name="licType" value="HTV"> HTV — Valid</label>
+        <label><input type="radio" name="licType" value="LTV &amp; HTV"> LTV &amp; HTV — Both Valid</label>
+      </div>
+      <div class="filebox"><label>Licence — front side <span class="req">*</span></label><input id="docLicFront" type="file" accept=".jpg,.jpeg,.png,.pdf"></div>
+      <div class="filebox"><label>Licence — back side <span class="req">*</span></label><input id="docLicBack" type="file" accept=".jpg,.jpeg,.png,.pdf"></div>
+    </div>
+
+    <!-- SIMPLE EXPERIENCE TABLE — non-technical / IT / Medical / HF -->
+    <div id="expRow" class="hidden">
+      <h3>Experience — one row for each job</h3>
+      <p class="hint">Add a row for every place you have worked. Years are counted from From / To, or type the years directly. Tap "Add another row" if you have more jobs.</p>
+      <div style="overflow-x:auto;">
+      <table class="acad" id="expTable">
+        <tr><th>Organisation / Institution</th><th>Designation / Post</th><th>From</th><th>To</th><th>Years</th></tr>
+        <tr class="exp-row">
+          <td><input class="eorg" placeholder="e.g. District Office"></td>
+          <td><input class="edesig" placeholder="e.g. Clerk"></td>
+          <td><input class="efrom" type="number" min="1980" max="2026" placeholder="2021"></td>
+          <td><input class="eto" type="number" min="1980" max="2026" placeholder="2024"></td>
+          <td><input class="eyrs" type="number" min="0" step="0.5" placeholder="3"></td>
+        </tr>
+        <tr class="exp-row">
+          <td><input class="eorg"></td><td><input class="edesig"></td>
+          <td><input class="efrom" type="number" min="1980" max="2026"></td>
+          <td><input class="eto" type="number" min="1980" max="2026"></td>
+          <td><input class="eyrs" type="number" min="0" step="0.5"></td>
+        </tr>
+        <tr class="exp-row">
+          <td><input class="eorg"></td><td><input class="edesig"></td>
+          <td><input class="efrom" type="number" min="1980" max="2026"></td>
+          <td><input class="eto" type="number" min="1980" max="2026"></td>
+          <td><input class="eyrs" type="number" min="0" step="0.5"></td>
+        </tr>
+      </table>
+      </div>
+      <button type="button" class="btn btn-gold" id="addExpBtn" style="margin-top:8px;">+ Add another experience row</button>
+      <p class="muted" id="expTotalLine" style="margin-top:6px;">Total experience: 0 years</p>
+    </div>
+  </div>
+
+  <!-- STEP 5 : DOCUMENTS -->
+  <div class="card">
+    <h2><span class="step">4</span> Supporting Documents</h2>
+    <p class="hint">Attach clear scans / photos (JPG, PNG or PDF, each up to 5 MB). The photograph, CNIC front/back and domicile scan are uploaded in Step 1, with the fields they belong to.</p>
+    <div class="filebox"><label>Academic degrees / result cards <span class="req">*</span></label><input id="docDegrees" type="file" accept=".jpg,.jpeg,.png,.pdf" multiple></div>
+    <div class="filebox" id="docExpWrap"><label id="docExpLabel">Experience certificate(s)</label><input id="docExp" type="file" accept=".jpg,.jpeg,.png,.pdf" multiple></div>
+  </div>
+
+  <!-- STEP 6 : ELIGIBILITY CHECK -->
+  <div class="card">
+    <h2><span class="step">5</span> Check Eligibility</h2>
+    <p class="hint">The form checks your age, qualification, technical licence and experience against the advertisement for each post you ticked — before any payment.</p>
+    <button type="button" class="btn btn-navy" id="checkBtn">Check My Eligibility</button>
+    <div id="resultBox"></div>
+  </div>
+
+  <!-- STEP 7 : PAYMENT -->
+  <div class="card hidden" id="payCard">
+    <h2><span class="step">6</span> Payment</h2>
+    <p>You are eligible. Total application fee for your selected posts:</p>
+    <div class="paybox">
+      <div class="fee" id="feeAmount">Rs. 1,500</div>
+      <div class="muted" id="feeNote">Screening test fee — non-refundable. Fee is Rs. 1,500 per post ticked.</div>
+      <p style="margin:10px 0 4px;"><b>Your 1Bill voucher number:</b></p>
+      <div class="voucher" id="voucherNo">—</div>
+      <p class="muted">Pay this voucher at any bank / JazzCash / EasyPaisa agent, or pay online below. Your fee status turns to "Paid" automatically after confirmation.</p>
+      <label><input type="radio" name="paymethod" value="1bill" checked style="width:auto;"> 1Bill voucher — pay at bank / agent</label>
+      <label><input type="radio" name="paymethod" value="jazzcash" style="width:auto;"> JazzCash — pay online now (wallet / card)</label>
+      <button type="button" class="btn btn-gold" id="payBtn">I Have Paid / Pay Now (demo)</button>
+      <p class="muted" id="payStatus"></p>
+    </div>
+  </div>
+
+  <!-- STEP 8 : DECLARATION + SUBMIT -->
+  <div class="card hidden" id="declCard">
+    <h2><span class="step">7</span> Declaration &amp; Submit</h2>
+    <div class="terms">
+      <b>Terms &amp; Conditions (from the BASIP advertisement):</b>
+      <ol>
+        <li>Applicants must be Pakistani citizens and apply against their own domicile quota. Attach the domicile certificate and CNIC.</li>
+        <li>Age, qualifications and experience are counted as on the closing date. Age relaxation is as per Government rules.</li>
+        <li>Qualifications must be HEC-recognized or have an equivalence certificate. Technical licences and certificates (B1/B2, ATC) must be valid and certified from PCAA.</li>
+        <li>Experience counts only after the required qualification and must be backed by certificates on official letterhead.</li>
+        <li>Minority and disabled-person quotas apply per policy. Disabled applicants must attach a valid certificate.</li>
+        <li>Late or incomplete applications will be rejected.</li>
+        <li>Attach attested copies of all documents and bring the originals to the test or interview. Use a separate application for each post.</li>
+        <li>Serving employees must apply through proper channel or submit an NOC.</li>
+        <li>Only shortlisted candidates will be called. No TA/DA is paid. Skill tests apply to some posts: typing for UDC / Steno Typist / Assistant; driving for Driver (valid LTV &amp; HTV licence); Aviation knowledge test for technical posts.</li>
+        <li>All candidates included in the final shortlist for technical posts must have valid medical fitness equivalent to Class 1 Medical certification as prescribed in PCAA ANO-001-XXAM-4.0 &amp; ICAO Annex 1 – Chapter 6.</li>
+        <li>False information or forged documents mean disqualification or termination.</li>
+        <li>Canvassing leads to disqualification.</li>
+        <li>Availability on 24/7 basis due to commercial flying operations continuing round the clock; the nature of emergency may require availability of the investigation team at any time and place.</li>
+        <li>Investigation process may demand long and extended working hours, work during weekends / holidays in extreme weather conditions and difficult terrain, and prolonged extended travels.</li>
+        <li>Routine working conditions of an office environment located at HQ BASIP &amp; North Regional Office (Rawalpindi), Centre Regional Office (Lahore) &amp; South Regional Office (Karachi); appointments are on probation and staff may be posted / deployed anywhere in Pakistan.</li>
+        <li>The IT training course applies where required.</li>
+        <li>BASIP has a right to change, reduce or cancel posts or the process at any stage.</li>
+        <li>The competent authority's decision is final.</li>
+        <li>On this online form, one application covers all posts ticked in Step 2; the fee is Rs. 1,500 per post ticked. A separate application with a separate fee is required for any post not ticked here.</li>
+      </ol>
+    </div>
+    <div class="checkline"><input id="agreeTerms" type="checkbox"><span>I have read and agree to the terms &amp; conditions of the advertisement, and I declare that all information and documents given above are true and correct. <span class="req">*</span></span></div>
+    <button type="button" class="btn btn-navy" id="submitBtn" disabled>Submit Application</button>
+    <p class="muted">On the live website, submitting will save your application and show your application number. In this sample, nothing is saved.</p>
+  </div>
+
+  <div id="successBox"></div>
+
+</form>
+<div id="captionBar"></div>
+<footer>Developed by ETTA — Explore Talent Testing &amp; Exam Agency (Pvt.) Ltd. &nbsp;|&nbsp; Gulbela Stop, Main Charsadda Road, Peshawar</footer>
+</div>
+<script>
+var POSTS = {
+  "tech-supt": { label: "Technical Superintendent (BPS-15)", seats: 1, fee: 1500, group: "tech",
+    skill: "Aviation knowledge test",
+    eduText: "Pre-Engineering (2nd Class / Grade C), or DAE Aerospace",
+    eduOptions: ["Pre-Engineering (2nd Class / Grade C)", "DAE Aerospace", "DAE Avionics", "Equivalent or Above", "Bachelor", "Master", "Others — specify"],
+    exp: 7, expAlt: 3, expText: "7 years aviation maintenance / engineering, OR 3 years aircraft investigation" },
+  "tech-sup-ops": { label: "Technical Supervisor (Ops Investigator) (BPS-13)", seats: 1, fee: 1500, group: "tech",
+    skill: "Aviation knowledge test",
+    eduText: "Pre-Engineering (2nd Class / Grade C), or DAE Aerospace",
+    eduOptions: ["Pre-Engineering (2nd Class / Grade C)", "DAE Aerospace", "DAE Avionics", "Equivalent or Above", "Bachelor", "Master", "Others — specify"],
+    exp: 5, expAlt: 2, expText: "5 years aviation maintenance / engineering, OR 2 years aircraft investigation" },
+  "tech-sup-tech": { label: "Technical Supervisor (Tech Investigator) (BPS-13)", seats: 1, fee: 1500, group: "tech",
+    skill: "Aviation knowledge test",
+    eduText: "Pre-Engineering (2nd Class / Grade C), or DAE Aerospace",
+    eduOptions: ["Pre-Engineering (2nd Class / Grade C)", "DAE Aerospace", "DAE Avionics", "Equivalent or Above", "Bachelor", "Master", "Others — specify"],
+    exp: 5, expAlt: 2, expText: "5 years aviation maintenance / engineering, OR 2 years aircraft investigation" },
+  "tech-sup-ats": { label: "Technical Supervisor (ATS Investigator) (BPS-13)", seats: 1, fee: 1500, group: "tech",
+    skill: "Aviation knowledge test",
+    eduText: "Pre-Engineering (2nd Class / Grade C), or DAE Aerospace",
+    eduOptions: ["Pre-Engineering (2nd Class / Grade C)", "DAE Aerospace", "DAE Avionics", "Equivalent or Above", "Bachelor", "Master", "Others — specify"],
+    exp: 5, expAlt: 2, expText: "5 years aviation maintenance / engineering, OR 2 years aircraft investigation" },
+  "tech-sup-fdr": { label: "Technical Supervisor (Flight Data Recorder Tech) (BPS-13)", seats: 1, fee: 1500, group: "tech",
+    skill: "Aviation knowledge test",
+    eduText: "Pre-Engineering (2nd Class / Grade C), or DAE Aerospace",
+    eduOptions: ["Pre-Engineering (2nd Class / Grade C)", "DAE Aerospace", "DAE Avionics", "Equivalent or Above", "Bachelor", "Master", "Others — specify"],
+    exp: 5, expAlt: 2, expText: "5 years aviation maintenance / engineering, OR 2 years aircraft investigation" },
+  "tech-asst-cvr": { label: "Technical Assistant (Cockpit Voice Recorder) (BPS-11)", seats: 1, fee: 1500, group: "tech",
+    skill: "Aviation knowledge test",
+    eduText: "Pre-Engineering (2nd Class / Grade C), or DAE Aerospace / Avionics",
+    eduOptions: ["Pre-Engineering (2nd Class / Grade C)", "DAE Aerospace", "DAE Avionics", "Equivalent or Above", "Bachelor", "Master", "Others — specify"],
+    exp: 3, expAlt: 1, expText: "3 years aviation maintenance / engineering, OR 1 year aircraft investigation" },
+  "tech-asst-wreck": { label: "Technical Assistant (Wreckage Hanger) (BPS-11)", seats: 1, fee: 1500, group: "tech",
+    skill: "Aviation knowledge test",
+    eduText: "Pre-Engineering (2nd Class / Grade C), or DAE Aerospace / Avionics",
+    eduOptions: ["Pre-Engineering (2nd Class / Grade C)", "DAE Aerospace", "DAE Avionics", "Equivalent or Above", "Bachelor", "Master", "Others — specify"],
+    exp: 3, expAlt: 1, expText: "3 years aviation maintenance / engineering, OR 1 year aircraft investigation" },
+  "tech-asst-oproom": { label: "Technical Assistant (Operation Room) (BPS-11)", seats: 3, fee: 1500, group: "tech",
+    skill: "Aviation knowledge test",
+    eduText: "Pre-Engineering (2nd Class / Grade C), or DAE Aerospace / Avionics",
+    eduOptions: ["Pre-Engineering (2nd Class / Grade C)", "DAE Aerospace", "DAE Avionics", "Equivalent or Above", "Bachelor", "Master", "Others — specify"],
+    exp: 3, expAlt: 1, expText: "3 years aviation maintenance / engineering, OR 1 year aircraft investigation" },
+  "tech-asst-ops": { label: "Technical Assistant (Ops Investigator) (BPS-11)", seats: 3, fee: 1500, group: "tech",
+    skill: "Aviation knowledge test",
+    eduText: "Pre-Engineering (2nd Class / Grade C), or DAE Aerospace / Avionics",
+    eduOptions: ["Pre-Engineering (2nd Class / Grade C)", "DAE Aerospace", "DAE Avionics", "Equivalent or Above", "Bachelor", "Master", "Others — specify"],
+    exp: 3, expAlt: 1, expText: "3 years aviation maintenance / engineering, OR 1 year aircraft investigation" },
+  "tech-asst-tech": { label: "Technical Assistant (Tech Investigator) (BPS-11)", seats: 3, fee: 1500, group: "tech",
+    skill: "Aviation knowledge test",
+    eduText: "Pre-Engineering (2nd Class / Grade C), or DAE Aerospace / Avionics",
+    eduOptions: ["Pre-Engineering (2nd Class / Grade C)", "DAE Aerospace", "DAE Avionics", "Equivalent or Above", "Bachelor", "Master", "Others — specify"],
+    exp: 3, expAlt: 1, expText: "3 years aviation maintenance / engineering, OR 1 year aircraft investigation" },
+  "tech-asst-ats": { label: "Technical Assistant (ATS Investigator) (BPS-11)", seats: 3, fee: 1500, group: "tech",
+    skill: "Aviation knowledge test",
+    eduText: "Pre-Engineering (2nd Class / Grade C), or DAE Aerospace / Avionics",
+    eduOptions: ["Pre-Engineering (2nd Class / Grade C)", "DAE Aerospace", "DAE Avionics", "Equivalent or Above", "Bachelor", "Master", "Others — specify"],
+    exp: 3, expAlt: 1, expText: "3 years aviation maintenance / engineering, OR 1 year aircraft investigation" },
+  "medical-asst": { label: "Medical Assistant (Medical Investigator) (BPS-11)", seats: 1, fee: 1500, group: "medical",
+    skill: "Aviation knowledge test",
+    eduText: "Pre-Medical (Intermediate), or Diploma in Medicines",
+    eduOptions: ["Pre-Medical (Intermediate)", "Diploma in Medicines"],
+    exp: 3, expAlt: 1, expText: "3 years relevant experience, OR 1 year aircraft investigation" },
+  "hf-asst": { label: "Human Factor Assistant (HF Investigator) (BPS-11)", seats: 1, fee: 1500, group: "hf",
+    skill: "Aviation knowledge test",
+    eduText: "Intermediate, or Diploma in Psychology",
+    eduOptions: ["Intermediate", "Diploma in Psychology"],
+    exp: 3, expAlt: 1, expText: "3 years Human Factor experience, OR 1 year aircraft investigation" },
+  "assistant": { label: "Assistant (BPS-15)", seats: 2, fee: 1500, group: "nontech",
+    skill: "Typing test",
+    eduText: "2nd Class Bachelor's degree",
+    eduOptions: ["Intermediate (2nd Class)", "Intermediate (1st Class)", "Bachelor", "Master", "Equivalent", "Others — specify"],
+    exp: 0, expAlt: 0, expText: "No experience required", typing: 30 },
+  "steno": { label: "Steno (BPS-14)", seats: 2, fee: 1500, group: "nontech",
+    skill: "Typing test",
+    eduText: "Intermediate",
+    eduOptions: ["Intermediate (2nd Class)", "Intermediate (1st Class)", "Bachelor", "Master", "Equivalent", "Others — specify"],
+    exp: 0, expAlt: 0, expText: "No experience required", typing: 30, shorthand: 80 },
+  "udc": { label: "UDC (BPS-13)", seats: 3, fee: 1500, group: "nontech",
+    skill: "Typing test",
+    eduText: "Intermediate",
+    eduOptions: ["Intermediate (2nd Class)", "Intermediate (1st Class)", "Bachelor", "Master", "Equivalent", "Others — specify"],
+    exp: 0, expAlt: 0, expText: "No experience required", typing: 25, typingMax: 30 },
+  "it-asst": { label: "IT Assistant (BPS-12)", seats: 1, fee: 1500, group: "it",
+    skill: "Aviation knowledge test",
+    eduText: "Intermediate in Computer Science",
+    eduOptions: ["Intermediate in Computer Science (2nd Class)", "Intermediate in Computer Science (1st Class)", "Bachelor", "Master", "Equivalent", "Others — specify"],
+    exp: 0, expAlt: 0, expText: "No experience required" },
+  "driver": { label: "Staff Car Driver (BPS-4)", seats: 5, fee: 1500, group: "driver",
+    skill: "Driving test",
+    eduText: "Primary pass (Matric preferred)",
+    eduOptions: ["Primary", "Matric (preferred)", "Bachelor", "Master", "Equivalent", "Others — specify"],
+    exp: 0, expAlt: 0, expText: "No experience required", licence: true }
+};
+
+/* Required licence category per technical post — from the Posts sheet of the spec
+   (B1 / B2 / B1-or-B2 / ATC). Medical / HF Assistant have no licence category. */
+var LICCAT = { "tech-supt": "B1", "tech-sup-ops": "B1", "tech-sup-tech": "B1", "tech-sup-ats": "ATC", "tech-sup-fdr": "B2", "tech-asst-cvr": "B2", "tech-asst-wreck": "B1", "tech-asst-oproom": "B1/B2", "tech-asst-ops": "B1/B2", "tech-asst-tech": "B1", "tech-asst-ats": "ATC" };
+Object.keys(LICCAT).forEach(function(k) { POSTS[k].licCat = LICCAT[k]; });
+
+var COURSES = ["Aircraft Accident Investigation Course", "Human Factor Analysis and Classification System (HFACS)", "Safety Management System (SMS) Course", "Flight / Aviation Safety Course", "Quality Assurance / Management Course", "Technical Investigation Course", "Other", "Other — 2nd course", "Other — 3rd course"];
+var ADDINFO = ["Civil Aircraft / Helicopter — Accident Investigation", "Civil Aircraft / Helicopter — Serious Incident", "Civil Aircraft / Helicopter — Incident", "Military Aircraft / Helicopter — Board of Inquiry (Accident)", "Military Aircraft / Helicopter — Formal Investigations"];
+var INVEXP = ["Civil Aircraft Investigation Authority / Board", "Military Aircraft Investigation Authority / Board", "National / International Aviation Safety Department"];
+var OFFICE_BASE = ["Word", "Power Point", "Excel", "Photoshop", "Corel Draw", "Other Software"];
+
+/* District lists by province — 2023 Census districts plus the widely notified newer
+   districts (Punjab 41, Sindh 30, KP 38, Balochistan 36, Gilgit-Baltistan 10, AJK 10, ICT 1).
+   "Other — specify district" is always offered as a safety net for any newer/contested district. */
+var DISTRICTS = {
+  "Punjab": ["Attock", "Bahawalnagar", "Bahawalpur", "Bhakkar", "Chakwal", "Chiniot", "Dera Ghazi Khan", "Faisalabad", "Gujranwala", "Gujrat", "Hafizabad", "Jhang", "Jhelum", "Kasur", "Khanewal", "Khushab", "Kot Addu", "Lahore", "Layyah", "Lodhran", "Mandi Bahauddin", "Mianwali", "Multan", "Murree", "Muzaffargarh", "Narowal", "Nankana Sahib", "Okara", "Pakpattan", "Rahim Yar Khan", "Rajanpur", "Rawalpindi", "Sahiwal", "Sargodha", "Sheikhupura", "Sialkot", "Talagang", "Taunsa", "Toba Tek Singh", "Vehari", "Wazirabad"],
+  "Sindh": ["Badin", "Dadu", "Ghotki", "Hyderabad", "Jacobabad", "Jamshoro", "Karachi Central", "Karachi East", "Karachi South", "Karachi West", "Kashmore", "Keamari", "Khairpur", "Korangi", "Larkana", "Malir", "Matiari", "Mirpur Khas", "Naushahro Feroze", "Qambar Shahdadkot", "Sanghar", "Shaheed Benazirabad (Nawabshah)", "Shikarpur", "Sujawal", "Sukkur", "Tando Allahyar", "Tando Muhammad Khan", "Tharparkar", "Thatta", "Umerkot"],
+  "Khyber Pakhtunkhwa": ["Abbottabad", "Bajaur", "Bannu", "Bar Swat", "Battagram", "Buner", "Charsadda", "Chitral Lower", "Chitral Upper", "Dera Ismail Khan", "Dir Lower", "Dir Upper", "Hangu", "Haripur", "Karak", "Khyber", "Kohat", "Kohistan Lower", "Kohistan Upper", "Kolai-Palas", "Kurram", "Lakki Marwat", "Malakand", "Mansehra", "Mardan", "Mohmand", "North Waziristan", "Nowshera", "Orakzai", "Paharpur", "Peshawar", "Shangla", "South Waziristan Lower", "South Waziristan Upper", "Swabi", "Swat", "Tank", "Torghar"],
+  "Balochistan": ["Awaran", "Barkhan", "Chagai", "Chaman", "Dera Bugti", "Dukki", "Gwadar", "Harnai", "Hub", "Jafarabad", "Jhal Magsi", "Kachhi", "Kalat", "Kech", "Kharan", "Khuzdar", "Killa Abdullah", "Killa Saifullah", "Kohlu", "Lasbela", "Loralai", "Mastung", "Musakhel", "Nasirabad", "Nushki", "Panjgur", "Pishin", "Quetta", "Sherani", "Sibi", "Sohbatpur", "Surab", "Usta Muhammad", "Washuk", "Zhob", "Ziarat"],
+  "Gilgit-Baltistan": ["Astore", "Diamer", "Ghanche", "Ghizer", "Gilgit", "Hunza", "Kharmang", "Nagar", "Shigar", "Skardu"],
+  "Azad Jammu & Kashmir": ["Bagh", "Bhimber", "Haveli", "Jhelum Valley (Hattian Bala)", "Kotli", "Mirpur", "Muzaffarabad", "Neelum", "Poonch", "Sudhnoti"],
+  "Islamabad (ICT)": ["Islamabad"]
+};
+function districtValue() {
+  var d = $("district").value;
+  if (d === "Other") return $("districtOther").value.trim();
+  return d;
+}
+function onProvinceChange() {
+  var prov = $("province").value;
+  var sel = $("district");
+  sel.innerHTML = "";
+  if (!prov || !DISTRICTS[prov]) {
+    sel.disabled = true;
+    var o0 = document.createElement("option"); o0.value = ""; o0.textContent = "— Select province first —"; sel.appendChild(o0);
+  } else {
+    sel.disabled = false;
+    var o = document.createElement("option"); o.value = ""; o.textContent = "— Select district —"; sel.appendChild(o);
+    DISTRICTS[prov].forEach(function(d) { var op = document.createElement("option"); op.value = d; op.textContent = d; sel.appendChild(op); });
+    var oo = document.createElement("option"); oo.value = "Other"; oo.textContent = "Other — specify district"; sel.appendChild(oo);
+  }
+  show($("districtOtherWrap"), false);
+  $("districtOther").value = "";
+}
+
+var $ = function(id) { return document.getElementById(id); };
+var paid = false;
+var LAST_SUBMIT = null;
+
+function show(el, on) { el.classList.toggle("hidden", !on); }
+function esc(s) { return String(s || "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;"); }
+
+function buildTechQualRadios(cats) {
+  var host = $("techQualRadios");
+  host.innerHTML = "";
+  cats.concat(["Equivalent", "Others", "None"]).forEach(function(c) {
+    var lab = document.createElement("label");
+    var inp = document.createElement("input");
+    inp.type = "radio"; inp.name = "techQual"; inp.value = c;
+    lab.appendChild(inp);
+    lab.appendChild(document.createTextNode(" " + (c === "ATC" ? "ATC Course Qualified" : c)));
+    host.appendChild(lab);
+    inp.addEventListener("change", function() {
+      var v = techQualVal();
+      show($("techQualSpecWrap"), v === "Equivalent" || v === "Others");
+    });
+  });
+  $("techQualHint").textContent = "Your selected technical post(s) require: " + (cats.join(" / ") || "—") + ". Only those categories are offered below, plus Equivalent / Others / None.";
+}
+
+function postCheckRow(k, p) {
+  var div = document.createElement("div");
+  div.className = "checkline post-chk-row";
+  div.innerHTML = '<input class="post-chk" type="checkbox" value="' + k + '">'
+    + '<span><b>' + p.label + '</b> — ' + p.seats + (p.seats > 1 ? " posts" : " post")
+    + ' &nbsp;|&nbsp; Fee: <b>Rs. ' + p.fee.toLocaleString() + '</b>'
+    + ' &nbsp;|&nbsp; Skill test: ' + p.skill
+    + (p.licCat ? ' &nbsp;|&nbsp; Licence: <b>' + p.licCat + '</b>' : '') + '</span>';
+  return div;
+}
+function buildPostChecks() {
+  var host = $("postChecks");
+  host.innerHTML = "";
+  var h1 = document.createElement("h3"); h1.textContent = "Technical posts (BPS-15 to BPS-11)"; host.appendChild(h1);
+  Object.keys(POSTS).forEach(function(k) {
+    var p = POSTS[k];
+    if (p.group === "nontech" || p.group === "it" || p.group === "driver") return;
+    host.appendChild(postCheckRow(k, p));
+  });
+  var h2 = document.createElement("h3"); h2.textContent = "Non-technical posts (BPS-15 to BPS-04)"; host.appendChild(h2);
+  Object.keys(POSTS).forEach(function(k) {
+    var p = POSTS[k];
+    if (p.group === "tech" || p.group === "medical" || p.group === "hf") return;
+    host.appendChild(postCheckRow(k, p));
+  });
+  host.querySelectorAll(".post-chk").forEach(function(c) {
+    c.addEventListener("change", onPostsChange);
+  });
+}
+
+var QUAL_LEVELS = ["Matric", "Intermediate", "Bachelor", "Master", "MPhil", "PhD", "DAE", "Diploma", "Other"];
+function qualRowHTML(isFirst) {
+  var levelCell;
+  if (isFirst) {
+    levelCell = '<span class="qual-level-label"><b>— Select a post first —</b></span>';
+  } else {
+    levelCell = '<select class="qual-level">' + QUAL_LEVELS.map(function(l) { return '<option>' + l + '</option>'; }).join("") + '</select>'
+      + '<input class="qual-level-other hidden" type="text" placeholder="Specify" style="margin-top:4px;">';
+  }
+  return '<tr><td>' + levelCell + '</td>'
+    + '<td><input class="qual-inst" type="text" placeholder="e.g. BISE Peshawar"></td>'
+    + '<td><input class="qual-grade" type="text" placeholder="e.g. A / 3.5"></td>'
+    + '<td><input class="qual-obt" type="number" min="0"></td>'
+    + '<td><input class="qual-tot" type="number" min="0"></td>'
+    + '<td><input class="qual-pct" type="text" readonly></td>'
+    + '<td><input class="qual-cert" type="file" accept=".jpg,.jpeg,.png,.pdf"' + (isFirst ? ' id="docQualCert"' : '') + '></td></tr>';
+}
+function wireQualRow(row) {
+  var obt = row.querySelector(".qual-obt"), tot = row.querySelector(".qual-tot"), pct = row.querySelector(".qual-pct");
+  function calc() {
+    var o = parseFloat(obt.value), t = parseFloat(tot.value);
+    pct.value = (o > 0 && t > 0) ? (o / t * 100).toFixed(1) + "%" : "";
+  }
+  obt.addEventListener("input", calc);
+  tot.addEventListener("input", calc);
+  var sel = row.querySelector(".qual-level");
+  if (sel) sel.addEventListener("change", function() {
+    show(row.querySelector(".qual-level-other"), this.value === "Other");
+  });
+}
+function syncQualLevelLabel() {
+  var label = document.querySelector("#qualTable .qual-level-label");
+  if (!label) return;
+  var rq = $("relevantQual");
+  var txt = rq.value ? rq.options[rq.selectedIndex].text : "— Select a post first —";
+  if (rq.value === "others") txt = v("qualOther") ? v("qualOther") : "Others — specify";
+  label.innerHTML = "<b>" + txt + "</b>";
+}
+function buildQualTable() {
+  var table = $("qualTable");
+  var tmp = document.createElement("tbody");
+  tmp.innerHTML = qualRowHTML(true);
+  var row = tmp.firstChild;
+  table.appendChild(row);
+  wireQualRow(row);
+  syncQualLevelLabel();
+}
+
+function orgRowHTML(n) {
+  return '<tr><td><input class="org-type" type="text" placeholder="Type ' + n + ' (Aircraft / Helicopter)"></td>'
+    + '<td><input class="org-yrs" type="number" min="0" step="0.5"></td>'
+    + '<td><input class="org-mths" type="number" min="0" max="11"></td></tr>';
+}
+function buildOrgBlocks() {
+  var host = $("orgBlocks");
+  host.innerHTML = "";
+  [1, 2, 3, 4].forEach(function(n) {
+    var div = document.createElement("div");
+    div.className = "orgblock";
+    var h = '<h4>Organisation 0' + n + '</h4>'
+      + '<label>Name of organisation</label><input class="org-name" type="text" placeholder="e.g. PIA Engineering">'
+      + '<div class="row2"><div><label>Sector</label><select class="org-sector"><option value="">— Select —</option><option>Civil</option><option>Military</option></select></div>'
+      + '<div><label>&nbsp;</label><span class="muted">Experience certificate on letterhead, signed by Head of HR, is compulsory for each organisation you list.</span></div></div>'
+      + '<table class="acad org-table"><tr><th>Aircraft / Helicopter Type</th><th>Years</th><th>Months</th></tr>';
+    for (var t = 1; t <= 4; t++) h += orgRowHTML(t);
+    h += '</table>'
+      + '<button type="button" class="btn btn-gold org-add" style="margin-top:8px;">+ Add another aircraft / helicopter row</button>'
+      + '<div class="filebox"><label>Experience certificate — Organisation 0' + n + '</label><input class="org-cert" type="file" accept=".jpg,.jpeg,.png,.pdf"></div>';
+    div.innerHTML = h;
+    host.appendChild(div);
+    var table = div.querySelector("table.org-table");
+    div.querySelector(".org-add").addEventListener("click", function() {
+      var n = table.querySelectorAll("tr").length;
+      var tmp = document.createElement("tbody");
+      tmp.innerHTML = orgRowHTML(n);
+      var row = tmp.firstChild;
+      table.appendChild(row);
+      row.querySelectorAll(".org-yrs, .org-mths").forEach(function(inp) {
+        inp.addEventListener("input", updateTechExpTotal);
+      });
+    });
+  });
+  var p = document.createElement("p");
+  p.className = "muted"; p.id = "techExpTotalLine"; p.style.marginTop = "6px";
+  p.textContent = "Total technical experience: 0 years";
+  host.appendChild(p);
+  host.querySelectorAll(".org-yrs, .org-mths").forEach(function(inp) {
+    inp.addEventListener("input", updateTechExpTotal);
+  });
+}
+
+function buildInvExpRows() {
+  var host = $("invExpRows");
+  host.innerHTML = "";
+  INVEXP.forEach(function(name) {
+    var div = document.createElement("div");
+    div.className = "orgblock";
+    div.innerHTML = '<h4>' + name + '</h4>'
+      + '<div class="row2"><div><label>No. of years</label><input class="inv-yrs" type="number" min="0" step="0.5"></div>'
+      + '<div><label>Institute</label><input class="inv-inst" type="text"></div></div>'
+      + '<div class="filebox"><label>Experience certificate</label><input class="inv-cert" type="file" accept=".jpg,.jpeg,.png,.pdf"></div>';
+    host.appendChild(div);
+  });
+}
+
+function buildCourseList() {
+  var host = $("courseList");
+  host.innerHTML = "";
+  COURSES.forEach(function(name, i) {
+    var div = document.createElement("div");
+    div.className = "checkline course-item";
+    div.innerHTML = '<input class="course-chk" type="checkbox" data-i="' + i + '"><span><b>' + name + '</b>'
+      + (name.indexOf("Other") === 0 ? ' — <input class="course-other" type="text" placeholder="Specify the course" style="width:220px;display:inline-block;">' : '')
+      + '<br><span class="muted">Training institute:</span> <input class="course-inst" type="text" placeholder="Training institute" style="width:220px;display:inline-block;">'
+      + ' <span class="muted">Certificate:</span> <input class="course-cert" type="file" accept=".jpg,.jpeg,.png,.pdf" style="width:auto;display:inline-block;"></span>';
+    host.appendChild(div);
+  });
+}
+
+function aiRowHTML(n) {
+  return '<tr><td><input class="ai-type" type="text" placeholder="Type ' + n + ' (Aircraft / Helicopter)"></td>'
+    + '<td><input class="ai-reg" type="text" placeholder="Registration No."></td></tr>';
+}
+function syncAiRows(block) {
+  var n = parseInt(block.querySelector(".ai-count").value, 10) || 0;
+  if (n > 10) n = 10;
+  var rows = block.querySelectorAll("table.ai-table tr");
+  for (var i = 1; i < rows.length; i++) {
+    var tr = rows[i];
+    if (i - 1 < n) { tr.style.display = ""; continue; }
+    if (i - 1 >= 10) { tr.style.display = ""; continue; } // button-added rows stay visible
+    var t = (tr.querySelector(".ai-type").value || "").trim();
+    var r = (tr.querySelector(".ai-reg").value || "").trim();
+    tr.style.display = (t || r) ? "" : "none";
+  }
+}
+function buildAddInfoBlocks() {
+  var host = $("addInfoBlocks");
+  host.innerHTML = "";
+  ADDINFO.forEach(function(name) {
+    var div = document.createElement("div");
+    div.className = "orgblock ai-block";
+    var h = '<h4>' + name + '</h4>'
+      + '<label>Number of investigations</label><select class="ai-count"><option value="0">0 — none</option>';
+    for (var c = 1; c <= 10; c++) h += '<option value="' + c + '">' + c + '</option>';
+    h += '<option value="11">More than 10</option></select>'
+      + '<table class="acad ai-table"><tr><th>Aircraft / Helicopter Type</th><th>Registration No.</th></tr>';
+    for (var r = 1; r <= 10; r++) h += aiRowHTML(r);
+    h += '</table>'
+      + '<button type="button" class="btn btn-gold ai-add" style="margin-top:8px;">+ Add another investigation row</button>';
+    div.innerHTML = h;
+    host.appendChild(div);
+    var table = div.querySelector("table.ai-table");
+    div.querySelector(".ai-count").addEventListener("change", function() { syncAiRows(div); });
+    div.querySelector(".ai-add").addEventListener("click", function() {
+      var n = table.querySelectorAll("tr").length;
+      var tmp = document.createElement("tbody");
+      tmp.innerHTML = aiRowHTML(n);
+      table.appendChild(tmp.firstChild);
+      syncAiRows(div);
+    });
+    syncAiRows(div);
+  });
+}
+
+function buildOfficeTable(isIT) {
+  var rows = OFFICE_BASE.slice();
+  if (isIT) rows.push("Networking", "Hardware speciality");
+  rows.push("Other Software — 2nd", "Other Software — 3rd");
+  var host = $("officeTable");
+  var h = '<table class="acad"><tr><th>Software</th><th>Self</th><th>Trained</th><th>Qualification Certificate (if trained)</th></tr>';
+  rows.forEach(function(name, i) {
+    var isOther = name.indexOf("Other Software") === 0;
+    h += '<tr class="off-row" data-sw="' + name + '"><td>' + name
+      + (isOther ? ' <input class="off-spec" type="text" placeholder="Specify software" style="width:150px;display:inline-block;">' : '')
+      + '</td><td style="text-align:center;"><input type="radio" name="off-' + i + '" value="Self" style="width:auto;"></td>'
+      + '<td style="text-align:center;"><input type="radio" name="off-' + i + '" value="Trained" style="width:auto;"></td>'
+      + '<td><input class="off-cert" type="file" accept=".jpg,.jpeg,.png,.pdf"></td></tr>';
+  });
+  h += '</table>';
+  host.innerHTML = h;
+}
+
+function totalTechExp() {
+  var t = 0;
+  document.querySelectorAll("#orgBlocks .orgblock").forEach(function(b) {
+    b.querySelectorAll("tr").forEach(function(row) {
+      var y = row.querySelector(".org-yrs"), m = row.querySelector(".org-mths");
+      if (y) t += (parseFloat(y.value) || 0) + (parseFloat(m ? m.value : 0) || 0) / 12;
+    });
+  });
+  return Math.round(t * 10) / 10;
+}
+function updateTechExpTotal() {
+  var el = $("techExpTotalLine");
+  if (el) el.textContent = "Total technical experience: " + totalTechExp() + " years";
+}
+function totalInvExp() {
+  var t = 0;
+  document.querySelectorAll(".inv-yrs").forEach(function(inp) { t += parseFloat(inp.value) || 0; });
+  return Math.round(t * 10) / 10;
+}
+function totalExpYears() {
+  var t = 0;
+  document.querySelectorAll(".exp-row").forEach(function(row) {
+    var y = parseFloat(row.querySelector(".eyrs").value);
+    if (!isNaN(y) && y > 0) t += y;
+  });
+  return Math.round(t * 10) / 10;
+}
+
+
+/* ---- v6: multiple posts via checkboxes; fee = sum of per-post fees ---- */
+function selectedPosts() {
+  var keys = [];
+  document.querySelectorAll("#postChecks input.post-chk:checked").forEach(function(c) { keys.push(c.value); });
+  return keys;
+}
+function selectedGroups() {
+  var g = {};
+  selectedPosts().forEach(function(k) { g[POSTS[k].group] = true; });
+  return g;
+}
+function totalFee() {
+  var t = 0;
+  selectedPosts().forEach(function(k) { t += POSTS[k].fee; });
+  return t;
+}
+
+function onPostsChange() {
+  var keys = selectedPosts();
+  var box = $("reqBox");
+  paid = false;
+  $("resultBox").innerHTML = "";
+  show($("payCard"), false);
+  show($("declCard"), false);
+  $("successBox").innerHTML = "";
+  $("payStatus").textContent = "";
+  if (!keys.length) {
+    show(box, false);
+    show($("techBlock"), false); show($("officeBlock"), false);
+    show($("driverBlock"), false); show($("expRow"), false);
+    return;
+  }
+  var html = "<b>Your selected posts (" + keys.length + "):</b><ul>";
+  keys.forEach(function(k) {
+    var p = POSTS[k];
+    html += "<li><b>" + p.label + "</b> — Fee Rs. " + p.fee.toLocaleString()
+      + " &nbsp;|&nbsp; " + p.skill + " &nbsp;|&nbsp; " + p.eduText
+      + (p.licCat ? " &nbsp;|&nbsp; Licence: " + p.licCat : "") + "</li>";
+  });
+  html += "</ul><b>Total fee: Rs. " + totalFee().toLocaleString() + "</b> — Rs. 1,500 per post ticked.";
+  box.innerHTML = html;
+  show(box, true);
+
+  // merged qualification options (union of the ticked posts, order preserved)
+  var rq = $("relevantQual");
+  var seen = {}, opts = [];
+  keys.forEach(function(k) {
+    POSTS[k].eduOptions.forEach(function(t) { if (!seen[t]) { seen[t] = true; opts.push(t); } });
+  });
+  rq.innerHTML = '<option value="">— Select your qualification —</option>';
+  opts.forEach(function(t) {
+    var o = document.createElement("option");
+    o.value = (t.indexOf("Others") === 0) ? "others" : t;
+    o.textContent = t;
+    rq.appendChild(o);
+  });
+
+  var g = selectedGroups();
+  show($("techBlock"), !!g.tech);
+  if (g.tech) {
+    var cats = [];
+    keys.forEach(function(k) {
+      var lc = POSTS[k].licCat;
+      if (!lc) return;
+      if (lc === "B1/B2") {
+        if (cats.indexOf("B1") < 0) cats.push("B1");
+        if (cats.indexOf("B2") < 0) cats.push("B2");
+      } else if (cats.indexOf(lc) < 0) cats.push(lc);
+    });
+    buildTechQualRadios(cats);
+  }
+  var showOffice = !!(g.tech || g.nontech || g.it);
+  show($("officeBlock"), showOffice);
+  if (showOffice) buildOfficeTable(!!g.it);
+  show($("driverBlock"), !!g.driver);
+  show($("expRow"), !!(g.nontech || g.it || g.medical || g.hf));
+  var anyExp = keys.some(function(k) { return POSTS[k].exp > 0; });
+  $("docExpLabel").innerHTML = "Experience certificate(s)" + (anyExp ? ' <span class="req">*</span>' : "");
+  syncQualLevelLabel();
+}
+
+/* Age is counted as of the submission last date (closing date). For now
+   (sample stage) the closing date is not announced, so TODAY is used.
+   When the form goes live, set CLOSING_DATE below to the last date of
+   submission (YYYY-MM-DD) and the age display, the check and the CSV
+   all follow it - no other change needed. */
+var CLOSING_DATE = null;
+function refDate() {
+  if (CLOSING_DATE) return new Date(CLOSING_DATE + "T00:00:00");
+  var t = new Date(); t.setHours(0, 0, 0, 0); return t;
+}
+function refLabel() { return CLOSING_DATE ? "closing date (" + CLOSING_DATE + ")" : "today"; }
+function ageParts(dobStr) {
+  if (!dobStr) return null;
+  var d = new Date(dobStr + "T00:00:00");
+  if (isNaN(d)) return null;
+  var r = refDate();
+  var y = r.getFullYear() - d.getFullYear();
+  var m = r.getMonth() - d.getMonth();
+  var da = r.getDate() - d.getDate();
+  if (da < 0) { m--; var prev = new Date(r.getFullYear(), r.getMonth(), 0); da += prev.getDate(); }
+  if (m < 0) { y--; m += 12; }
+  return { y: y, m: m, d: da };
+}
+function ageText(p) { return p.y + " years, " + p.m + " months, " + p.d + " days"; }
+function ageFull(dobStr) { var p = ageParts(dobStr); return p ? ageText(p) : ""; }
+function ageOn(dobStr) {
+  var p = ageParts(dobStr);
+  return p ? p.y : null;
+}
+function updateAgeLine() {
+  var el = $("ageLine");
+  var p = ageParts($("dob").value);
+  el.textContent = p ? ("Your age as of " + refLabel() + ": " + ageText(p) + ".")
+    : "Your age will appear here once you enter your date of birth.";
+}
+function techQualVal() {
+  var r = document.querySelector('input[name="techQual"]:checked');
+  return r ? r.value : "";
+}
+function licTypeVal() {
+  var r = document.querySelector('input[name="licType"]:checked');
+  return r ? r.value : "";
+}
+
+function checkEligibility() {
+  var keys = selectedPosts();
+  var box = $("resultBox");
+  if (!keys.length) {
+    box.innerHTML = '<div class="result warn"><h3>Select at least one post first</h3><p>Tick one or more posts in Step 2 — the requirements and the check depend on them.</p></div>';
+    return;
+  }
+  var fails = [], incomplete = [], warns = [];
+  var v = function(id) { return ($(id).value || "").trim(); };
+
+  if (!v("fullName")) incomplete.push("Full name");
+  if (!v("fatherName")) incomplete.push("Father / husband name");
+  if (!v("dob")) incomplete.push("Date of birth");
+  if (!v("cnic")) incomplete.push("CNIC number");
+  else if (!/^\d{13}$/.test(v("cnic"))) fails.push("CNIC must be exactly 13 digits (no dashes).");
+  if (!v("mobile")) incomplete.push("Mobile number");
+  else if (!/^03\d{9}$/.test(v("mobile"))) fails.push("Mobile number must be 11 digits starting with 03.");
+  if (!v("houseNo")) incomplete.push("House no. (postal address)");
+  if (!v("tehsil")) incomplete.push("Tehsil / suburb");
+  if (!v("city")) incomplete.push("City");
+  if (!v("district")) incomplete.push("District");
+  else if (v("district") === "Other" && !v("districtOther")) incomplete.push("Please specify your district (Step 1 — Other)");
+  if (!v("domicile")) incomplete.push("Domicile");
+  if (!v("province")) incomplete.push("Province");
+  if (!v("gender")) incomplete.push("Gender");
+
+  var age = ageOn(v("dob"));
+  if (age !== null && (age < 18 || age > 25)) warns.push("Your age is outside the advertised 18–25 years (yours: " + ageText(ageParts(v("dob"))) + " as of " + refLabel() + "). Age relaxation is as per Government rules — this does not block your application; the department will decide on relaxation.");
+
+  var rqVal = v("relevantQual");
+  if (!rqVal) incomplete.push("Qualification relevant to the selected posts (Step 3)");
+  else {
+    if (rqVal === "others" && !v("qualOther")) incomplete.push("Please specify your qualification (Step 3 — Others)");
+    keys.forEach(function(k) {
+      var p = POSTS[k];
+      if (rqVal !== "others" && p.eduOptions.indexOf(rqVal) < 0)
+        fails.push("Your qualification does not match the required qualification for " + p.label + " (" + p.eduText + ").");
+    });
+  }
+
+  var g = selectedGroups();
+  if (g.tech) {
+    var tq = techQualVal();
+    if (!tq) incomplete.push("Technical qualification (Step 3)");
+    else if (tq === "None") warns.push("You selected 'None' for technical qualification — your application will be accepted, but you will be automatically rejected for the examination test (as per the specification).");
+    else {
+      keys.forEach(function(k) {
+        var p = POSTS[k];
+        if (p.group !== "tech" || !p.licCat) return;
+        if ((tq === "B1" || tq === "B2" || tq === "ATC") && p.licCat !== "B1/B2" && tq !== p.licCat)
+          fails.push("The post " + p.label + " requires a " + p.licCat + " licence (yours: " + tq + ").");
+      });
+      if ((tq === "Equivalent" || tq === "Others") && !v("techQualSpec")) incomplete.push("Please specify your technical qualification speciality (Step 3)");
+      if (!v("techTrainInst")) incomplete.push("Training institute (Step 3)");
+      if (!$("docTechQual").files.length) incomplete.push("Technical qualification certificate (Step 3)");
+      if ($("pcaaHolder").checked) {
+        if (!v("pcaaNo")) incomplete.push("PCAA licence number (Step 3)");
+        if (!$("pcaaValid").checked) fails.push("Your B1 / B2 / ATC licence must be valid and PCAA-certified.");
+        else {
+          if (!$("docPcaaPhoto").files.length) incomplete.push("Licence photograph (Step 3)");
+          if (!$("docPcaaValid").files.length) incomplete.push("Valid-upto photograph (Step 3)");
+        }
+      }
+    }
+    var anyOrg = false;
+    document.querySelectorAll("#orgBlocks .orgblock").forEach(function(b) {
+      var nm = b.querySelector(".org-name").value.trim();
+      if (nm) {
+        anyOrg = true;
+        if (!b.querySelector(".org-cert").files.length) incomplete.push("Experience certificate for " + nm + " (Step 3 — letterhead, signed by Head of HR)");
+      }
+    });
+    if (!anyOrg) incomplete.push("Technical experience — add at least one organisation (Step 3)");
+    document.querySelectorAll("#invExpRows .orgblock").forEach(function(b) {
+      var y = parseFloat(b.querySelector(".inv-yrs").value) || 0;
+      if (y > 0 && !b.querySelector(".inv-cert").files.length) incomplete.push("Experience certificate for an investigation experience entry (Step 3)");
+    });
+    if ((v("atcSector") || v("atcInst")) && !$("docAtc").files.length) incomplete.push("ATC qualification certificate (Step 3)");
+    document.querySelectorAll(".course-item").forEach(function(item) {
+      if (item.querySelector(".course-chk").checked) {
+        var nm2 = COURSES[+item.querySelector(".course-chk").dataset.i];
+        if (nm2.indexOf("Other") === 0 && !item.querySelector(".course-other").value.trim()) incomplete.push("Please specify the 'Other' investigation course (Step 3)");
+        if (!item.querySelector(".course-cert").files.length) incomplete.push("Qualification certificate for the course: " + nm2 + " (Step 3)");
+      }
+    });
+    // No year threshold is enforced: the specification gives no experience years,
+    // only that experience is required (*) — at least one organisation (checked above).
+  }
+
+  if (!$("officeBlock").classList.contains("hidden")) {
+    document.querySelectorAll(".off-row").forEach(function(row) {
+      var sel = row.querySelector('input[type="radio"]:checked');
+      if (sel && sel.value === "Trained" && !row.querySelector(".off-cert").files.length)
+        incomplete.push("Qualification certificate for " + (row.getAttribute("data-sw") || "a Trained software") + " (Step 3)");
+    });
+  }
+
+  if (g.medical || g.hf) {
+    var ey2 = totalExpYears();
+    if (ey2 <= 0) incomplete.push("Experience details — add at least one job in the experience table (Step 3)");
+    if (!$("docExp").files.length) incomplete.push("Experience certificate (Step 4)");
+  }
+
+  if (g.driver) {
+    if (!licTypeVal()) incomplete.push("Driving licence type — LTV / HTV / Both (Step 3)");
+    if (!$("docLicFront").files.length) incomplete.push("Driving licence — front side (Step 3)");
+    if (!$("docLicBack").files.length) incomplete.push("Driving licence — back side (Step 3)");
+  }
+
+  if (!$("docPhoto").files.length) incomplete.push("Photograph (Step 1)");
+  if (!$("docCnicF").files.length) incomplete.push("CNIC front (Step 1)");
+  if (!$("docCnicB").files.length) incomplete.push("CNIC back (Step 1)");
+  if (!$("docDomicile").files.length) incomplete.push("Domicile scan (Step 1)");
+  if (!$("docDegrees").files.length) incomplete.push("Academic degrees / result cards (Step 4)");
+  if (!$("docQualCert").files.length) incomplete.push("Educational degree / certificate (Step 3)");
+
+  if (incomplete.length) {
+    box.innerHTML = '<div class="result warn"><h3>Form incomplete</h3><p>Please complete these before the eligibility check:</p><ul>'
+      + incomplete.map(function(x) { return "<li>" + x + "</li>"; }).join("") + "</ul></div>";
+    return;
+  }
+  if (fails.length) {
+    box.innerHTML = '<div class="result no"><h3>You are not eligible for the selected post(s)</h3><p>Against the advertisement:</p><ul>'
+      + fails.map(function(x) { return "<li>" + x + "</li>"; }).join("") + "</ul>"
+      + "<p style='margin-top:8px;'>Untick the post(s) you do not meet in Step 2, or apply for a different post if you meet its criteria.</p></div>";
+    return;
+  }
+  var voucher = "1BILL-ETTA-" + String(Math.floor(100000 + Math.random() * 900000));
+  var fee = totalFee();
+  var postList = keys.map(function(k) { return POSTS[k].label; }).join("; ");
+  $("feeAmount").textContent = "Rs. " + fee.toLocaleString();
+  $("voucherNo").textContent = voucher;
+  if (warns.length) {
+    box.innerHTML = '<div class="result warn"><h3>Eligible with a warning — read before paying</h3><ul>'
+      + warns.map(function(x) { return "<li>" + x + "</li>"; }).join("") + "</ul>"
+      + "<p style='margin-top:8px;'>You may still proceed to payment for <b>" + postList + "</b> (total fee <b>Rs. " + fee.toLocaleString() + "</b>).</p></div>";
+  } else {
+    box.innerHTML = '<div class="result ok"><h3>You are eligible — proceed to payment</h3><p>You meet all the advertised criteria for <b>' + postList + '</b>. Your total fee is <b>Rs. ' + fee.toLocaleString() + '</b> and your 1Bill voucher number is shown in Step 6.</p></div>';
+  }
+  show($("payCard"), true);
+  show($("declCard"), false);
+  paid = false;
+  $("payStatus").textContent = "";
+  $("payCard").scrollIntoView({ behavior: "smooth" });
+}
+
+function onPay() {
+  paid = true;
+  var method = document.querySelector('input[name="paymethod"]:checked');
+  $("payStatus").textContent = method && method.value === "jazzcash"
+    ? "Payment recorded (demo) — JazzCash online. In the live form this opens the JazzCash checkout."
+    : "Voucher noted (demo) — pay the 1Bill voucher at any bank / JazzCash / EasyPaisa agent, then your fee status turns to Paid automatically.";
+  show($("declCard"), true);
+  $("declCard").scrollIntoView({ behavior: "smooth" });
+}
+
+function csvCell(s) { s = String(s == null ? "" : s); return '"' + s.replace(/"/g, '""') + '"'; }
+function downloadCSV() {
+  if (!LAST_SUBMIT) return;
+  var keys = LAST_SUBMIT.postKeys;
+  var g = {};
+  keys.forEach(function(k) { g[POSTS[k].group] = true; });
+  var cols = [], vals = [];
+  function add(label, value) { cols.push(label); vals.push(csvCell(value)); }
+  add("Application No", LAST_SUBMIT.appNo);
+  add("Posts Applied For", keys.map(function(k) { return POSTS[k].label; }).join("; "));
+  add("Number of Posts", keys.length);
+  add("Name", $("fullName").value);
+  add("Father / Husband Name", $("fatherName").value);
+  add("CNIC", $("cnic").value);
+  add("Passport", $("passport").value);
+  add("Mobile", $("mobile").value);
+  add("Email", $("email").value);
+  add("House No", $("houseNo").value);
+  add("Street No", $("streetNo").value);
+  add("Tehsil / Suburb", $("tehsil").value);
+  add("City", $("city").value);
+  add("District", districtValue());
+  add("Domicile", $("domicile").value);
+  add("Province", $("province").value);
+  add("Date of Birth", $("dob").value);
+  add("Age", ageFull($("dob").value));
+  add("Gender", $("gender").value);
+  add("Relevant Qualification", $("relevantQual").value);
+  add("Qualification (Others — specify)", $("qualOther").value);
+  var qIdx = 0, qN = 0;
+  document.querySelectorAll("#qualTable tr").forEach(function(row) {
+    var inst = row.querySelector(".qual-inst"); if (!inst) return;
+    qIdx++;
+    var obt = row.querySelector(".qual-obt").value, tot = row.querySelector(".qual-tot").value;
+    var grade = row.querySelector(".qual-grade").value;
+    if (qIdx > 1 && !inst.value.trim() && !obt && !tot && !grade.trim()) return;
+    var lvl = row.querySelector(".qual-level-label");
+    var lvlText = lvl ? lvl.textContent.trim()
+      : (function() { var s = row.querySelector(".qual-level"); if (!s) return "";
+          return s.value === "Other" ? (row.querySelector(".qual-level-other").value.trim() || "Other") : s.value; })();
+    qN++;
+    add("Qualification " + qN + " — Level", lvlText);
+    add("Qualification " + qN + " — Institute", inst.value);
+    add("Qualification " + qN + " — Grade / GPA", grade);
+    add("Qualification " + qN + " — Marks Obtained", obt);
+    add("Qualification " + qN + " — Total Marks", tot);
+    add("Qualification " + qN + " — Percentage", row.querySelector(".qual-pct").value);
+  });
+  if (g.tech) {
+    add("Technical Qualification", techQualVal());
+    add("Technical Qualification Speciality", $("techQualSpec").value);
+    add("Training Institute", $("techTrainInst").value);
+    add("PCAA Licence Holder", $("pcaaHolder").checked ? "Yes" : "No");
+    add("PCAA Licence No", $("pcaaNo").value);
+    add("PCAA Licence Valid", $("pcaaValid").checked ? "Yes" : "No");
+    var orgN = 0;
+    document.querySelectorAll("#orgBlocks .orgblock").forEach(function(b) {
+      var nm = b.querySelector(".org-name").value.trim();
+      if (!nm) return;
+      orgN++;
+      var types = [];
+      b.querySelectorAll("tr").forEach(function(row) {
+        var tEl = row.querySelector(".org-type"); if (!tEl) return;
+        var t = tEl.value.trim();
+        var y = row.querySelector(".org-yrs").value, m = row.querySelector(".org-mths").value;
+        if (t || y || m) types.push(t + " (" + (y || 0) + "y " + (m || 0) + "m)");
+      });
+      add("Experience Org " + orgN + " — Name", nm);
+      add("Experience Org " + orgN + " — Sector", b.querySelector(".org-sector").value);
+      add("Experience Org " + orgN + " — Types", types.join("; "));
+    });
+    add("Total Technical Experience (years)", totalTechExp());
+    var invN = 0;
+    document.querySelectorAll("#invExpRows .orgblock").forEach(function(b) {
+      var y = b.querySelector(".inv-yrs").value;
+      if (y) { invN++; add("Investigation Experience " + invN + " — Years", y); add("Investigation Experience " + invN + " — Institute", b.querySelector(".inv-inst").value); }
+    });
+    add("Total Investigation Experience (years)", totalInvExp());
+    add("ATC Sector", $("atcSector").value);
+    add("ATC Training Institute", $("atcInst").value);
+    add("ATC Years", $("atcYears").value);
+    add("ATC Months", $("atcMonths").value);
+    var crs = [];
+    document.querySelectorAll(".course-item").forEach(function(item) {
+      if (item.querySelector(".course-chk").checked) {
+        var nm = COURSES[+item.querySelector(".course-chk").dataset.i];
+        if (nm.indexOf("Other") === 0) nm = nm + ": " + item.querySelector(".course-other").value;
+        crs.push(nm + " @ " + item.querySelector(".course-inst").value);
+      }
+    });
+    add("Investigation Courses", crs.join("; "));
+    document.querySelectorAll(".ai-block").forEach(function(b, i) {
+      add(ADDINFO[i] + " — Count", b.querySelector(".ai-count").value);
+      var det = [];
+      b.querySelectorAll("tr").forEach(function(row) {
+        var tEl = row.querySelector(".ai-type"); if (!tEl) return;
+        var t = tEl.value.trim(), r = row.querySelector(".ai-reg").value.trim();
+        if (t || r) det.push(t + " / " + r);
+      });
+      add(ADDINFO[i] + " — Details", det.join("; "));
+    });
+  }
+  if (g.tech || g.nontech || g.it) {
+    var off = [];
+    document.querySelectorAll(".off-row").forEach(function(row) {
+      var nm = row.getAttribute("data-sw") || "";
+      if (nm.indexOf("Other Software") === 0) nm = nm + ": " + (row.querySelector(".off-spec").value || "");
+      var sel = row.querySelector('input[type="radio"]:checked');
+      off.push(nm + ": " + (sel ? sel.value : "—"));
+    });
+    add("MS Office / Software Command", off.join("; "));
+  }
+  if (g.driver) add("Driving Licence Type", licTypeVal());
+  if (g.medical || g.hf || g.nontech || g.it) add("Total Experience (years)", totalExpYears());
+  var expN = 0;
+  document.querySelectorAll(".exp-row").forEach(function(row) {
+    var org = row.querySelector(".eorg").value || "";
+    var des = row.querySelector(".edesig").value || "";
+    var fr = row.querySelector(".efrom").value || "";
+    var to = row.querySelector(".eto").value || "";
+    var yr = row.querySelector(".eyrs").value || "";
+    if (org || des || fr || to || yr) {
+      expN++;
+      add("Experience " + expN + " — Organisation", org);
+      add("Experience " + expN + " — Designation", des);
+      add("Experience " + expN + " — From", fr);
+      add("Experience " + expN + " — To", to);
+      add("Experience " + expN + " — Years", yr);
+    }
+  });
+  add("Fee (Rs)", LAST_SUBMIT.fee);
+  add("1Bill Voucher", LAST_SUBMIT.voucher);
+  add("Payment Method", LAST_SUBMIT.method);
+  add("Declaration Agreed", $("agreeTerms").checked ? "Yes" : "No");
+  add("Submitted On", new Date().toISOString().slice(0, 10));
+  var csv = "\uFEFF" + cols.map(csvCell).join(",") + "\r\n" + vals.join(",") + "\r\n";
+  var blob = new Blob([csv], { type: "text/csv;charset=utf-8" });
+  var a = document.createElement("a");
+  a.href = URL.createObjectURL(blob);
+  a.download = "BASIP_Application_" + LAST_SUBMIT.appNo + ".csv";
+  document.body.appendChild(a); a.click(); a.remove();
+}
+
+function onSubmit() {
+  if (!paid) { alert("Please complete the payment step first."); return; }
+  if (!$("agreeTerms").checked) { alert("Please tick the agreement to the terms & conditions."); return; }
+  var keys = selectedPosts(), fee = totalFee();
+  var appNo = "BASIP-2026-" + String(Math.floor(1000 + Math.random() * 9000));
+  var method = document.querySelector('input[name="paymethod"]:checked');
+  var postList = keys.map(function(k) { return POSTS[k].label; }).join("<br>");
+  $("successBox").innerHTML = '<div class="success"><h2>Application Submitted (Sample)</h2>'
+    + '<p>Your application number is:</p><div class="appno">' + appNo + '</div>'
+    + '<p style="text-align:left;max-width:520px;margin:14px auto 0;">'
+    + "<b>Name:</b> " + esc($("fullName").value) + "<br>"
+    + "<b>Posts applied for (" + keys.length + "):</b><br>" + postList + "<br>"
+    + "<b>CNIC:</b> " + esc($("cnic").value) + "<br>"
+    + "<b>Total fee:</b> Rs. " + fee.toLocaleString() + " (" + (method ? method.value : "") + ")<br>"
+    + "<b>Voucher:</b> " + $("voucherNo").textContent + "<br>"
+    + "<b>District / Domicile:</b> " + esc(districtValue()) + " / " + esc($("domicile").value)
+    + '<p class="muted">Sample only — nothing was saved or sent. On the live website this application would be stored under its posts, and ETTA would download all applications for a post in one Excel sheet with these same columns.</p>'
+    + '<button type="button" class="btn btn-gold" id="csvBtn">Download Excel (CSV) — all selected posts</button>'
+    + '<button type="button" class="btn btn-navy" onclick="location.reload()">Fill Another Application</button></div>';
+  LAST_SUBMIT = { appNo: appNo, postKeys: keys, fee: fee,
+    voucher: $("voucherNo").textContent,
+    method: method ? method.value : "" };
+  var cb = $("csvBtn");
+  if (cb) cb.addEventListener("click", downloadCSV);
+  $("successBox").scrollIntoView({ behavior: "smooth" });
+}
+
+function updateExpTotal() {
+  var el = $("expTotalLine");
+  if (el) el.textContent = "Total experience: " + totalExpYears() + " years";
+}
+function wireExpRow(row) {
+  row.querySelectorAll(".efrom, .eto").forEach(function(inp) {
+    inp.addEventListener("input", function() {
+      var f = parseInt(row.querySelector(".efrom").value, 10);
+      var t = parseInt(row.querySelector(".eto").value, 10);
+      if (!isNaN(f) && !isNaN(t) && t >= f) row.querySelector(".eyrs").value = (t - f);
+      updateExpTotal();
+    });
+  });
+  row.querySelector(".eyrs").addEventListener("input", updateExpTotal);
+}
+document.querySelectorAll(".exp-row").forEach(wireExpRow);
+$("addExpBtn").addEventListener("click", function() {
+  var tr = document.createElement("tr");
+  tr.className = "exp-row";
+  tr.innerHTML = '<td><input class="eorg"></td><td><input class="edesig"></td><td><input class="efrom" type="number" min="1980" max="2026"></td><td><input class="eto" type="number" min="1980" max="2026"></td><td><input class="eyrs" type="number" min="0" step="0.5"></td>';
+  $("expTable").appendChild(tr);
+  wireExpRow(tr);
+});
+
+$("checkBtn").addEventListener("click", checkEligibility);
+$("payBtn").addEventListener("click", onPay);
+$("submitBtn").addEventListener("click", onSubmit);
+$("agreeTerms").addEventListener("change", function() {
+  $("submitBtn").disabled = !this.checked;
+});
+$("relevantQual").addEventListener("change", function() {
+  show($("qualOtherWrap"), this.value === "others");
+  syncQualLevelLabel();
+});
+$("qualOther").addEventListener("input", syncQualLevelLabel);
+$("addQualBtn").addEventListener("click", function() {
+  var table = $("qualTable");
+  var tmp = document.createElement("tbody");
+  tmp.innerHTML = qualRowHTML(false);
+  var row = tmp.firstChild;
+  table.appendChild(row);
+  wireQualRow(row);
+});
+$("pcaaValid").addEventListener("change", function() {
+  show($("pcaaPhotoWrap"), this.checked);
+});
+$("pcaaHolder").addEventListener("change", function() {
+  show($("pcaaHolderWrap"), this.checked);
+  if (!this.checked) {
+    $("pcaaValid").checked = false;
+    show($("pcaaPhotoWrap"), false);
+  }
+});
+$("dob").addEventListener("change", updateAgeLine);
+$("dob").addEventListener("input", updateAgeLine);
+$("province").addEventListener("change", onProvinceChange);
+$("district").addEventListener("change", function() {
+  show($("districtOtherWrap"), this.value === "Other");
+});
+
+buildPostChecks();
+buildQualTable();
+buildOrgBlocks();
+buildInvExpRows();
+buildCourseList();
+buildAddInfoBlocks();
+</script>
+</body>
+</html>
