@@ -5,6 +5,7 @@ Match the source evaluation order and item wording. Use the configured ages, ref
 ## Evaluation order
 
 1. No selected posts → INCOMPLETE immediately. Heading: “Select at least one post first”. Copy: “Tick one or more posts in Step 2 — the requirements and the check depend on them.”
+   - If both a B1-only and a B2-only post are selected → FAIL immediately. Heading: “Choose compatible posts”. B1/B2 posts do not contribute to a conflict. Clear any prior eligibility and declaration and apply the same check at submission.
 2. Trim text and evaluate personal fields in this order:
    - Missing full name → INCOMPLETE “Full name”.
    - Missing father/husband name → INCOMPLETE “Father / husband name”.
@@ -20,8 +21,8 @@ Match the source evaluation order and item wording. Use the configured ages, ref
    - Missing selection → INCOMPLETE “Technical qualification (Step 3)”.
    - None → WARN “You selected 'None' for technical qualification — your application will be accepted, but you will be automatically rejected for the examination test (as per the specification).” Skip all remaining checks in this numbered item.
    - Otherwise, for each technical post with a required category, a B1, B2 or ATC selection must match it. B1/B2 accepts B1 or B2. The sample bypasses comparison altogether for B1/B2, including an ATC selection in a mixed application. Apply the corrected default from open questions. Each mismatch → FAIL “The post {label} requires a {licCat} licence (yours: {selected category}).”
-   - Equivalent or Others without speciality → INCOMPLETE “Please specify your technical qualification speciality (Step 3)”.
-   - Missing institute or certificate → INCOMPLETE “Training institute (Step 3)” or “Technical qualification certificate (Step 3)” respectively.
+   - For every selection except None, add one INCOMPLETE item per missing training field in this order. “Name of training institute (Step 3)”, “Name of supervisor (Step 3)”, “Technical qualification certificate (Step 3)”, “Training from date (Step 3)”, “Training to date (Step 3)”.
+   - If From is in the future → FAIL “Training from date must be today or earlier (Step 3).” Otherwise, if To precedes From → FAIL “Training to date must be on or after the from date (Step 3).”
    - PCAA holder with missing number → INCOMPLETE “PCAA licence number (Step 3)”.
    - PCAA holder with validity unchecked → FAIL “Your B1 / B2 / ATC licence must be valid and PCAA-certified.” If checked, missing attachments → INCOMPLETE “Licence photograph (Step 3)” then “Valid-upto photograph (Step 3)”.
 6. For any technical selection, including None or missing technical qualification, check experience and courses:
@@ -34,12 +35,13 @@ Match the source evaluation order and item wording. Use the configured ages, ref
 8. For medical or HF selections, rounded positive simple experience total must exceed zero. Otherwise → INCOMPLETE “Experience details — add at least one job in the experience table (Step 3)”. Missing Step 4 experience certificate → INCOMPLETE “Experience certificate (Step 4)”. The sample applies no further threshold.
 9. For a driver selection, check type, front and back in order. Missing entries → INCOMPLETE “Driving licence type — LTV / HTV / Both (Step 3)”, “Driving licence — front side (Step 3)”, “Driving licence — back side (Step 3)”.
 10. Check these unconditional attachments in order, adding an INCOMPLETE item for each missing file or list: “Photograph (Step 1)”, “CNIC front (Step 1)”, “CNIC back (Step 1)”, “Domicile scan (Step 1)”, “Academic degrees / result cards (Step 4)”, “Educational degree / certificate (Step 3)”.
+11. If a test center from the dropdown has not been selected → INCOMPLETE “Test center (Step 5)”. Apply the same check at submission.
 
-## Outcome and payment state
+## Outcome and declaration state
 
-- **INCOMPLETE**, except the no-post branch above. Heading “Form incomplete”. Intro “Please complete these before the eligibility check:” followed by the incomplete items only.
+- **INCOMPLETE**, except the no-post branch above. Heading “Form incomplete”. Intro “Please complete these before the eligibility check:” followed by the incomplete items only. Link each item to its input.
 - **FAIL**, if no incomplete items exist. Heading “You are not eligible for the selected post(s)”. Intro “Against the advertisement:” followed by the failure reasons only. Closing copy “Untick the post(s) you do not meet in Step 2, or apply for a different post if you meet its criteria.”
-- **WARN**, if no incomplete or fail items exist. Heading “Eligible with a warning — read before paying”. Show warning items, then “You may still proceed to payment for {post labels separated by semicolon and space} (total fee Rs. {total}).”
-- **Eligible**, with no items. Heading “You are eligible — proceed to payment”. Copy “You meet all the advertised criteria for {post labels separated by semicolon and space}. Your total fee is Rs. {total} and your 1Bill voucher number is shown in Step 6.”
+- **WARN**, if no incomplete or fail items exist. Heading “Eligible with a warning — read before submitting”. Show warning items and indicate that the candidate may proceed to declaration and submission for the stated posts and total fee.
+- **Eligible**, with no items. Heading “You are eligible — proceed to declaration”. Show the selected posts and total fee, and explain that the voucher will be issued after submission.
 
-The sample generates a new voucher for either eligible outcome, displays payment, clears the paid flag/payment status, hides declaration and scrolls to payment. A post change clears the result, paid flag, payment status and success and hides payment and declaration. The sample retains the agreement checkbox and payment method in the DOM. In the portal, edits to Cards 1–4 invalidate the eligibility result, voucher, payment and declaration, and lock the later steps again. The sample returns immediately on an incomplete or failed recheck and may leave a previous payment panel visible if the posts did not change. The portal clears old eligibility and payment before rechecking.
+Both eligible outcomes reveal Declaration & Submit. Before submission, changes to Cards 1–5 clear eligibility and declaration. The server repeats full validation and eligibility on submit and after any submitted edits. Check Eligibility issues no voucher. The server creates the voucher in the transaction that submits the application. See [form flow](form-spec.md#flow-changes-approved-by-the-client) and [backend](backend.md#c-voucher-lifecycle).

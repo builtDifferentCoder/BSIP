@@ -1,19 +1,30 @@
 # BASIP recruitment portal
 
-The Bureau of Aircraft Safety and Investigation Pakistan (BASIP) is recruiting for 18 post types and 34 seats, spanning BPS-15 to BPS-04. Explore Talent Testing & Exam Agency (ETTA) runs the screening process. The portal guides candidates through the required evidence, eligibility, per-post fees and submission.
+The Bureau of Aircraft Safety and Investigation Pakistan (BASIP) is recruiting for 18 post types and 34 seats, spanning BPS-15 to BPS-04. Explore Talent Testing & Exam Agency (ETTA) runs the screening process. The portal collects applications and evidence, checks eligibility, issues vouchers and records receipts.
 
 | Role | Permissions |
 |---|---|
-| Client | Create an account, sign in, manage their own draft, apply for one or more posts, attach documents, check eligibility, record payment, submit and view their own applications. |
-| Admin | ETTA staff review applications, filter by post, view fee status and export application data in Phase 3. |
+| `user` | Create an account, sign in, save and resume an application, submit, edit permitted fields and upload the payment receipt. Signup always creates this role. |
+| `admin` | Seeded by the admin seed script. ETTA review, receipt verification and export are Phase 2. |
 
-The candidate signs up or logs in → opens the dashboard → starts the single-page application → checks eligibility → records payment → accepts the declaration → submits → views the application number and submitted application from the dashboard.
+## Candidate flow
+
+Sign up or log in → `/apply` → fill the form and optionally Save, with automatic local backup → Check My Eligibility → Declaration & Submit → voucher issued → voucher preview → Download PDF → pay outside the website → upload the transaction receipt → voucher becomes `unverified`. A Phase 2 admin can mark it `verified`.
+
+Each user can have one application, which can cover several posts. Authentication is required to see the form, including any style-guide preview that renders it, and to save or submit. Drafts are editable in full. After submission, fields listed in [the backend lock contract](backend.md#d-fields-locked-after-submission) are read-only. Other fields can still be updated if the application remains valid and eligible.
+
+The home page's “Start application” links to `/apply`. A logged-out visit to `/apply`, `/dashboard` or `/voucher` goes to `/login?next=…`, using the requested page as the destination. The login and sign-up pages keep the destination when linking to each other. After successful authentication, use a validated same-site `next` path or fall back to `/dashboard`.
+
+## Logout and expiry
+
+Put “Log out” at the top right of every signed-in page. If unsaved changes exist, ask the user to save and log out, log out without saving, or cancel. A failed save keeps the user signed in and their backup intact. Explicit logout clears the session, all app localStorage keys, IndexedDB files, cached session info and in-memory data on the device. Notify every open tab so they clear the data and return to login as well.
+
+Session expiry preserves the local backup and pending files. Restore them after the same user signs in again.
 
 ## Phases
 
-1. **Phase 1, current.** Frontend only on Next.js App Router with TypeScript. The approved sample’s seven cards render on one page at `/apply`. Client-side mock services sit behind interfaces and are selected by environment configuration. Admin functionality is deferred. The Phase 1 auth prompt calls for a guarded placeholder page.
-2. **Phase 2.** Neon Postgres with Drizzle, email and password auth with signed JWTs in an httpOnly cookie, signed Cloudinary uploads and server-side persistence and eligibility. Vercel hosts the app.
-3. **Phase 3.** ETTA review area with filtering by post, CSV/Excel export and fee status.
+1. **Phase 1.** Full user-facing portal with Next.js App Router and TypeScript, Neon Postgres with Drizzle, JWT sessions, Cloudinary, and Vercel deployment.
+2. **Phase 2.** ETTA admin features, including reviewing applications, verifying receipts, filtering by post and exporting records.
 
 ## Glossary
 
@@ -27,6 +38,4 @@ The candidate signs up or logs in → opens the dashboard → starts the single-
 | B1 / B2 licence | Aircraft maintenance licensing categories. B1 covers mechanical maintenance and B2 covers avionics. |
 | ATC | Air traffic control |
 | LTV / HTV | Light transport vehicle / heavy transport vehicle |
-| 1Bill | The voucher payment channel named in the sample |
-| JazzCash | The alternative payment method named in the sample |
 | HEC | Higher Education Commission |

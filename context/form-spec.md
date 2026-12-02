@@ -1,6 +1,14 @@
 # Application form specification
 
-The application is one page at `/apply`. Render the seven numbered cards together in v10 order. The first five are visible together. Payment stays hidden until eligibility permits payment. Declaration & Submit stays hidden until demo payment is recorded. Preserve the reference’s field order, labels, hints, placeholders and button text verbatim. Interpolate recruitment values from configuration. [Eligibility rules](eligibility-rules.md) gives exact blocking and advisory conditions and messages. [Open questions](open-questions.md) records intentional changes and inconsistencies.
+The application is one page at `/apply`. Read [Eligibility rules](eligibility-rules.md) for gating and [Open questions](open-questions.md) for implementation defaults. Use the approved reference for the form layout and copy where this specification gives no revisions.
+
+## Flow changes approved by the client
+
+- The form flow is Eligibility → Declaration & Submit → Voucher → Receipt. Remove the original in-form Payment card. The server issues a voucher when submission succeeds, and the browser opens `/voucher`. The applicant pays outside the site and returns to upload a receipt.
+- Keep seven numbered cards. Cards 1–4 cover Personal Information, Posts Applied For, Post-Specific Requirements and Supporting Documents. Keep Test Centers as Card 5, Check Eligibility as Card 6 and Declaration & Submit as Card 7. An eligible result, with or without warnings, reveals Card 7. Edits to Cards 1–5 reset eligibility and declaration before submission.
+- Add one navy “Save” button at the bottom of each of Cards 1–4. Each button saves the entire current draft, including the test center when selected. Show the muted “Last saved …” line or the appropriate saving, unsaved or offline status. Back up unsaved changes on the device and restore them after refresh, offline use or session expiry. See [backend contract](backend.md#h-local-backup-and-sessions).
+- On a submitted application, show locked fields as read-only, keep permitted fields editable and change the Save actions to “Update application”. Replace the eligibility and declaration cards with a confirmation and a voucher link. See [locked fields](backend.md#d-fields-locked-after-submission).
+- Keep the approved licence exclusion, required test center and Technical Qualification fields and date rules specified below. Use these section names and requirements when an example in a later implementation prompt uses older numbering or fields.
 
 Unless marked otherwise, text inputs are optional, trimmed for presence checks and have no sample pattern or length restriction. “Required” means the sample eligibility or submission handler checks it, unless a row explicitly describes a label-only requirement. Image/PDF uploads accept `.jpg,.jpeg,.png,.pdf`. The Step 4 hint advertises a 5 MB per-file limit. The sample does not check size or inspect content. The portal enforces the configured type and size limits. Uploads are single-file unless marked multiple.
 
@@ -41,11 +49,13 @@ The postal-address hint reads “In the order given in the specification: House 
 
 ## 2. Posts Applied For
 
-Each post is an independent checkbox. At least one is needed for eligibility. “Technical posts (BPS-15 to BPS-11)” contains tech, medical and hf, in catalogue order. “Non-technical posts (BPS-15 to BPS-04)” contains nontech, it and driver, in catalogue order. Each row shows the exact label, seats, fee, skill test and the technical licence category when present. The typing and shorthand figures are catalogue data.
+Each post has its own checkbox. At least one post is needed for eligibility. “Technical posts (BPS-15 to BPS-11)” contains tech, medical and hf, in catalogue order. “Non-technical posts (BPS-15 to BPS-04)” contains nontech, it and driver, in catalogue order. Each row shows the exact label, seats, fee, skill test and the technical licence category when present. The typing and shorthand figures are catalogue data.
 
+- Selecting any B1-only post disables all B2-only checkboxes. Selecting any B2-only post disables all B1-only checkboxes. Removing the last selection in the blocking category re-enables the other category. B1/B2 posts can be selected alone or with either exclusive category, and do not disable either category by themselves. Other post categories are unaffected.
+- Display a sample-style notice in this card explaining which licence category is unavailable. Eligibility and submission reject a selection containing both exclusive categories.
 - When one or more posts are selected → show the count, each selected label with fee, skill test, advertised education and technical licence category if present, and the total. Calculate the total from the configured per-post fee × count, and derive the examples for two and three posts from that same fee.
 - When no post is selected → hide the selected-post summary and all conditional Step 3 blocks. The post-specific walkthrough starts after at least one is selected.
-- When posts change → recompute Step 3 options and requirements, and reset all eligibility, payment and declaration state. Rebuild the qualification choices, technical radios and office table as in the sample.
+- When posts change → recompute Step 3 options and requirements, and reset eligibility and declaration. Rebuild the qualification choices, technical radios and office table as in the sample.
 
 ## 3. Post-Specific Requirements
 
@@ -80,8 +90,9 @@ Show each applicable block once. Combine visibility across selected groups.
 ### Technical Qualification
 
 - When any tech post is selected → show the block. Build required radios from technical `licCat` in selected catalogue order. Expand B1/B2 to B1 then B2 and deduplicate. Display ATC as “ATC Course Qualified”. Append Equivalent, Others and None. The hint names the selected categories separated by ` / `.
-- When Equivalent or Others is selected → show and require text “Please specify (speciality in aircraft maintenance)”.
-- When a technical qualification other than None is selected → require “Training institute” (text) and “Technical qualification certificate” (image/PDF file).
+- When a technical qualification other than None is selected → show and require “Name of training institute” (text with placeholder “Name of the training institute”), “Name of supervisor” (text), “Technical qualification certificate” (image/PDF file), “From” (date), and “To” (date), in that order. Equivalent and Others use the same fields.
+- Limit the From date to today in the applicant's local time. If To is entered, use the earlier of today and To as the latest From date. The To date may equal the From date and must not precede it. Show the duration beneath the dates in calendar years, months and days when both dates are valid.
+- Before a technical qualification is selected, or when None is selected → hide and disable all five training fields.
 - When None is selected → use the consequence text “If you select None, your application will still be accepted — but you will be automatically rejected for the examination test.” The eligibility check skips training and PCAA evidence, but still checks technical experience and courses.
 
 ### PCAA Licence
@@ -152,23 +163,21 @@ Start with three rows. Columns are “Organisation / Institution” (text), “D
 
 Show the note that the photograph, both CNIC sides and domicile scan are attached in Step 1.
 
-## 5. Check Eligibility
+## 5. Test Centers
 
-The sample button “Check My Eligibility” runs the rules in [eligibility-rules.md](eligibility-rules.md). Show incomplete items, reasons for ineligibility, warnings with permission to proceed, or success. Payment becomes available only after eligibility with or without warnings.
+Show a required, single-choice “Test center” dropdown below Supporting Documents. Start with an empty “— Select a test center —” option, followed by the [40 test centers in the supplied order](../src/features/application/test-centers.ts). A valid selection is required for eligibility. Changing the selection before submission invalidates prior eligibility and declaration. Save the selection with the application and show it in the submission confirmation.
 
-## 6. Payment
+## 6. Check Eligibility
 
-- When eligible → show the total fee, “Screening test fee — non-refundable”, per-post fee, “Your 1Bill voucher number” and the configured methods. The sample uses its configured prefix followed by a random six-digit number on each eligibility pass. Keep the voucher until the eligibility result is invalidated or checked again.
-- Payment method is a radio group, with “1Bill voucher — pay at bank / agent” (`1bill`, selected by default) and “JazzCash — pay online now (wallet / card)” (`jazzcash`). Display methods in configured order.
-- When “I Have Paid / Pay Now (demo)” is pressed → mark the method as recorded and reveal declaration. For JazzCash the sample says “Payment recorded (demo) — JazzCash online. In the live form this opens the JazzCash checkout.” For 1Bill it says “Voucher noted (demo) — pay the 1Bill voucher at any bank / JazzCash / EasyPaisa agent, then your fee status turns to Paid automatically.” Payment remains a browser-only demonstration.
+The sample button “Check My Eligibility” runs the rules in [eligibility-rules.md](eligibility-rules.md). Show incomplete items, reasons for ineligibility, warnings with permission to proceed, or success. Declaration becomes available after eligibility with or without warnings.
 
 ## 7. Declaration & Submit
 
-Show the scrollable 19 terms in appendix order. In the portal, interpolate the configured fee in Term 19. The required checkbox reads “I have read and agree to the terms & conditions of the advertisement, and I declare that all information and documents given above are true and correct.”
+Show the 19 terms in appendix order. Use the configured fee in Term 19. The required checkbox reads “I have read and agree to the terms & conditions of the advertisement, and I declare that all information and documents given above are true and correct.”
 
-- When payment is recorded and agreement checked → enable “Submit Application”. The sample alerts “Please complete the payment step first.” or “Please tick the agreement to the terms & conditions.” if submission is attempted without either condition.
-- When submitted → generate an application number from the configured prefix. The sample appends a random four-digit number. Show the application number, name, selected posts and count, CNIC, total fee and method, voucher and effective district / domicile. The sample summary is browser-only and clears on reload.
-- “Fill Another Application” reloads the page. The original sample also exposes “Download Excel (CSV) — all selected posts” from its in-memory submission. CSV export belongs to Phase 3. The sample writes a UTF-8 CSV with a BOM, one header and one application row. It exports candidate and post data, entered qualification and experience rows, category and course details where applicable, payment and declaration data, and UTC submission date, without attachment contents.
+- Enable “Submit Application” when the declaration is accepted and eligibility passes, with or without warnings. Upload pending files and send the application to the server. Map validation errors to their fields.
+- After successful submission, clear the local backup and open `/voucher`. Use the issued voucher for the preview and PDF download. The individual application can be viewed or updated from the dashboard, subject to the field locks.
+- Payment and receipt entry are on `/voucher`. The candidate pays outside the site using the issued bank details. Uploading the receipt changes the voucher to `unverified`. [Backend contract](backend.md#c-voucher-lifecycle).
 
 ## Appendices
 

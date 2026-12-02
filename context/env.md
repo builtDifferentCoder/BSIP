@@ -1,43 +1,67 @@
 # Environment variables
 
-Only `src/lib/env.ts` reads environment variables. Server consumers import `serverEnv` from the guarded `src/lib/env.server.ts` entry point. Client components consume derived public configuration from `src/config/site.ts`. Keep server-only values out of client bundles and version control. Copy `.env.example` to `.env.local` for local development. Examples for credentials are placeholders. Phase 1 runs with browser mocks and no server credentials. Rows marked Phase 1 remain applicable in later phases where relevant.
+Only `src/lib/env.ts` reads environment variables. Server consumers import `serverEnv` through the guarded server entry point. Client components receive public configuration only. Copy `.env.example` to `.env.local` for local development. Keep credentials in local or deployment secrets and out of source control. Use the Neon `dev` branch for development and a separate `test` branch for tests and test migrations. Keep the pooled and direct connection strings for each branch in the corresponding environment. Configure Cloudinary to allow delivery of application PDFs.
 
-| Variable | Visibility | Example | Controls | First phase |
-|---|---|---|---|---|
-| `NEXT_PUBLIC_APP_URL` | Public | `http://localhost:3000` | Portal origin | 1 |
-| `NEXT_PUBLIC_APP_NAME` | Public | `Online Application Form` | Portal title | 1 |
-| `NEXT_PUBLIC_AGENCY_NAME` | Public | `Explore Talent Testing & Exam Agency (ETTA)` | Agency display name | 1 |
-| `NEXT_PUBLIC_AGENCY_ADDRESS` | Public | `Gulbela Stop, Main Charsadda Road, Peshawar` | Footer address | 1 |
-| `NEXT_PUBLIC_FOOTER_CREDIT` | Public | `Developed by ETTA — Explore Talent Testing & Exam Agency (Pvt.) Ltd.` | Footer attribution before the agency address | 1 |
-| `NEXT_PUBLIC_NOTICE_TITLE` | Public | Empty or `SAMPLE v10 — for testing the flow only.` | Optional bold text at the start of the notice | 1 |
-| `NEXT_PUBLIC_NOTICE_TEXT` | Public | Empty or configured notice copy | Notice bar body. An empty value hides the bar. | 1 |
-| `NEXT_PUBLIC_CLIENT_ORG_NAME` | Public | `Bureau of Aircraft Safety and Investigation Pakistan` | Client organisation name | 1 |
-| `NEXT_PUBLIC_CLIENT_ORG_SHORT` | Public | `BASIP` | Client organisation abbreviation | 1 |
-| `NEXT_PUBLIC_CONTACT_PHONE` | Public | `0302-6425344` | Recruitment helpline | 1 |
-| `NEXT_PUBLIC_CONTACT_WEBSITE` | Public | `https://www.ettapk.com` | Recruitment website | 1 |
-| `NEXT_PUBLIC_RECRUITMENT_YEAR` | Public | `2026` | Screening year and year cap for experience fields | 1 |
-| `NEXT_PUBLIC_FEE_PER_POST` | Public | `1500` | Non-refundable fee in rupees for each selected post | 1 |
-| `NEXT_PUBLIC_CURRENCY_LABEL` | Public | `Rs.` | Currency display prefix | 1 |
-| `NEXT_PUBLIC_CLOSING_DATE` | Public | empty or `YYYY-MM-DD` | Age calculation reference. An empty value uses today. | 1 |
-| `NEXT_PUBLIC_AGE_MIN` | Public | `18` | Inclusive age warning minimum | 1 |
-| `NEXT_PUBLIC_AGE_MAX` | Public | `25` | Inclusive age warning maximum | 1 |
-| `NEXT_PUBLIC_MAX_UPLOAD_MB` | Public | `5` | Maximum size of each upload | 1 |
-| `NEXT_PUBLIC_ALLOWED_UPLOAD_TYPES` | Public | `.jpg,.jpeg,.png,.pdf` | Allowed extensions, narrowed to images for the passport-size photograph | 1 |
-| `NEXT_PUBLIC_VOUCHER_PREFIX` | Public | `1BILL-ETTA-` | Voucher number prefix | 1 |
-| `NEXT_PUBLIC_APPLICATION_PREFIX` | Public | `BASIP-2026-` | Application number prefix | 1 |
-| `NEXT_PUBLIC_PAYMENT_METHODS` | Public | `1bill,jazzcash` | Available methods in display order | 1 |
-| `NEXT_PUBLIC_APPLICATIONS_OPEN` | Public | `true` | Enables the single-page application | 1 |
-| `NEXT_PUBLIC_USE_MOCK_API` | Public | `true` | Selects browser mocks in Phase 1. Set false when switching to the Phase 2 backend. | 1 |
-| `NEXT_PUBLIC_ENABLE_STYLEGUIDE` | Public | `true` | Exposes the private development route when enabled. Set false in production. | 1 |
-| `NEXT_PUBLIC_CLOUDINARY_CLOUD_NAME` | Public | `etta-recruitment` | Cloudinary cloud name used by the upload client | 2 |
-| `DATABASE_URL` | Server only | `postgresql://USER:PASSWORD@POOL_HOST/DB?sslmode=require` | Neon pooled application connection | 2 |
-| `DATABASE_URL_UNPOOLED` | Server only | `postgresql://USER:PASSWORD@DIRECT_HOST/DB?sslmode=require` | Direct Neon migration connection | 2 |
-| `JWT_SECRET` | Server only | Generate a random secret of at least 32 characters | JWT signing secret | 2 |
-| `JWT_EXPIRES_IN` | Server only | `7d` | JWT lifetime. The Phase 1 mock uses a public default with the same duration. | 2 |
-| `AUTH_COOKIE_NAME` | Server only | `basip_session` | Session cookie name | 2 |
-| `BCRYPT_ROUNDS` | Server only | `12` | Password hashing cost | 2 |
-| `CLOUDINARY_API_KEY` | Server only | `YOUR_CLOUDINARY_API_KEY` | Cloudinary API key for signed uploads | 2 |
-| `CLOUDINARY_API_SECRET` | Server only | `YOUR_CLOUDINARY_API_SECRET` | Server-side upload signing secret | 2 |
-| `CLOUDINARY_UPLOAD_FOLDER` | Server only | `basip/applications` | Base folder for private document uploads | 2 |
-| `ADMIN_SEED_EMAIL` | Server only | `admin@example.invalid` | Email for the admin seed account | 2 |
-| `ADMIN_SEED_PASSWORD` | Server only | Generate a strong unique password | Initial admin seed password | 2 |
+The example’s BANK_* values are fictional DEMO details. They are for rendering and testing only. Use the approved receiving account in a deployed recruitment environment.
+
+## Public configuration
+
+| Variable | Visibility | Example | Controls |
+|---|---|---|---|
+| `NEXT_PUBLIC_APP_URL` | Public | `http://localhost:3000` | Portal origin |
+| `NEXT_PUBLIC_APP_NAME` | Public | `Online Application Form` | Portal title |
+| `NEXT_PUBLIC_AGENCY_NAME` | Public | `Explore Talent Testing & Exam Agency (ETTA)` | Agency display name |
+| `NEXT_PUBLIC_AGENCY_ADDRESS` | Public | `Gulbela Stop, Main Charsadda Road, Peshawar` | Footer address |
+| `NEXT_PUBLIC_FOOTER_CREDIT` | Public | `Developed by ETTA — Explore Talent Testing & Exam Agency (Pvt.) Ltd.` | Footer attribution before the agency address |
+| `NEXT_PUBLIC_NOTICE_TITLE` | Public | Empty or `SAMPLE v10 — for testing the flow only.` | Optional bold text at the start of the notice |
+| `NEXT_PUBLIC_NOTICE_TEXT` | Public | Empty or configured notice copy | Notice bar body. An empty value hides the bar. |
+| `NEXT_PUBLIC_CLIENT_ORG_NAME` | Public | `Bureau of Aircraft Safety and Investigation Pakistan` | Client organisation name |
+| `NEXT_PUBLIC_CLIENT_ORG_SHORT` | Public | `BASIP` | Client organisation abbreviation |
+| `NEXT_PUBLIC_CONTACT_PHONE` | Public | `0302-6425344` | Recruitment helpline |
+| `NEXT_PUBLIC_CONTACT_WEBSITE` | Public | `https://www.ettapk.com` | Recruitment website |
+| `NEXT_PUBLIC_RECRUITMENT_YEAR` | Public | `2026` | Screening year and year cap for experience fields |
+| `NEXT_PUBLIC_FEE_PER_POST` | Public | `1500` | Non-refundable fee in rupees for each selected post |
+| `NEXT_PUBLIC_CURRENCY_LABEL` | Public | `Rs.` | Currency display prefix |
+| `NEXT_PUBLIC_CLOSING_DATE` | Public | empty or `YYYY-MM-DD` | Age calculation reference. An empty value uses today. |
+| `NEXT_PUBLIC_AGE_MIN` | Public | `18` | Inclusive age warning minimum |
+| `NEXT_PUBLIC_AGE_MAX` | Public | `25` | Inclusive age warning maximum |
+| `NEXT_PUBLIC_MAX_UPLOAD_MB` | Public | `5` | Maximum size of each upload |
+| `NEXT_PUBLIC_ALLOWED_UPLOAD_TYPES` | Public | `.jpg,.jpeg,.png,.pdf` | Allowed extensions, narrowed to images for the passport-size photograph |
+| `NEXT_PUBLIC_APPLICATION_PREFIX` | Public | `BASIP-2026-` | Application reference display prefix. The database application ID is a UUID. |
+| `NEXT_PUBLIC_APPLICATIONS_OPEN` | Public | `true` | Enables the single-page application |
+| `NEXT_PUBLIC_ENABLE_STYLEGUIDE` | Public | `true` | Exposes the private development route when enabled. Set false in production. |
+| `NEXT_PUBLIC_CLOUDINARY_CLOUD_NAME` | Public | `etta-recruitment` | Cloudinary cloud used by the direct-upload client. Match the server cloud name. |
+| `NEXT_PUBLIC_LOCAL_BACKUP_DEBOUNCE_MS` | Public | `500` | Milliseconds before buffering form changes to local backup |
+| `NEXT_PUBLIC_IMAGE_MAX_PX_PHOTO` | Public | `800` | Maximum long edge of a passport photo in pixels |
+| `NEXT_PUBLIC_IMAGE_MAX_PX_DOC` | Public | `2000` | Maximum long edge of a document or CNIC image in pixels |
+| `NEXT_PUBLIC_IMAGE_QUALITY` | Public | `0.8` | Starting JPEG quality for browser compression |
+| `NEXT_PUBLIC_IMAGE_TARGET_KB` | Public | `500` | Target size in KB used to step JPEG quality down |
+
+## Server-only configuration
+
+| Variable | Example | Controls |
+|---|---|---|
+| `DATABASE_URL` | `postgresql://USER:PASSWORD@POOL_HOST/DB?sslmode=require` | Neon pooled connection for the running application |
+| `DATABASE_URL_UNPOOLED` | `postgresql://USER:PASSWORD@DIRECT_HOST/DB?sslmode=require` | Direct Neon connection for migrations |
+| `DATABASE_URL_TEST` | `postgresql://USER:PASSWORD@TEST_HOST/DB?sslmode=require` | Connection to the isolated Neon test branch for migrations and integration tests |
+| `JWT_SECRET` | Generated secret | HS256 signing secret. Generate at least 32 characters. |
+| `JWT_EXPIRES_IN` | `7d` | JWT lifetime and session cookie expiry |
+| `AUTH_COOKIE_NAME` | `basip_session` | Session cookie name |
+| `BCRYPT_ROUNDS` | `12` | bcrypt password hashing cost |
+| `LOGIN_MAX_ATTEMPTS` | `5` | Failed login limit for an email and IP within the login window |
+| `LOGIN_WINDOW_MINUTES` | `15` | Window used to count failed login attempts |
+| `CLOUDINARY_CLOUD_NAME` | `etta-recruitment` | Cloudinary cloud used by the server SDK |
+| `CLOUDINARY_API_KEY` | Cloudinary account key | Server SDK key for upload signing and asset verification |
+| `CLOUDINARY_API_SECRET` | Cloudinary account secret | Server-side signing secret |
+| `CLOUDINARY_UPLOAD_FOLDER` | `basip` | Base folder for user-scoped authenticated assets |
+| `CLOUDINARY_SIGNED_URL_TTL_SECONDS` | `600` | Lifetime of signed viewing links, in seconds |
+| `VOUCHER_PREFIX` | `BASIP-VCH-` | Prefix for issued, server-generated voucher numbers |
+| `VOUCHER_VALID_DAYS` | `14` | Days from issue to the displayed due date |
+| `BANK_NAME` | `DEMO Bank` | Bank name snapshotted on voucher issuance |
+| `BANK_ACCOUNT_TITLE` | `DEMO BASIP Recruitment` | Account title snapshotted on issuance |
+| `BANK_ACCOUNT_NUMBER` | `0000000000` | Account number snapshotted on issuance |
+| `BANK_IBAN` | `PK00DEMO0000000000000000` | IBAN snapshotted on issuance |
+| `BANK_BRANCH` | `DEMO Branch` | Branch name snapshotted on issuance |
+| `BANK_BRANCH_CODE` | `0000` | Branch code snapshotted on issuance |
+| `ADMIN_SEED_EMAIL` | `admin@example.invalid` | Admin seed account email |
+| `ADMIN_SEED_PASSWORD` | Generated strong password | Admin seed password |

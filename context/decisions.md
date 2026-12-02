@@ -6,14 +6,22 @@ These decisions are accepted for the indicated phase. Record any new dependency 
 |---|---|---|
 | 001 | Next.js App Router with strict TypeScript | Use one app structure for the candidate routes and later route handlers, with typed boundaries. |
 | 002 | Tailwind CSS v4 utilities without Preflight | Preserve the approved sample’s native defaults, exact CSS and system fonts. |
-| 003 | Native form controls and Zod | Preserve the approved sample markup and validate deployment configuration with a typed schema. |
-| 004 | Single-page application at `/apply` | The approved sample is the layout. Keep all seven numbered cards in order and show payment and declaration only when unlocked. |
-| 005 | Phase 1 mock services behind interfaces | Exercise the candidate journey before connecting external services. Select the implementation through environment configuration. |
-| 006 | Drizzle ORM in Phase 2 | Define and migrate the Neon schema in TypeScript. |
-| 007 | jose for JWT in Phase 2 | Use the same token library for signing and verification. |
+| 003 | Native form controls and Zod | Preserve native controls and share Zod form validators between browser and API. |
+| 004 | Single-page application at `/apply` | Use the approved sample layout with Test Centers as Section 5. Keep seven cards, show Declaration & Submit only after eligibility and place payment on the voucher page. |
+| 005 | Real Phase 1 user backend | Save and validate candidates’ applications in Neon, store their files in Cloudinary and issue vouchers after submission. |
+| 006 | Drizzle ORM in Phase 1 | Define and migrate the Neon schema in TypeScript. |
+| 007 | jose for JWT in Phase 1 | Use the same token library for signing and verification. |
 | 008 | Native `<select>` controls on mobile | Preserve platform keyboard, touch and assistive-technology behaviour. |
 | 009 | Next.js, React, React DOM and their TypeScript types | Provide the App Router runtime, rendering and strict type checking. |
 | 010 | PostCSS, Tailwind's PostCSS plugin, ESLint and eslint-config-next | Compile Tailwind v4 and check Next.js and TypeScript conventions with the framework's flat config. |
 | 011 | Reference markup and behaviour reused in the browser | Render the checked-in form in `/apply` and the gated style guide. Adapt browser behaviour for configured values, control labels, upload limits and eligibility invalidation while preserving the approved HTML. |
 | 012 | Vitest | Run focused tests for pure configuration and form rules on Node. |
 | 013 | server-only | Mark the server configuration entry point as unavailable to client components. |
+| 014 | JSONB plus extracted columns | Store nested conditional form values in JSONB. Extract locked and searchable values into typed columns for constraints, review and later export. |
+| 015 | Neon Pool over WebSocket on Node.js | Use interactive transactions to save application state and issue vouchers atomically. |
+| 016 | Signed direct Cloudinary uploads | Upload with progress outside API request bodies. Verify assets before persisting references and provide short-lived viewing links. |
+| 017 | UI, API and database locks | The UI explains read-only fields, the API compares locked paths and the database protects extracted fields, document rows and voucher transitions. |
+| 018 | Voucher snapshots | Keep the original posts, fee and bank instructions on issued vouchers so later configuration changes cannot affect them. |
+| 019 | Postgres sequence for voucher numbers | Allocate unique sequential references across concurrent submissions. |
+| 020 | Receipt verification lifecycle | Issue pending vouchers, accept one receipt to become unverified and defer verification to the admin phase. |
+| 021 | Per-user local backup | Use localStorage for values and IndexedDB for pending files. Restore after refresh or expiry and wipe on explicit logout. |

@@ -1,0 +1,96 @@
+# Phase 1 backend specification
+
+This file defines the server contract for the candidate portal. [Form spec](form-spec.md) defines the fields and presentation. [Eligibility rules](eligibility-rules.md) defines routing outcomes and messages. [Environment](env.md) lists deployment settings.
+
+## A. Stack
+
+Use Next.js App Router route handlers on the Node.js runtime. Drizzle uses the `drizzle-orm/neon-serverless` adapter and a reusable Neon Pool over WebSocket for interactive transactions. Use the `ws` WebSocket constructor in Node. Run Drizzle Kit migrations against `DATABASE_URL_UNPOOLED`. Use jose with HS256 for JWTs, bcryptjs for password hashes, the Cloudinary Node SDK for uploads and authenticated delivery, and `@react-pdf/renderer` for the voucher PDF. Deploy the application to Vercel.
+
+## B. Database
+
+Database names use snake_case. TypeScript uses camelCase. Times use timestamp with time zone unless the column is explicitly a date. Optional evidence, extracted fields and receipt data can remain empty until their corresponding event. Keep JSONB validated against the shared schema.
+
+| Table | Columns and constraints |
+|---|---|
+| `users` | `id` UUID primary key. `email` text unique, stored trimmed and lowercased. `password_hash`, `full_name` text. `role` enum `user_role('user','admin')`, default `user`. `created_at`, `updated_at`. |
+| `applications` | `id` UUID primary key. `user_id` UUID unique FK to `users`, ON DELETE RESTRICT. `status` enum `application_status('draft','submitted')`, default `draft`. `version` int default 1 for optimistic concurrency. `data` JSONB holds the form values excluding files and client-derived totals. At submission populate extracted `full_name`, `father_name`, `date_of_birth` (date), `cnic` (char(13)), `gender`, `domicile`, `posts` (text[]), `fee_per_post` and `fee_total` (int), `declaration_accepted_at`, and `submitted_at`. Track `last_saved_at`, `created_at`, and `updated_at`. A partial unique index on `cnic` applies where `status = 'submitted'`. |
+| `application_documents` | `id` UUID primary key. `application_id` FK to `applications`. `field_path` text (for example `personal.photo`, `academics.0.certificate`, `techExperience.orgs.2.certificate`, `documents.degrees`). `position` int default 0, with different positions for multiple files. `cloudinary_public_id`, `secure_url`, `resource_type`, `delivery_type`, `format`, `original_filename` text. `bytes` int and `created_at`. Unique on `(application_id, field_path, position)`. |
+| `vouchers` | `id` UUID primary key. `voucher_no` text unique. `application_id` UUID unique FK to `applications`. `user_id` FK to `users`. `status` enum `voucher_status('pending','unverified','verified')`, default `pending`. `amount`, `fee_per_post` int. `posts` text[] snapshot. `bank_snapshot` JSONB with bank name, account title, account number, IBAN, branch and branch code. `issued_at`, `due_date`, `receipt_public_id`, `receipt_url`, `receipt_format`, `transaction_ref` (unique when non-null), `paid_amount` int, `paid_on` date, `payment_channel`, `receipt_submitted_at`, `verified_at`, `verified_by` FK to `users` for Phase 2, `created_at`, `updated_at`. |
+| `application_edits` | `id` primary key. `application_id` FK to `applications`, `user_id` FK to `users`, `changed_paths` text[], `before` and `after` JSONB for the changed paths, and `created_at`. |
+| `login_attempts` | `id` primary key. `email`, `ip`, `succeeded` bool, `created_at`. Count failed attempts using the normalized email and incoming IP. |
+
+Use the Postgres `voucher_no_seq` sequence, formatting the prefix, issue year and padded sequence as `{VOUCHER_PREFIX}{YYYY}-{6-digit zero-padded sequence}`. Example `BASIP-VCH-2026-000042`. Compute and snapshot the posts, fee and bank details from trusted server data at issuance. Issue the voucher in the same transaction that submits the application. Check the version when saving a draft. Lock submission so concurrent submissions cannot issue multiple vouchers. After submission, compare locked paths and put any submitted edit and its audit row in the same transaction.
+
+## C. Voucher lifecycle
+
+| Status | Meaning |
+|---|---|
+| `pending` | The voucher was issued and is treated as unpaid. |
+| `unverified` | The user has uploaded a receipt and admin verification is pending. |
+| `verified` | A Phase 2 admin verified the receipt. |
+
+The Phase 1 user transition is `pending` → `unverified`. Validate the owned voucher is pending, the transaction reference is unique, the paid amount meets or exceeds the voucher amount, the date of payment is on or after issuance and on or before today, and the channel and receipt are valid. Set the receipt fields and transition in one conditional update. A second receipt returns 409. Show the due date from the voucher. Phase 1 accepts receipts after that date. The voucher preview and PDF share a view built from the persisted snapshot. Generate the private PDF on the Node runtime, return it as `{voucher_no}.pdf`, and prevent caching.
+
+## D. Fields locked after submission
+
+The shared list in `src/features/application/locked-fields.ts` is the code contract. Enforce read-only UI, API path comparisons, and database triggers for extracted columns, locked document paths, and voucher transitions. Read the application status and previous values from stored data when enforcing a lock.
+
+| Area | Locked fields |
+|---|---|
+| Identity | Full name, passport-size photograph, father/husband name, date of birth, CNIC number and front/back images, gender, domicile and domicile scan. |
+| Posts and fee | Posts applied for across all groups, fee per post and total fee. |
+| Eligibility basis | Relevant qualification and academic row 1 including its certificate, technical qualification/licence category and its certificate, PCAA licence number, validity and photos, driving licence type and front/back images. A change to a governing option must not clear or rewrite locked data. |
+| Declaration | Declaration acceptance, submission status and time. |
+| Payment | Voucher contents and snapshots. The one-time receipt fields and permitted status transitions follow Section C. Admin verification fields belong to Phase 2. |
+
+Before submission all fields are editable. After submission, passport number, mobile, email, postal address (house, street, tehsil, city, province and district), test center, extra academic rows, training institute, supervisor and training dates, experience, investigation experience/courses/additional information, MS Office and Card 4 documents stay editable. The server revalidates the full submission and reruns eligibility for every post-submission update. Reject incomplete or ineligible edits; write `application_edits` for successful changes.
+
+In the application trigger, block updates to extracted locked values and reverting `submitted` to `draft`. In the document trigger, reject edits or deletions of locked `field_path` rows once the parent is submitted. Keep the SQL path list synchronized with the shared list. In the voucher trigger, protect issued values, including amount, posts, due date and bank details, and enforce status/receipt transitions. Maintain `updated_at` wherever present.
+
+## E. API routes
+
+Use shared Zod schemas for JSON inputs. Errors have the shape `{ error: { code, message, fields?: [{ path, message }] } }`. The PDF route returns a binary response on success and the same JSON error envelope on failure.
+
+| Method and route | Contract |
+|---|---|
+| `POST /api/auth/signup` | Create a `user` and start a session. Duplicate email returns 409. |
+| `POST /api/auth/login` | Verify credentials, enforce the email/IP throttle and start a session. |
+| `POST /api/auth/logout` | Clear the session cookie. |
+| `GET /api/auth/me` | Read the current session and user. |
+| `GET /api/application` | Return the current user's application or null, its documents with short-lived signed URLs, and its voucher. |
+| `PUT /api/application/draft` | Save a draft with the lenient schema and version. Return 409 on version conflict or if the application is submitted. Return the server copy on version conflict. |
+| `POST /api/application/submit` | Run full validation, eligibility and declaration checks. Store extracted fields and issue the voucher in one transaction. Return the voucher. |
+| `PATCH /api/application` | Update editable fields after submission. Return 403 `LOCKED_FIELD` and the field paths for any attempted locked edit. |
+| `POST /api/uploads/sign` | Sign one validated file field. Reject locked fields and sign receipts only for a pending voucher owned by the user. |
+| `GET /api/vouchers/me` | Return the current user's voucher. |
+| `GET /api/vouchers/me/pdf` | Stream the owned voucher PDF as a private download from the Node runtime. |
+| `POST /api/vouchers/me/receipt` | Verify the owned pending voucher and receipt, then transition to `unverified`. |
+
+## F. Authentication and security
+
+- Issue the JWT only in an httpOnly cookie with Secure in production, SameSite=Lax and Path=/, using the configured name and lifetime. Keep the JWT out of browser storage and response bodies. Load the current user and role from the DB during session validation.
+- Use the shared route wrapper for authorization policy, validation, formatting errors and the Origin check. Every protected route or service verifies the session and role. The Next.js proxy is the first gate. Enforce the `NEXT_PUBLIC_APP_URL` origin on every mutating route.
+- Scope reads and writes to the session user. Request bodies never select the acting user or application. Recompute fee, eligibility, application state and voucher state on the server. Sign-up creates `user`. Only the idempotent seed creates or updates admins.
+- Throttle login per normalized email and IP. Record all attempts. Return generic credential errors and omit stack traces and secrets from responses.
+- Require every Cloudinary public ID to be scoped under `{CLOUDINARY_UPLOAD_FOLDER}/{userId}/`. Verify ownership prefix, existence, resource/delivery type, bytes and format with the Cloudinary Admin API. Use authenticated delivery and expiring signed URLs. Treat stored `secure_url` as metadata and generate a short-lived link for each viewing response.
+
+## G. Direct uploads
+
+The browser obtains signed Cloudinary parameters for the specific field path. It uploads directly to Cloudinary with progress, then sends a `FileRef` containing the returned public ID and metadata. The application API receives references and verifies them before saving, which keeps file bodies outside Vercel's request limit. Check path, file type and byte size before signing and again before persisting. After a successful DB commit, delete draft Cloudinary assets that were replaced or made irrelevant by a changed post selection. Locked files stay intact.
+
+## H. Local backup and sessions
+
+Store unsaved form values with `updatedAt` and the server version in localStorage and picked file blobs in IndexedDB. Scope both to the authenticated user. On load, restore the matching user's local backup if newer than `last_saved_at`, and tell the user it was restored. Clear successful save/submit backups once the server holds their content. Keep unsaved values and files through refresh, going offline, version conflicts, and session expiry. After expiry, restore only after the same user signs in.
+
+Explicit logout wipes all app keys and files, cached session info and in-memory form state across open tabs. If there are unsaved changes, offer “Save and log out”, “Log out without saving” and “Cancel”. A failed save leaves the dialog open and keeps the local backup. [Project flow](project.md#logout-and-expiry) defines the user-facing behavior.
+
+## I. Server verification
+
+- On save and submit, trim and strictly parse objects. Reject unknown keys and supplied values outside authoritative choices, including post keys, province and district pairs, test centers, relevant qualifications, licence category, software names, courses, investigation counts, sector, gender, driving licence and receipt payment channel.
+- Require a single technical qualification value when applicable. Reject arrays, simultaneous B1 and B2, or a category outside the options derived from the selected posts. A B1/B2 post accepts either B1 or B2. B1-only and B2-only posts cannot coexist in one application. Validate the chosen licence against each selected technical post.
+- Normalize inactive blocks and derived values on the server. Strip values and document rows for hidden blocks before storing. Remove their draft assets after commit. Derive age, percentages, experience totals and fees from validated inputs and trusted configuration.
+- Save uses the draft schema and allows incomplete fields. Submit requires full validation, required evidence, declaration acceptance, and server eligibility. Run the same shared validation and eligibility after submitted edits. Only eligible results with or without warnings can submit.
+
+## J. Image compression
+
+Compress JPG, JPEG and PNG in the browser before uploading or backing up a picked file. Convert to JPEG, respect EXIF orientation and remove metadata, including EXIF/GPS. Limit the long edge by field type with defaults of 800px for passport photographs and 2000px for documents and CNIC images. Start at quality 0.8. When above the configured target (500 KB by default), step down the quality with a floor of 0.6. PDFs are size-checked. Sign a Cloudinary incoming image transformation with `c_limit` at the same long-edge maximum and `q_auto:good` as a server-controlled safety net. Persist the transformed asset. Keep the original filename as metadata.

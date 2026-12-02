@@ -73,7 +73,11 @@ footer { text-align: center; font-size: 12px; color: #666; margin-top: 18px; }
 - Render the reference header and 760px wrap on the home, application, style guide and account pages. Use configured recruitment details and footer copy. Display the yellow notice under the header when `NEXT_PUBLIC_NOTICE_TEXT` has content. The notice is rendered as text. Use `NEXT_PUBLIC_NOTICE_TITLE` for the optional bold opening.
 - The home page puts its recruitment facts and account actions in a reference card. The style guide uses reference cards to demonstrate native controls, buttons, requirement and result boxes, tables, payment and success.
 - Reserve the browser’s native scrollbar gutter so short pages share the long reference form’s centered content alignment. Navigation links styled as buttons use the native button’s Arial text face and centered label.
-- The application renders the seven reference cards on one page in the original order. The payment and declaration cards use the reference hidden state until unlocked. Preserve the order, labels, hints, placeholders and action labels in the approved HTML.
+- The application renders the reference cards on one page and adds Test Centers as Card 5 before Check Eligibility. Test Centers uses the sample's numbered card and native select styles. Check Eligibility is Card 6 and unlocks Declaration & Submit in Card 7. The voucher and receipt live on a separate page.
+- The Technical Qualification section uses the revised fields in [the form specification](form-spec.md#technical-qualification). Use the sample's labels, inputs, file box and two-column date row. Show the duration beneath the dates in the sample's muted text style.
+- Save actions use the sample’s navy full-width button and a muted status line. Use the sample’s disabled controls and muted text for locked fields.
+- The signed-in header adds the user’s email and a gold “Log out” link at the top right in a 13px line. On phones this sits above the agency line, right-aligned. Use an accessible native dialog with a sample card and result box for the unsaved-changes confirmation.
+- The voucher preview and receipt use the sample card, table, button, file box and result styles.
 - For Log in and Create account, center one reference card with `max-width: 420px`. Use a card `h2`, sample labels and inputs, a full-width navy action, and a muted account link.
 - The reference's `#captionBar` is permanently hidden and has no portal element.
 

@@ -13,6 +13,15 @@
 | How should the first qualification row show a specified qualification? | `syncQualLevelLabel()` calls `v()`, which is scoped inside `checkEligibility()`. Selecting Others throws. | Read the current value in scope and show it as text; use “Others — specify” when it is blank. |
 | Does one relevant qualification have to satisfy every selected post? | It checks the single value against every selected post. A specified Others value bypasses option matching, even when a particular selected post does not offer it. | Keep the shared choice and sample bypass until separate per-post evidence is defined. |
 | When should course and software certificate controls appear? | The sample displays course details and office certificate controls continuously. Only ticked courses and Trained rows are checked. | Keep the fields visible in the approved sample layout. Require evidence only when ticked or Trained. |
-| How much draft data should a selection change clear? | Qualification options, technical radios and the office table rebuild. Other hidden values and agreement can survive. Edits outside Step 2 may leave payment visible after a failed recheck. | Use the sample’s selection changes and visibility. Invalidate eligibility, payment and agreement after edits to Cards 1–4. |
+| How much draft data should a selection change clear? | Qualification options, technical radios and the office table rebuild. Other hidden values and agreement can survive. Edits outside Step 2 may leave payment visible after a failed recheck. | Use the sample’s selection changes and visibility. Invalidate eligibility and agreement after edits to Cards 1–5 before submission. Preserve submitted data through the field locks. |
 | Should additional quotas ask for more fields or evidence? | Terms mention citizenship, minority and disability quotas, and a disability certificate. The form has no dedicated controls for them. | Preserve the available fields. Ask for the additional fields and verification steps before adding quota-specific logic. |
-| What is the real 1Bill/JazzCash integration and when does payment become confirmed? | The fee is non-refundable. The sample issues a random voucher and advances after a demo button press. | Record payment as pending confirmation in Phase 1. Confirm merchant setup, voucher issuance and reconciliation for a live gateway. |
+
+## Voucher and submitted application defaults
+
+| Question | Default |
+|---|---|
+| What does `pending` mean? | Treat the voucher as unpaid until the user submits a receipt. |
+| Can the user replace an `unverified` receipt? | Allow one receipt in Phase 1. Revisit replacement if Phase 2 adds a rejected-receipt workflow. |
+| How much must the receipt show? | The paid amount must be at least the voucher amount. |
+| Are the post-submission locks complete? | Use the [locked-field list](backend.md#d-fields-locked-after-submission) until the client confirms any changes. This leaves the test center, training institute, supervisor and dates editable. |
+| Does the voucher expire after `VOUCHER_VALID_DAYS`? | Display the due date. Accept receipts after it when all receipt checks pass. |
