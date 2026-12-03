@@ -1,5 +1,5 @@
-import { notFound } from 'next/navigation';
+import { Card } from '@/components/ui';
 
-export default function Admin() {
-  notFound();
+export default function AdminPage() {
+  return <Card><h2>Dashboard</h2></Card>;
 }

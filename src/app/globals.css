@@ -153,3 +153,9 @@ a.btn { font-family: Arial; text-align: center; text-decoration: none; }
 .voucher-details dt { font-weight: 600; color: var(--sample-navy); }
 .voucher-details dd { margin: 0; overflow-wrap: anywhere; }
 .voucher-preview .acad td:last-child, .voucher-preview .acad thead th:last-child { text-align: right; }
+
+.admin-wrap { max-width: 1200px; }
+.admin-nav { display: flex; flex-wrap: wrap; gap: 16px; margin: 16px 0; }
+.admin-nav a { color: var(--sample-navy); text-decoration: none; padding-bottom: 4px; }
+.admin-nav a[aria-current="page"] { font-weight: 700; border-bottom: 2px solid var(--sample-gold); }
+.admin-table { overflow-x: auto; }

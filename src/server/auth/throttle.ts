@@ -5,7 +5,7 @@ import { isVercelRuntime, type loadAuthEnv } from '@/lib/env';
 import { loginAttempts, users } from '../db/schema';
 import { verifyPassword } from './password';
 
-function clientIp(request: Request) {
+export function clientIp(request: Request) {
   const address = isVercelRuntime() ? request.headers.get('x-vercel-forwarded-for')?.split(',')[0]?.trim() : undefined;
   return address && isIP(address) ? address : 'local';
 }

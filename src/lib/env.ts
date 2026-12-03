@@ -213,14 +213,17 @@ export function authTestPort() {
   }, 'auth tests').BASIP_AUTH_TEST_PORT;
 }
 
-export function loadAuthEnv() {
-  const duration = z.string().regex(/^[1-9][0-9]*[smhdw]$/).default('7d').transform((value) => {
+function duration(defaultValue: string) {
+  return z.string().regex(/^[1-9][0-9]*[smhdw]$/).default(defaultValue).transform((value) => {
     const units: Record<string, number> = { s: 1, m: 60, h: 3600, d: 86_400, w: 604_800 };
     return Number(value.slice(0, -1)) * units[value.slice(-1)];
   }).pipe(z.number().int().positive());
+}
+
+export function loadAuthEnv() {
   return readEnv(z.object({
     JWT_SECRET: z.string().min(32),
-    JWT_EXPIRES_IN: duration,
+    JWT_EXPIRES_IN: duration('7d'),
     BCRYPT_ROUNDS: integer.min(4).max(31).default(12),
     LOGIN_MAX_ATTEMPTS: integer.positive().default(5),
     LOGIN_WINDOW_MINUTES: integer.positive().default(15),
@@ -231,6 +234,31 @@ export function loadAuthEnv() {
     LOGIN_MAX_ATTEMPTS: process.env.LOGIN_MAX_ATTEMPTS || undefined,
     LOGIN_WINDOW_MINUTES: process.env.LOGIN_WINDOW_MINUTES || undefined,
   }, 'authentication');
+}
+
+export function adminCookieName() {
+  const name = readEnv(z.object({
+    ADMIN_COOKIE_NAME: text.regex(/^[A-Za-z0-9_-]+$/).default('basip_admin'),
+  }), { ADMIN_COOKIE_NAME: process.env.ADMIN_COOKIE_NAME || undefined }, 'admin session cookie').ADMIN_COOKIE_NAME;
+  if (name === authCookieName()) throw new Error('Admin and candidate cookie names must differ.');
+  return name;
+}
+
+export function loadAdminAuthEnv() {
+  return readEnv(z.object({
+    ADMIN_JWT_SECRET: z.string().min(32)
+      .refine((value) => value !== process.env.JWT_SECRET, 'Must differ from JWT_SECRET.'),
+    ADMIN_JWT_EXPIRES_IN: duration('8h'),
+    BCRYPT_ROUNDS: integer.min(4).max(31).default(12),
+    LOGIN_MAX_ATTEMPTS: integer.positive().default(5),
+    LOGIN_WINDOW_MINUTES: integer.positive().default(15),
+  }), {
+    ADMIN_JWT_SECRET: process.env.ADMIN_JWT_SECRET || undefined,
+    ADMIN_JWT_EXPIRES_IN: process.env.ADMIN_JWT_EXPIRES_IN || undefined,
+    BCRYPT_ROUNDS: process.env.BCRYPT_ROUNDS || undefined,
+    LOGIN_MAX_ATTEMPTS: process.env.LOGIN_MAX_ATTEMPTS || undefined,
+    LOGIN_WINDOW_MINUTES: process.env.LOGIN_WINDOW_MINUTES || undefined,
+  }, 'admin authentication');
 }
 
 export const developmentAdminPassword = 'superadmin';

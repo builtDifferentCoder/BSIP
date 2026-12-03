@@ -68,7 +68,7 @@ test('enforces credentials, Origin, permissions, throttle and token integrity', 
   expect(/;\s*SameSite=Lax/i.test(cookie)).toBe(true);
   expect(/;\s*Path=\//i.test(cookie)).toBe(true);
   expect((await request.get('/api/auth/me')).status()).toBe(200);
-  expect((await request.get('/admin', { maxRedirects: 0 })).status()).toBe(404);
+  expect((await request.get('/admin', { maxRedirects: 0 })).status()).toBe(307);
   expect((await send('signup', candidate)).status()).toBe(409);
   expect((await request.get('/apply/form-script')).status()).toBe(200);
   expect((await request.post('/api/auth/logout', { headers })).status()).toBe(204);

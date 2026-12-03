@@ -117,3 +117,13 @@ Compress JPG, JPEG and PNG in the browser before uploading or backing up a picke
 Staff use a separate cookie, signing secret and JWT audience. The admin APIs cover authentication, staff management, applicants, voucher verification and statistics. Audit successful logins, staff creation, password changes, applicant views and receipt approval. Never store passwords, tokens or signed links in the audit log.
 
 Copy existing staff identities from users before moving the verifier foreign key. On submit and submitted edits, index the test centre and postal province and district. Store specified district text for Other. Verification requires both the verifier and timestamp in the transition update.
+
+| Admin route | Contract |
+|---|---|
+| POST /api/admin/auth/login | Check credentials and throttle; update last login and audit. |
+| POST /api/admin/auth/logout | Clear the staff cookie only. |
+| GET /api/admin/auth/me | Return the current staff identity. |
+| GET, POST /api/admin/admins | List public staff fields or create an admin. |
+| POST /api/admin/account/password | Change the current admin password and refresh the session. |
+
+Only admin login is public. The cookie is HTTP-only, SameSite=Strict, Secure in production and scoped to /. The JWT requires the basip-admin audience and admin kind. Each protected request checks the staff record and password revision. Password changes invalidate previous tokens. The seeded default password triggers a warning on every protected page.

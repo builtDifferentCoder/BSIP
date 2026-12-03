@@ -1,17 +1,19 @@
 import 'server-only';
 import { z } from 'zod';
 import { publicEnv } from '@/lib/env';
+import type { AdminSession } from '@/features/admin/auth';
+import { requireAdmin } from '../admin-auth/session';
 import type { AuthError, SessionUser } from '@/features/auth/types';
 import { RouteError } from './errors';
 import { requireUser } from './session';
 
-type Access = 'public' | 'user';
+type Access = 'public' | 'user' | 'admin';
 
 function errorResponse(status: number, error: AuthError, headers?: HeadersInit, current?: unknown) {
   return Response.json({ error, current }, { status, headers: { 'Cache-Control': 'no-store', ...Object.fromEntries(new Headers(headers)) } });
 }
 
-type RouteUser<A extends Access> = A extends 'public' ? null : SessionUser;
+type RouteUser<A extends Access> = A extends 'public' ? null : A extends 'admin' ? AdminSession : SessionUser;
 
 export function withRoute<T = undefined, A extends Access = Access>(
   handler: (context: { request: Request; input: T; user: RouteUser<A> }) => Promise<Response>,
@@ -19,10 +21,11 @@ export function withRoute<T = undefined, A extends Access = Access>(
 ) {
   return async function route(request: Request) {
     try {
+      const user = options.auth === 'admin' ? await requireAdmin()
+        : options.auth === 'user' ? await requireUser() : null;
       if (options.mutating && request.headers.get('origin') !== new URL(publicEnv.NEXT_PUBLIC_APP_URL).origin) {
         throw new RouteError(403, 'INVALID_ORIGIN', 'This request must come from the BASIP portal.');
       }
-      const user = options.auth === 'user' ? await requireUser() : null;
       let input: T;
       if (options.schema) {
         let json: unknown;

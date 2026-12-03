@@ -1,3 +1,4 @@
+import { headers } from 'next/headers';
 import type { Metadata } from 'next';
 import { LogoutLink } from '@/components/auth/logout-link';
 import { site } from '@/config/site';
@@ -13,6 +14,9 @@ export const metadata: Metadata = {
 const separator = ' \u00a0|\u00a0 ';
 
 export default async function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
+  if ((await headers()).has('x-basip-admin-page')) {
+    return <html lang="en-PK"><body>{children}</body></html>;
+  }
   const user = await getSession();
   return (
     <html lang="en-PK">
