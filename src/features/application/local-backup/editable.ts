@@ -8,7 +8,6 @@ export function editableValues(values: DraftValues): DraftValues {
       passportNumber: personal.passportNumber, mobile: personal.mobile, email: personal.email, address: personal.address,
     } }),
     documents: values.documents,
-    testCenter: values.testCenter,
     academics: values.academics?.length ? [{}, ...values.academics.slice(1)] : undefined,
     ...(technical && { technical: {
       trainingInstitute: technical.trainingInstitute, supervisor: technical.supervisor,
@@ -30,7 +29,7 @@ export function restoreEditable(saved: DraftValues, backup: DraftValues): DraftV
   }
 
   return {
-    ...saved, ...defined(backup),
+    ...saved, ...defined(backup), testCenter: saved.testCenter,
     personal: { ...saved.personal, ...defined(backup.personal) },
     ...(backup.technical && { technical: { ...saved.technical, ...defined(backup.technical) } }),
     ...(backup.academics && { academics: [saved.academics?.[0] ?? {}, ...backup.academics.slice(1)] }),

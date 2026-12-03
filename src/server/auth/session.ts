@@ -3,7 +3,7 @@ import { eq } from 'drizzle-orm';
 import { cookies } from 'next/headers';
 import { cache } from 'react';
 import { redirect } from 'next/navigation';
-import type { Role, SessionUser } from '@/features/auth/types';
+import type { SessionUser } from '@/features/auth/types';
 import { loginPath } from '@/features/auth/redirect';
 import { authCookieName, loadAuthEnv, secureAuthCookie } from '@/lib/env';
 import { users } from '../db/schema';
@@ -28,20 +28,14 @@ export const getSession = cache(async (): Promise<SessionUser | null> => {
   if (!verified) return null;
 
   const { db } = await import('../db/client');
-  const [user] = await db.select({ id: users.id, email: users.email, fullName: users.fullName, role: users.role })
+  const [user] = await db.select({ id: users.id, email: users.email, fullName: users.fullName })
     .from(users).where(eq(users.id, verified.sub)).limit(1);
-  return user ?? null;
+  return user ? { ...user, role: 'user' } : null;
 });
 
 export async function requireUser() {
   const user = await getSession();
   if (!user) throw new RouteError(401, 'UNAUTHENTICATED', 'Log in to continue.');
-  return user;
-}
-
-export async function requireRole(role: Role) {
-  const user = await requireUser();
-  if (user.role !== role) throw new RouteError(403, 'FORBIDDEN', 'You do not have access to this page.');
   return user;
 }
 

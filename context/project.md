@@ -4,8 +4,12 @@ The Bureau of Aircraft Safety and Investigation Pakistan (BASIP) is recruiting f
 
 | Role | Permissions |
 |---|---|
-| `user` | Create an account, sign in, save and resume an application, submit, edit permitted fields and upload the payment receipt. Signup always creates this role. |
-| `admin` | Seeded by the admin seed script. NTAS review, receipt verification and export are Phase 2. |
+| `user` | Create an account, sign in, save and resume an application, submit, edit permitted fields and upload the payment receipt. Candidates create their own accounts. |
+| `admin` | NTAS staff sign in at `/admin/login`. The seed creates the first admin. A signed-in admin can add another admin. |
+
+## Admin flow
+
+Sign in ? dashboard statistics ? filter applicants ? open a record and its evidence ? approve an uploaded receipt. The candidate dashboard then shows ?Payment verified?.
 
 ## Candidate flow
 

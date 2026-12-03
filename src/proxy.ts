@@ -11,12 +11,9 @@ export async function proxy(request: NextRequest) {
     if (pathname === '/apply/form-script') return new NextResponse(null, { status: 401 });
     return NextResponse.redirect(new URL(loginPath(pathname + search), request.url));
   }
-  if ((pathname === '/admin' || pathname.startsWith('/admin/')) && session.role !== 'admin') {
-    return new NextResponse('You do not have access to this page.', { status: 403 });
-  }
   return NextResponse.next();
 }
 
 export const config = {
-  matcher: ['/apply/:path*', '/dashboard/:path*', '/voucher/:path*', '/styleguide/:path*', '/admin/:path*'],
+  matcher: ['/apply/:path*', '/dashboard/:path*', '/voucher/:path*', '/styleguide/:path*'],
 };

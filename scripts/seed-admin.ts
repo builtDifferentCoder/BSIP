@@ -1,7 +1,7 @@
 import { loadDatabaseToolEnv } from './load-db-env';
-import { loadAdminSeedEnv, requireDatabaseUrl } from '../src/lib/env';
+import { isProductionDeployment, loadAdminSeedEnv, requireDatabaseUrl } from '../src/lib/env';
 import { createDatabase } from '../src/server/db/connection';
-import { seedAdmin } from '../src/server/db/seed';
+import { seedAdmin, validateSeedPassword } from '../src/server/db/seed';
 
 async function main() {
   let settings: ReturnType<typeof loadAdminSeedEnv>;
@@ -9,6 +9,7 @@ async function main() {
   try {
     loadDatabaseToolEnv();
     settings = loadAdminSeedEnv();
+    validateSeedPassword(settings.ADMIN_SEED_PASSWORD, isProductionDeployment());
     url = requireDatabaseUrl('DATABASE_URL');
   } catch (error) {
     console.error(error instanceof Error ? error.message : 'Could not configure the admin seed.');
@@ -21,6 +22,8 @@ async function main() {
     const result = await seedAdmin(db, {
       email: settings.ADMIN_SEED_EMAIL,
       password: settings.ADMIN_SEED_PASSWORD,
+      fullName: settings.ADMIN_SEED_NAME,
+      production: isProductionDeployment(),
       rounds: settings.BCRYPT_ROUNDS,
     });
     console.info(`Admin seed: ${result}.`);

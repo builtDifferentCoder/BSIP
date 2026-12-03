@@ -1,7 +1,7 @@
 import { sql } from 'drizzle-orm';
 import {
   boolean, char, check, date, index, integer, jsonb, pgEnum, pgSequence, pgTable,
-  text, timestamp, unique, uniqueIndex, uuid,
+  text, timestamp, unique, uniqueIndex, uuid, type AnyPgColumn,
 } from 'drizzle-orm/pg-core';
 import type { PostKey } from '@/features/application/data/posts';
 
@@ -9,7 +9,6 @@ const createdAt = () => timestamp('created_at', { withTimezone: true }).notNull(
 const updatedAt = () => timestamp('updated_at', { withTimezone: true }).notNull().defaultNow();
 const dateTime = (name: string) => timestamp(name, { withTimezone: true });
 
-export const userRole = pgEnum('user_role', ['user', 'admin']);
 export const applicationStatus = pgEnum('application_status', ['draft', 'submitted']);
 export const voucherStatus = pgEnum('voucher_status', ['pending', 'unverified', 'verified']);
 export const voucherNumberSequence = pgSequence('voucher_no_seq');
@@ -19,12 +18,49 @@ export const users = pgTable('users', {
   email: text('email').notNull().unique(),
   passwordHash: text('password_hash').notNull(),
   fullName: text('full_name').notNull(),
-  role: userRole('role').notNull().default('user'),
   createdAt: createdAt(),
   updatedAt: updatedAt(),
 }, (row) => [
+  index('users_created_at_idx').on(row.createdAt),
   check('users_email_normalized', sql`${row.email} = lower(btrim(${row.email})) AND ${row.email} <> ''`),
 ]);
+
+export const admins = pgTable('admins', {
+  id: uuid('id').defaultRandom().primaryKey(),
+  email: text('email').notNull().unique(),
+  fullName: text('full_name').notNull(),
+  passwordHash: text('password_hash').notNull(),
+  isSuper: boolean('is_super').notNull().default(false),
+  createdBy: uuid('created_by').references((): AnyPgColumn => admins.id, { onDelete: 'set null' }),
+  lastLoginAt: dateTime('last_login_at'),
+  createdAt: createdAt(),
+  updatedAt: updatedAt(),
+}, (row) => [
+  check('admins_email_normalized', sql`${row.email} = lower(btrim(${row.email})) AND ${row.email} <> ''`),
+]);
+
+export const adminAuditLog = pgTable('admin_audit_log', {
+  id: uuid('id').defaultRandom().primaryKey(),
+  adminId: uuid('admin_id').notNull().references(() => admins.id),
+  action: text('action').notNull(),
+  targetType: text('target_type'),
+  targetId: uuid('target_id'),
+  meta: jsonb('meta').$type<Record<string, unknown>>().notNull().default({}),
+  ip: text('ip').notNull(),
+  createdAt: createdAt(),
+});
+
+export const adminLoginAttempts = pgTable('admin_login_attempts', {
+  id: uuid('id').defaultRandom().primaryKey(),
+  email: text('email').notNull(),
+  ip: text('ip').notNull(),
+  succeeded: boolean('succeeded').notNull(),
+  createdAt: createdAt(),
+}, (row) => [
+  index('admin_login_attempts_throttle_idx').on(row.email, row.ip, row.createdAt).where(sql`NOT ${row.succeeded}`),
+]);
+
+export type Admin = typeof admins.$inferSelect;
 
 export const applications = pgTable('applications', {
   id: uuid('id').defaultRandom().primaryKey(),
@@ -38,6 +74,9 @@ export const applications = pgTable('applications', {
   cnic: char('cnic', { length: 13 }),
   gender: text('gender'),
   domicile: text('domicile'),
+  testCentre: text('test_centre'),
+  province: text('province'),
+  district: text('district'),
   posts: text('posts').array().$type<PostKey[]>(),
   feePerPost: integer('fee_per_post'),
   feeTotal: integer('fee_total'),
@@ -47,6 +86,10 @@ export const applications = pgTable('applications', {
   createdAt: createdAt(),
   updatedAt: updatedAt(),
 }, (row) => [
+  index('applications_status_submitted_idx').on(row.status, row.submittedAt),
+  index('applications_province_idx').on(row.province),
+  index('applications_test_centre_idx').on(row.testCentre),
+  index('applications_posts_idx').using('gin', row.posts),
   uniqueIndex('applications_submitted_cnic_idx').on(row.cnic).where(sql`${row.status} = 'submitted'`),
 ]);
 
@@ -109,11 +152,12 @@ export const vouchers = pgTable('vouchers', {
   paymentChannel: text('payment_channel'),
   receiptSubmittedAt: dateTime('receipt_submitted_at'),
   verifiedAt: dateTime('verified_at'),
-  verifiedBy: uuid('verified_by').references(() => users.id),
+  verifiedBy: uuid('verified_by').references(() => admins.id),
   createdAt: createdAt(),
   updatedAt: updatedAt(),
 }, (row) => [
   uniqueIndex('vouchers_transaction_ref_idx').on(row.transactionRef).where(sql`${row.transactionRef} IS NOT NULL`),
+  index('vouchers_status_idx').on(row.status),
   index('vouchers_user_id_idx').on(row.userId),
 ]);
 

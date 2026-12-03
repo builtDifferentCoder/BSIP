@@ -44,6 +44,9 @@ export const publicEnvSchema = z.object({
   NEXT_PUBLIC_VOUCHER_PREFIX: text.transform((prefix) => prefix === '1BILL-ETTA-' ? '1BILL-NTAS-' : prefix).default('1BILL-NTAS-'),
   NEXT_PUBLIC_APPLICATION_PREFIX: text.default('BASIP-2026-'),
   NEXT_PUBLIC_PAYMENT_METHODS: z.preprocess((value) => value ?? '1bill,jazzcash', csv.pipe(z.array(z.enum(['1bill', 'jazzcash'])).min(1))),
+  NEXT_PUBLIC_TEST_CENTRES: text.optional().transform((value) =>
+    value ? [...new Set(value.split(',').map((item) => item.trim()).filter(Boolean))] : undefined,
+  ).refine((value) => value === undefined || value.length > 0, 'Supply at least one test centre.'),
   NEXT_PUBLIC_APPLICATIONS_OPEN: boolean.default(true),
   NEXT_PUBLIC_USE_MOCK_API: boolean.default(true),
   NEXT_PUBLIC_ENABLE_STYLEGUIDE: boolean.default(false),
@@ -109,6 +112,7 @@ export const publicEnv = readEnv(publicEnvSchema, {
   NEXT_PUBLIC_VOUCHER_PREFIX: process.env.NEXT_PUBLIC_VOUCHER_PREFIX,
   NEXT_PUBLIC_APPLICATION_PREFIX: process.env.NEXT_PUBLIC_APPLICATION_PREFIX,
   NEXT_PUBLIC_PAYMENT_METHODS: process.env.NEXT_PUBLIC_PAYMENT_METHODS,
+  NEXT_PUBLIC_TEST_CENTRES: process.env.NEXT_PUBLIC_TEST_CENTRES || undefined,
   NEXT_PUBLIC_APPLICATIONS_OPEN: process.env.NEXT_PUBLIC_APPLICATIONS_OPEN,
   NEXT_PUBLIC_USE_MOCK_API: process.env.NEXT_PUBLIC_USE_MOCK_API,
   NEXT_PUBLIC_ENABLE_STYLEGUIDE: process.env.NEXT_PUBLIC_ENABLE_STYLEGUIDE,
@@ -229,14 +233,22 @@ export function loadAuthEnv() {
   }, 'authentication');
 }
 
+export const developmentAdminPassword = 'superadmin';
+
+export function isProductionDeployment() {
+  return process.env.VERCEL_ENV === 'production';
+}
+
 export function loadAdminSeedEnv() {
   return readEnv(z.object({
     ADMIN_SEED_EMAIL: z.string().trim().toLowerCase().max(254).pipe(z.email()),
+    ADMIN_SEED_NAME: text.max(120),
     ADMIN_SEED_PASSWORD: z.string().min(8)
       .refine((password) => new TextEncoder().encode(password).length <= 72, 'Use at most 72 bytes.'),
     BCRYPT_ROUNDS: integer.min(4).max(31).default(12),
   }), {
     ADMIN_SEED_EMAIL: process.env.ADMIN_SEED_EMAIL || undefined,
+    ADMIN_SEED_NAME: process.env.ADMIN_SEED_NAME || undefined,
     ADMIN_SEED_PASSWORD: process.env.ADMIN_SEED_PASSWORD || undefined,
     BCRYPT_ROUNDS: process.env.BCRYPT_ROUNDS || undefined,
   }, 'admin seed');

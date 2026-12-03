@@ -43,6 +43,15 @@ function mergePatch(previous: Record<string, unknown>, patch: Record<string, unk
   })) };
 }
 
+function extractedLocation(values: DraftValues) {
+  const address = values.personal?.address;
+  return {
+    testCentre: values.testCenter ?? null,
+    province: address?.province ?? null,
+    district: (address?.district === 'Other' ? address.districtOther : address?.district) ?? null,
+  };
+}
+
 function withoutClientFees(values: Record<string, unknown>) {
   return Object.fromEntries(Object.entries(values).filter(([key]) => key !== 'feeTotal' && key !== 'feePerPost'));
 }
@@ -275,7 +284,7 @@ export function createApplicationService(
           const dueDate = new Date(config.today + 'T00:00:00Z');
           dueDate.setUTCDate(dueDate.getUTCDate() + payment.validDays);
           await tx.update(applications).set({
-            status: 'submitted', version: row.version + 1, data: files.data,
+            status: 'submitted', version: row.version + 1, data: files.data, ...extractedLocation(authoritative),
             fullName: personal.fullName, fatherName: personal.fatherName, dateOfBirth: personal.dateOfBirth,
             cnic: personal.cnic, gender: personal.gender, domicile: personal.domicile, posts,
             feePerPost: config.feePerPost, feeTotal, lastSavedAt: now, submittedAt: now, declarationAcceptedAt: now,
@@ -318,7 +327,7 @@ export function createApplicationService(
         const snapshot = (values: Record<string, unknown>) =>
           Object.fromEntries(changedPaths.map((path) => [path, valueAtPath(values, path) ?? null]));
         const [saved] = await tx.update(applications).set({
-          data: files.data, version: row.version + 1, lastSavedAt: new Date(),
+          data: files.data, ...extractedLocation(values), version: row.version + 1, lastSavedAt: new Date(),
         }).where(and(eq(applications.id, row.id), eq(applications.userId, userId))).returning();
         await tx.insert(applicationEdits).values({
           applicationId: row.id, userId, changedPaths, before: snapshot(previous), after: snapshot(current),

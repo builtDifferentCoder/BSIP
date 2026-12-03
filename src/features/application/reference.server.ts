@@ -77,7 +77,7 @@ export function applicationMarkup() {
   }).join('\n');
   form = replace(form, '<!-- STEP 6 : ELIGIBILITY CHECK -->', `<div class="card">
     <h2><span class="step">5</span> Test Centers</h2>
-    <label for="testCenter">Test center <span class="req" aria-hidden="true">*</span></label>
+    <label for="testCenter">Preferred test centre <span class="req" aria-hidden="true">*</span></label>
     <select id="testCenter" name="testCenter" required>
       <option value="">— Select a test center —</option>
 ${centerOptions}

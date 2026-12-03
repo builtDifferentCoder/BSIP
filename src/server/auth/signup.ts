@@ -14,9 +14,9 @@ export async function registerUser(input: { email: string; fullName: string; pas
   const passwordHash = await hashPassword(input.password, rounds);
   try {
     const [user] = await db.insert(users)
-      .values({ email: input.email, fullName: input.fullName, passwordHash, role: 'user' })
-      .returning({ id: users.id, email: users.email, fullName: users.fullName, role: users.role });
-    return user;
+      .values({ email: input.email, fullName: input.fullName, passwordHash })
+      .returning({ id: users.id, email: users.email, fullName: users.fullName });
+    return { ...user, role: 'user' as const };
   } catch (error) {
     if (isDuplicate(error)) throw new RouteError(409, 'EMAIL_IN_USE', 'An account with this email already exists');
     throw error;

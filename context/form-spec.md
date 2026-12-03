@@ -166,7 +166,7 @@ Show the note that the photograph, both CNIC sides and domicile scan are attache
 
 ## 5. Test Centers
 
-Show a required, single-choice “Test center” dropdown below Supporting Documents. Start with an empty “— Select a test center —” option, followed by the [40 test centers in the supplied order](../src/features/application/test-centers.ts). A valid selection is required for eligibility. Changing the selection before submission invalidates prior eligibility and declaration. Save the selection with the application and show it in the submission confirmation.
+Show a required, single-choice “Test center” dropdown below Supporting Documents. Start with an empty “— Select a test center —” option, followed by the configured test centres in order. A valid selection is required for eligibility. Changing the selection before submission invalidates prior eligibility and declaration. Save the selection with the application and show it in the submission confirmation.
 
 ## 6. Check Eligibility
 
@@ -279,3 +279,5 @@ Insert `Networking` and `Hardware speciality` after `Other Software` when IT Ass
 17. BASIP has a right to change, reduce or cancel posts or the process at any stage.
 18. The competent authority's decision is final.
 19. On this online form, one application covers all posts ticked in Step 2; the fee is Rs. 1,500 per post ticked. A separate application with a separate fee is required for any post not ticked here.
+
+The selection is configured through `NEXT_PUBLIC_TEST_CENTRES` and locks upon submission.

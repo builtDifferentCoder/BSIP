@@ -35,3 +35,5 @@ These decisions are accepted for the indicated phase. Record any new dependency 
 | 029 | Cloudinary Node SDK | Sign authenticated uploads and viewing links and verify file metadata with the Cloudinary Admin API. |
 | 030 | browser-image-compression and idb-keyval | Convert images locally in a browser worker and retain pending files across reloads using IndexedDB. |
 | 031 | @react-pdf/renderer | Render the private, print-ready A4 voucher on the Node runtime using the same voucher data as the HTML preview. |
+| 032 | Admins in a separate table | Candidate sign-up cannot create staff identities. |
+| 033 | Separate admin session cookie | Staff and candidate sessions use independent keys, audiences and account lookups. |

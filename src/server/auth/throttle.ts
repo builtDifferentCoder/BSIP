@@ -37,7 +37,7 @@ export async function verifyLogin(
     const matches = await verifyPassword(password, account?.passwordHash, settings.BCRYPT_ROUNDS);
     await insertAttempt(matches);
     if (!matches || !account) return { outcome: 'invalid' as const };
-    const { id, fullName, role } = account;
-    return { outcome: 'valid' as const, user: { id, email, fullName, role } };
+    const { id, fullName } = account;
+    return { outcome: 'valid' as const, user: { id, email, fullName, role: 'user' as const } };
   });
 }

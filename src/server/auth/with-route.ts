@@ -3,9 +3,9 @@ import { z } from 'zod';
 import { publicEnv } from '@/lib/env';
 import type { AuthError, SessionUser } from '@/features/auth/types';
 import { RouteError } from './errors';
-import { requireRole, requireUser } from './session';
+import { requireUser } from './session';
 
-type Access = 'public' | 'user' | 'admin';
+type Access = 'public' | 'user';
 
 function errorResponse(status: number, error: AuthError, headers?: HeadersInit, current?: unknown) {
   return Response.json({ error, current }, { status, headers: { 'Cache-Control': 'no-store', ...Object.fromEntries(new Headers(headers)) } });
@@ -22,8 +22,7 @@ export function withRoute<T = undefined, A extends Access = Access>(
       if (options.mutating && request.headers.get('origin') !== new URL(publicEnv.NEXT_PUBLIC_APP_URL).origin) {
         throw new RouteError(403, 'INVALID_ORIGIN', 'This request must come from the BASIP portal.');
       }
-      const user = options.auth === 'admin' ? await requireRole('admin')
-        : options.auth === 'user' ? await requireUser() : null;
+      const user = options.auth === 'user' ? await requireUser() : null;
       let input: T;
       if (options.schema) {
         let json: unknown;

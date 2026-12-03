@@ -10,7 +10,7 @@ it('recognizes exact and nested locks, including the first academic row only', (
   expect(isLockedPath('posts[1]')).toBe(true);
   for (const path of [
     'academics.1.certificate', 'personal.mobile', 'personal.address', 'personal.photoBackup',
-    'technical.supervisor', 'testCenter', 'voucher.receiptPublicId', 'voucher.verifiedAt',
+    'technical.supervisor', 'voucher.receiptPublicId', 'voucher.verifiedAt',
   ]) expect(isLockedPath(path)).toBe(false);
 });
 
@@ -20,7 +20,6 @@ it('finds modified leaf fields and reordered posts without flagging editable val
   after.personal = { ...after.personal, cnic: '1234512345672', mobile: '03021234567',
     photo: { ...fileRef('photo'), publicId: 'different' } };
   after.posts?.reverse();
-  after.testCenter = 'Skardu';
   expect(diffLockedPaths(before, after)).toEqual([
     'personal.photo.publicId', 'personal.cnic', 'posts.0', 'posts.1',
   ]);

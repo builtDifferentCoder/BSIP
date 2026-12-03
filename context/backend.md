@@ -1,6 +1,6 @@
-# Phase 1 backend specification
+# Backend specification
 
-This file defines the server contract for the candidate portal. [Form spec](form-spec.md) defines the fields and presentation. [Eligibility rules](eligibility-rules.md) defines routing outcomes and messages. [Environment](env.md) lists deployment settings.
+This file defines the server contract for the candidate and admin portals. [Form spec](form-spec.md) defines the fields and presentation. [Eligibility rules](eligibility-rules.md) defines routing outcomes and messages. [Environment](env.md) lists deployment settings.
 
 ## A. Stack
 
@@ -12,10 +12,13 @@ Database names use snake_case. TypeScript uses camelCase. Times use timestamp wi
 
 | Table | Columns and constraints |
 |---|---|
-| `users` | `id` UUID primary key. `email` text unique, stored trimmed and lowercased. `password_hash`, `full_name` text. `role` enum `user_role('user','admin')`, default `user`. `created_at`, `updated_at`. |
-| `applications` | `id` UUID primary key. `user_id` UUID unique FK to `users`, ON DELETE RESTRICT. `status` enum `application_status('draft','submitted')`, default `draft`. `version` int default 1 for optimistic concurrency. `data` JSONB holds the form values excluding files and client-derived totals. At submission populate extracted `full_name`, `father_name`, `date_of_birth` (date), `cnic` (char(13)), `gender`, `domicile`, `posts` (text[]), `fee_per_post` and `fee_total` (int), `declaration_accepted_at`, and `submitted_at`. Track `last_saved_at`, `created_at`, and `updated_at`. A partial unique index on `cnic` applies where `status = 'submitted'`. |
+| `users` | `id` UUID primary key. `email` text unique, stored trimmed and lowercased. `password_hash`, `full_name` text. `created_at`, `updated_at`. |
+| `admins` | Separate staff identity table with UUID primary key, normalized unique email, full name, password hash, super admin label, creator FK, timestamps and last login. |
+| `admin_login_attempts` | Independent login throttle records. |
+| `admin_audit_log` | Admin FK, action, target type and ID, JSON metadata, IP, creation time. |
+| `applications` | `id` UUID primary key. `user_id` UUID unique FK to `users`, ON DELETE RESTRICT. `status` enum `application_status('draft','submitted')`, default `draft`. `version` int default 1 for optimistic concurrency. `data` JSONB holds the form values excluding files and client-derived totals. At submission populate extracted `full_name`, `father_name`, `date_of_birth` (date), `cnic` (char(13)), `gender`, `domicile`, `test_centre`, `province`, `district`, `posts` (text[]), `fee_per_post` and `fee_total` (int), `declaration_accepted_at`, and `submitted_at`. Track `last_saved_at`, `created_at`, and `updated_at`. A partial unique index on `cnic` applies where `status = 'submitted'`. |
 | `application_documents` | `id` UUID primary key. `application_id` FK to `applications`. `field_path` text (for example `personal.photo`, `academics.0.certificate`, `techExperience.orgs.2.certificate`, `documents.degrees`). `position` int default 0, with different positions for multiple files. `cloudinary_public_id`, `secure_url`, `resource_type`, `delivery_type`, `format`, `original_filename` text. `bytes` int and `created_at`. Unique on `(application_id, field_path, position)`. |
-| `vouchers` | `id` UUID primary key. `voucher_no` text unique. `application_id` UUID unique FK to `applications`. `user_id` FK to `users`. `status` enum `voucher_status('pending','unverified','verified')`, default `pending`. `amount`, `fee_per_post` int. `posts` text[] snapshot. `bank_snapshot` JSONB with bank name, account title, account number, IBAN, branch and branch code. `issued_at`, `due_date`, `receipt_public_id`, `receipt_url`, `receipt_format`, `transaction_ref` (unique when non-null), `paid_amount` int, `paid_on` date, `payment_channel`, `receipt_submitted_at`, `verified_at`, `verified_by` FK to `users` for Phase 2, `created_at`, `updated_at`. |
+| `vouchers` | `id` UUID primary key. `voucher_no` text unique. `application_id` UUID unique FK to `applications`. `user_id` FK to `users`. `status` enum `voucher_status('pending','unverified','verified')`, default `pending`. `amount`, `fee_per_post` int. `posts` text[] snapshot. `bank_snapshot` JSONB with bank name, account title, account number, IBAN, branch and branch code. `issued_at`, `due_date`, `receipt_public_id`, `receipt_url`, `receipt_format`, `transaction_ref` (unique when non-null), `paid_amount` int, `paid_on` date, `payment_channel`, `receipt_submitted_at`, `verified_at`, `verified_by` FK to `admins`, `created_at`, `updated_at`. |
 | `application_edits` | `id` primary key. `application_id` FK to `applications`, `user_id` FK to `users`, `changed_paths` text[], `before` and `after` JSONB for the changed paths, and `created_at`. |
 | `pending_asset_deletions` | Stores the owner, public ID, resource and delivery types, and creation time for files removed by a committed application write. |
 | `login_attempts` | `id` primary key. `email`, `ip`, `succeeded` bool, `created_at`. Count failed attempts using the normalized email and incoming IP. |
@@ -41,12 +44,12 @@ The shared list in `src/features/application/locked-fields.ts` is the code contr
 | Area | Locked fields |
 |---|---|
 | Identity | Full name, passport-size photograph, father/husband name, date of birth, CNIC number and front/back images, gender, domicile and domicile scan. |
-| Posts and fee | Posts applied for across all groups, fee per post and total fee. |
+| Posts and fee | Posts applied for across all groups, preferred test centre, fee per post and total fee. |
 | Eligibility basis | Relevant qualification and academic row 1 including its certificate, technical qualification/licence category and its certificate, PCAA licence number, validity and photos, driving licence type and front/back images. A change to a governing option must not clear or rewrite locked data. |
 | Declaration | Declaration acceptance, submission status and time. |
 | Payment | Voucher contents and snapshots. The one-time receipt fields and permitted status transitions follow Section C. Admin verification fields belong to Phase 2. |
 
-Before submission all fields are editable. After submission, passport number, mobile, email, postal address (house, street, tehsil, city, province and district), test center, extra academic rows, training institute, supervisor and training dates, experience, investigation experience/courses/additional information, MS Office and Card 4 documents stay editable. The server revalidates the full submission and reruns eligibility for every post-submission update. Reject incomplete or ineligible edits; write `application_edits` for successful changes.
+Before submission all fields are editable. After submission, passport number, mobile, email, postal address (house, street, tehsil, city, province and district), extra academic rows, training institute, supervisor and training dates, experience, investigation experience/courses/additional information, MS Office and Card 4 documents stay editable. The server revalidates the full submission and reruns eligibility for every post-submission update. Reject incomplete or ineligible edits; write `application_edits` for successful changes.
 
 In the application trigger, block updates to extracted locked values and reverting `submitted` to `draft`. In the document trigger, reject inserts, edits, moves or deletions involving locked `field_path` rows once the parent is submitted. Save the required documents before flipping the application to `submitted` in the same transaction. Keep the SQL path list synchronized with the shared list. In the voucher trigger, protect issued values, including amount, posts, due date and bank details. Record the receipt fields only in the transition to `unverified`. Verification records the time and an admin user in the transition to `verified`. All six tables maintain `updated_at` on update.
 
@@ -73,9 +76,9 @@ Application write requests send `{ values, version }`. Draft saves require `vers
 
 ## F. Authentication and security
 
-- Issue the JWT only in an httpOnly cookie with Secure in production, SameSite=Lax and Path=/, using the configured name and lifetime. Keep the JWT out of browser storage and response bodies. Load the current user and role from the DB during session validation.
-- Use the shared route wrapper for authorization policy, validation, formatting errors and the Origin check. Every protected route or service verifies the session and role. The Next.js proxy is the first gate. Enforce the `NEXT_PUBLIC_APP_URL` origin on every mutating route.
-- Scope reads and writes to the session user. Request bodies never select the acting user or application. Recompute fee, eligibility, application state and voucher state on the server. Sign-up creates `user`. Only the idempotent seed creates or updates admins.
+- Issue the JWT only in an httpOnly cookie with Secure in production, SameSite=Lax and Path=/, using the configured name and lifetime. Keep the JWT out of browser storage and response bodies. Load the current candidate from the DB during session validation.
+- Use the shared route wrapper for authorization policy, validation, formatting errors and the Origin check. Every protected route or service verifies the session. The Next.js proxy is the first gate. Enforce the `NEXT_PUBLIC_APP_URL` origin on every mutating route.
+- Scope reads and writes to the session user. Request bodies never select the acting user or application. Recompute fee, eligibility, application state and voucher state on the server. Sign-up creates a candidate. The idempotent seed and authenticated admin management create staff accounts.
 - Throttle login per normalized email and IP. Record all attempts. Return generic credential errors and omit stack traces and secrets from responses.
 - Serialize login checks and attempt recording using a transaction-scoped lock for the email and IP pair. On Vercel, use the platform's client IP header. At a direct local origin, use the local bucket.
 - Require every Cloudinary public ID to be scoped under `{CLOUDINARY_UPLOAD_FOLDER}/{userId}/`. Verify ownership prefix, existence, resource/delivery type, bytes and format with the Cloudinary Admin API. Use authenticated delivery and expiring signed URLs. Treat stored `secure_url` as metadata and generate a short-lived link for each viewing response.
@@ -108,3 +111,9 @@ The shared domain lives under `src/features/application/`. Browser and server co
 ## J. Image compression
 
 Compress JPG, JPEG and PNG in the browser before uploading or backing up a picked file. Convert to JPEG, respect EXIF orientation and remove metadata, including EXIF/GPS. Limit the long edge by field type with defaults of 800px for passport photographs and 2000px for documents and CNIC images. Start at quality 0.8. When above the configured target (500 KB by default), step down the quality with a floor of 0.6. PDFs are size-checked. Sign a Cloudinary incoming image transformation with `c_limit` at the same long-edge maximum and `q_auto:good` as a server-controlled safety net. Persist the transformed asset. Keep the original filename as metadata.
+
+## Admin contract
+
+Staff use a separate cookie, signing secret and JWT audience. The admin APIs cover authentication, staff management, applicants, voucher verification and statistics. Audit successful logins, staff creation, password changes, applicant views and receipt approval. Never store passwords, tokens or signed links in the audit log.
+
+Copy existing staff identities from users before moving the verifier foreign key. On submit and submitted edits, index the test centre and postal province and district. Store specified district text for Other. Verification requires both the verifier and timestamp in the transition update.

@@ -273,7 +273,7 @@ test('eligibility, declaration and submission navigate to the voucher', async ({
   }));
   await openApply(page);
   await expect(page.getByRole('heading', { name: /Test Centers/ })).toBeVisible();
-  await expect(page.getByLabel('Test center')).toHaveValue('Lahore');
+  await expect(page.getByLabel('Preferred test centre')).toHaveValue('Lahore');
   await page.getByRole('button', { name: 'Check My Eligibility' }).click();
   await expect(page.locator('.terms li')).toHaveCount(19);
   await page.getByLabel(/I have read and agree/).check();

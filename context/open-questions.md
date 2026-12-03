@@ -23,5 +23,9 @@
 | What does `pending` mean? | Treat the voucher as unpaid until the user submits a receipt. |
 | Can the user replace an `unverified` receipt? | Allow one receipt in Phase 1. Revisit replacement if Phase 2 adds a rejected-receipt workflow. |
 | How much must the receipt show? | The paid amount must be at least the voucher amount. |
-| Are the post-submission locks complete? | Use the [locked-field list](backend.md#d-fields-locked-after-submission) until the client confirms any changes. This leaves the test center, training institute, supervisor and dates editable. |
+| Are the post-submission locks complete? | Use the [locked-field list](backend.md#d-fields-locked-after-submission) until the client confirms any changes. This leaves the training institute, supervisor and dates editable. |
 | Does the voucher expire after `VOUCHER_VALID_DAYS`? | Display the due date. Accept receipts after it when all receipt checks pass. |
+
+| Which test centres should be offered? | Use the configured placeholder list pending NTAS confirmation. |
+| Can staff reject a receipt? | Staff can approve receipts. Rejection awaits a workflow decision. |
+| Which fields determine region? | Group by postal province and district. Domicile is free text. |

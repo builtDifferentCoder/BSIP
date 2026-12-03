@@ -5,7 +5,7 @@ import { loadAuthEnv, publicEnv } from '@/lib/env';
 import type { SessionUser } from '@/features/auth/types';
 
 const claimsSchema = z.object({
-  sub: z.uuid(), email: z.email(), role: z.enum(['user', 'admin']),
+  sub: z.uuid(), email: z.email(), role: z.literal('user'),
   iat: z.number().int(), exp: z.number().int(),
 });
 const name = publicEnv.NEXT_PUBLIC_APP_NAME;

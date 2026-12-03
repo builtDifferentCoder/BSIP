@@ -227,7 +227,7 @@ export function DocumentsCard({ app, save }: CardSave) {
 
 export function TestCenterCard({ app }: { app: ApplicationUI }) {
   return <ApplicationCard step={5} title="Test Centers">
-    <SelectField app={app} path="testCenter" label="Test center" choices={testCenters}
+    <SelectField app={app} path="testCenter" label="Preferred test centre" choices={testCenters}
       placeholder="— Select a test center —" required />
   </ApplicationCard>;
 }

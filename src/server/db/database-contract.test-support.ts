@@ -31,9 +31,9 @@ export function databaseContract(connect: () => Promise<SqlSession>) {
       }
     }
 
-    async function user(email: string, role = 'user') {
-      const result = await query(`INSERT INTO users(email, full_name, password_hash, role)
-        VALUES ($1, 'Test Candidate', 'fixture-hash', $2) RETURNING id`, [email, role]);
+    async function user(email: string) {
+      const result = await query(`INSERT INTO users(email, full_name, password_hash)
+        VALUES ($1, 'Test Candidate', 'fixture-hash') RETURNING id`, [email]);
       return String(result.rows[0].id);
     }
 
@@ -125,7 +125,8 @@ export function databaseContract(connect: () => Promise<SqlSession>) {
 
     it('freezes voucher details, accepts one receipt and allows admin verification', async () => {
       const owner = await user('voucher@example.invalid');
-      const reviewer = await user('admin@example.invalid', 'admin');
+      const reviewer = (await query(`INSERT INTO admins(email, full_name, password_hash)
+        VALUES ('admin@example.invalid', 'Reviewer', 'fixture-hash') RETURNING id`)).rows[0]?.id;
       const id = await application(owner);
       await submit(id);
       const voucherId = await voucher(id, owner, 'TEST-2026-000001');
@@ -140,7 +141,7 @@ export function databaseContract(connect: () => Promise<SqlSession>) {
       await fails(`UPDATE vouchers SET status = 'pending' WHERE id = $1`, '23514', [voucherId]);
       const verify = `UPDATE vouchers SET status = 'verified', verified_at = now(), verified_by = $2 WHERE id = $1 RETURNING status`;
       await fails(verify, '23514', [voucherId, owner]);
-      expect((await query(verify, [voucherId, reviewer])).rows[0]?.status).toBe('verified');
+      expect((await query(verify, [voucherId, String(reviewer)])).rows[0]?.status).toBe('verified');
       await fails('UPDATE vouchers SET verified_by = NULL WHERE id = $1', '23514', [voucherId]);
     });
 

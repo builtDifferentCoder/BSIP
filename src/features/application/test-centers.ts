@@ -1,4 +1,6 @@
-export const testCenters = [
+import { publicEnv } from '@/lib/env';
+
+const existingTestCenters = [
   'Lahore',
   'Rawalpindi',
   'Faisalabad',
@@ -40,3 +42,5 @@ export const testCenters = [
   'Skardu',
   'Chilas',
 ] as const;
+
+export const testCenters: readonly string[] = publicEnv.NEXT_PUBLIC_TEST_CENTRES ?? existingTestCenters;

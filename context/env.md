@@ -73,3 +73,5 @@ The default portal branding is Nobel Training and Assessment Services (NTAS). Ex
 | `BANK_BRANCH_CODE` | `0000` | Branch code snapshotted on issuance |
 | `ADMIN_SEED_EMAIL` | `admin@example.invalid` | Admin seed account email |
 | `ADMIN_SEED_PASSWORD` | Generated strong password | Admin seed password |
+
+`NEXT_PUBLIC_TEST_CENTRES` is a comma-separated list for the required Card 5 select. Confirm the example list with NTAS. `ADMIN_SEED_NAME` supplies the initial staff name. The production seed requires at least 12 characters and rejects the development password.

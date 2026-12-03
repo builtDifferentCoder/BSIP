@@ -84,3 +84,11 @@ footer { text-align: center; font-size: 12px; color: #666; margin-top: 18px; }
 ## Accessibility
 
 Keep the reference gold 2px focus outline visible on every interactive element. Apply the reference navy focus border to native fields. Associate every field with its label or an accessible name. Identify errors in text using the reference warning/error boxes.
+
+## Admin pages
+
+Reuse the sample header, cards, tables, buttons and result boxes. Admin pages can use a wrap up to 1200px for tables and charts.
+
+## Charts
+
+Use the sample navy with gold hover, neutral grid lines and an exact-value table under every chart. Status charts and badges share the same four status colors.

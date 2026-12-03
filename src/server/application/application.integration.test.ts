@@ -234,3 +234,24 @@ it('removes inactive documents after saving the draft and signs only allowed upl
     } finally { vi.unstubAllEnvs(); }
   });
 });
+
+it('extracts the submitted test centre and refreshes the postal location on edit', async () => {
+  await isolated(async (tx) => {
+    const owner = await createUser(tx);
+    const service = createApplicationService(tx, fakeStorage(), config, () => settings);
+    const values = fixture(owner);
+    await service.submit(owner, { values });
+    const original = (await service.getMine(owner)).application;
+    expect(original).toMatchObject({
+      testCentre: values.testCenter,
+      province: values.personal?.address?.province,
+      district: values.personal?.address?.district,
+    });
+    await expect(service.updateSubmitted(owner, { values: { testCenter: 'Karachi' } }))
+      .rejects.toMatchObject({ code: 'LOCKED_FIELD' });
+    const updated = await service.updateSubmitted(owner, {
+      values: { personal: { address: { district: 'Other', districtOther: 'New district' } } },
+    });
+    expect(updated.application).toMatchObject({ testCentre: values.testCenter, district: 'New district' });
+  });
+});

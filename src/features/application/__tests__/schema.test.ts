@@ -32,7 +32,7 @@ describe('draft and submission payloads', () => {
       { posts: [] }, { posts: ['udc', 'udc'] }, { posts: ['tech-supt', 'tech-sup-fdr'] },
       { personal: { address: { province: 'Punjab', district: 'Karachi East' } } },
       { posts: ['driver'], relevantQualification: 'Diploma in Psychology' },
-      { testCenter: 'Islamabad' }, { office: [{ name: 'Foo' }] }, { courses: [{ name: 'Foo' }] },
+      { testCenter: 'Invalid centre' }, { office: [{ name: 'Foo' }] }, { courses: [{ name: 'Foo' }] },
       { courses: [{ name: 'Other' }, { name: 'Other' }] },
       { additionalInformation: [{ count: 12 }] },
     ]) expect(draft.safeParse(input).success, JSON.stringify(input)).toBe(false);
