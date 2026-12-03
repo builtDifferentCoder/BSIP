@@ -324,3 +324,16 @@ export function loadServerEnv() {
   const schema = publicEnv.NEXT_PUBLIC_USE_MOCK_API ? mockServerEnvSchema : requiredServerEnvSchema;
   return readEnv(schema, values, 'server');
 }
+
+export function loadAppTimezone() {
+  return readEnv(z.object({
+    APP_TIMEZONE: text.default('Asia/Karachi').refine((zone) => {
+      try {
+        new Intl.DateTimeFormat('en-PK', { timeZone: zone });
+        return !/^[+-]/.test(zone);
+      } catch {
+        return false;
+      }
+    }, 'Use an IANA time zone such as Asia/Karachi.'),
+  }), { APP_TIMEZONE: process.env.APP_TIMEZONE || undefined }, 'application time zone').APP_TIMEZONE;
+}

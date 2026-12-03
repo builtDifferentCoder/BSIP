@@ -37,3 +37,5 @@ These decisions are accepted for the indicated phase. Record any new dependency 
 | 031 | @react-pdf/renderer | Render the private, print-ready A4 voucher on the Node runtime using the same voucher data as the HTML preview. |
 | 032 | Admins in a separate table | Candidate sign-up cannot create staff identities. |
 | 033 | Separate admin session cookie | Staff and candidate sessions use independent keys, audiences and account lookups. |
+| 034 | Recharts | Render responsive, keyboard-accessible bar and line charts with one theme and exact-value HTML tables. |
+| 035 | PGlite as test tooling | Exercise migrations and administrative SQL in isolated PostgreSQL without a shared Neon database. |

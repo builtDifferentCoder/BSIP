@@ -194,3 +194,19 @@ a.btn { font-family: Arial; text-align: center; text-decoration: none; }
   .verification-grid { grid-template-columns: 1fr; }
   .applicant-dialog, .receipt-dialog { width: 100vw; height: 100dvh; max-width: none; max-height: none; border-radius: 0; }
 }
+
+.admin-metrics, .admin-chart-grid { display: grid; gap: 12px; }
+.admin-metrics { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.admin-metrics .card, .admin-chart-grid .card { margin: 0; min-width: 0; }
+.admin-metrics dl { margin: 0; }
+.admin-metrics dt { font-weight: 700; }
+.admin-metrics dd { color: var(--sample-navy); font-size: 24px; font-weight: 700; margin: 4px 0 0; }
+.admin-chart-grid { margin-top: 12px; align-items: start; }
+.admin-chart { font-family: inherit; width: 100%; min-width: 0; }
+.registration-chart { height: 320px; }
+.registration-controls { display: flex; flex-wrap: wrap; gap: 0 12px; }
+@media (min-width: 1024px) {
+  .admin-metrics { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .admin-chart-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .admin-chart-wide { grid-column: 1 / -1; }
+}

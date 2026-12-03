@@ -37,11 +37,13 @@
     "react": "^19.2.0",
     "react-dom": "^19.2.0",
     "react-hook-form": "^7.92.0",
+    "recharts": "^3.11.3",
     "server-only": "^0.0.1",
     "ws": "^8.23.1",
     "zod": "^4.3.0"
   },
   "devDependencies": {
+    "@electric-sql/pglite": "^0.6.1",
     "@next/env": "16.5.0",
     "@playwright/test": "^1.65.2",
     "@tailwindcss/postcss": "^4.1.0",

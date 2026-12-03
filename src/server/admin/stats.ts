@@ -1,0 +1,105 @@
+import 'server-only';
+import { sql } from 'drizzle-orm';
+import { districts } from '@/features/application/data/districts';
+import { postFor, postKeys } from '@/features/application/data/posts';
+import { testCenters } from '@/features/application/test-centers';
+import { applicantStatuses, statusColors } from '@/features/admin/status-colors';
+import type { StatsQuery } from '@/features/admin/stats';
+import { loadAppTimezone } from '@/lib/env';
+import type { Database, Transaction } from '../db/connection';
+import { applications, users, vouchers } from '../db/schema';
+import { applicantStatus } from './applicant-status';
+
+type Count = { label: string; count: number };
+export type StatsAggregate = {
+  statuses: Record<string, number>;
+  submitted: number;
+  centres: Record<string, number>;
+  posts: Record<string, number>;
+  provinces: Record<string, number>;
+  districts: Array<{ province: string; district: string; count: number }>;
+  registrations: Count[];
+};
+
+export function statsStatement(query: StatsQuery, timezone: string, now: Date) {
+  const instant = now.toISOString();
+  const daysBefore = query.range === '7d' ? 6 : 29;
+  const timeFloor = query.range === 'all'
+    ? sql`coalesce((timezone(${timezone}, (SELECT min(created_at) FROM users)))::date, today)`
+    : sql`today - ${daysBefore}::integer`;
+  const interval = query.granularity === 'day' ? sql`interval '1 day'` : sql`interval '1 week'`;
+  return sql`
+    WITH status_counts AS (
+      SELECT ${applicantStatus} AS label, count(*)::int AS count
+      FROM ${users}
+      LEFT JOIN ${applications} ON applications.user_id = users.id
+      LEFT JOIN ${vouchers} ON vouchers.application_id = applications.id AND vouchers.user_id = users.id
+      GROUP BY 1
+    ), submitted AS (
+      SELECT test_centre, province, district, posts FROM applications WHERE status = 'submitted'
+    ), centre_counts AS (
+      SELECT test_centre AS label, count(*)::int AS count FROM submitted WHERE test_centre IS NOT NULL GROUP BY 1
+    ), post_counts AS (
+      SELECT selections.post AS label, count(*)::int AS count FROM submitted
+      CROSS JOIN LATERAL (SELECT DISTINCT post FROM unnest(submitted.posts) AS selected(post)) AS selections
+      GROUP BY 1
+    ), province_counts AS (
+      SELECT province AS label, count(*)::int AS count FROM submitted WHERE province IS NOT NULL GROUP BY 1
+    ), district_counts AS (
+      SELECT province, district, count(*)::int AS count FROM submitted
+      WHERE nullif(btrim(district), '') IS NOT NULL AND province IS NOT NULL
+      GROUP BY 1, 2 ORDER BY count DESC, province, district LIMIT 10
+    ), local_today AS (
+      SELECT timezone(${timezone}, ${instant}::timestamptz)::date AS today
+    ), bounds AS (
+      SELECT ${timeFloor} AS start_day, today FROM local_today
+    ), registrations AS (
+      SELECT date_trunc(${query.granularity}, timezone(${timezone}, users.created_at)) AS bucket, count(*)::int AS count
+      FROM users CROSS JOIN bounds
+      WHERE users.created_at >= (bounds.start_day::timestamp AT TIME ZONE ${timezone})
+        AND users.created_at <= ${instant}::timestamptz
+      GROUP BY 1
+    ), registration_series AS (
+      SELECT to_char(series.bucket, 'YYYY-MM-DD') AS label, coalesce(registrations.count, 0) AS count
+      FROM bounds CROSS JOIN LATERAL generate_series(
+        date_trunc(${query.granularity}, bounds.start_day::timestamp),
+        date_trunc(${query.granularity}, bounds.today::timestamp), ${interval}
+      ) AS series(bucket)
+      LEFT JOIN registrations ON registrations.bucket = series.bucket
+    )
+    SELECT
+      coalesce((SELECT jsonb_object_agg(label, count) FROM status_counts), '{}'::jsonb) AS statuses,
+      (SELECT count(*)::int FROM submitted) AS submitted,
+      coalesce((SELECT jsonb_object_agg(label, count) FROM centre_counts), '{}'::jsonb) AS centres,
+      coalesce((SELECT jsonb_object_agg(label, count) FROM post_counts), '{}'::jsonb) AS posts,
+      coalesce((SELECT jsonb_object_agg(label, count) FROM province_counts), '{}'::jsonb) AS provinces,
+      coalesce((SELECT jsonb_agg(to_jsonb(district_counts) ORDER BY count DESC, province, district) FROM district_counts), '[]'::jsonb) AS districts,
+      coalesce((SELECT jsonb_agg(to_jsonb(registration_series) ORDER BY label) FROM registration_series), '[]'::jsonb) AS registrations
+  `;
+}
+
+export async function loadStats(db: Database | Transaction, query: StatsQuery, now = new Date(), timezone = loadAppTimezone()) {
+  const { rows: [data] } = await db.execute<StatsAggregate>(statsStatement(query, timezone, now));
+  return formatStats(data, now, timezone);
+}
+
+export function formatStats(data: StatsAggregate, now: Date, timezone: string) {
+  const statusCounts = applicantStatuses.map((key) => ({
+    key, label: statusColors[key].label, count: data.statuses[key] ?? 0,
+  }));
+  const registered = statusCounts.reduce((total, row) => total + row.count, 0);
+  return {
+    generatedAt: now.toISOString(), timezone,
+    totals: { registered, submitted: data.submitted, unverified: data.statuses.unverified ?? 0, verified: data.statuses.verified ?? 0 },
+    statuses: statusCounts,
+    centres: testCenters.map((label) => ({ label, count: data.centres[label] ?? 0 })),
+    posts: postKeys.map((key) => {
+      const { label, bps, seats } = postFor(key);
+      return { key, label, bps, seats, count: data.posts[key] ?? 0 };
+    }).sort((a, b) => b.count - a.count || a.label.localeCompare(b.label)),
+    provinces: Object.keys(districts).map((label) => ({ label, count: data.provinces[label] ?? 0 })),
+    districts: data.districts,
+    registrations: data.registrations,
+  };
+}
+export type AdminStats = Awaited<ReturnType<typeof loadStats>>;

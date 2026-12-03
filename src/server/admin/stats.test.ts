@@ -1,0 +1,67 @@
+import { PGlite } from '@electric-sql/pglite';
+import { PgDialect } from 'drizzle-orm/pg-core';
+import { expect, it, vi } from 'vitest';
+import { migrateTemporaryPostgres } from '../db/temporary-postgres.test-support';
+import { formatStats, statsStatement, type StatsAggregate } from './stats';
+
+vi.mock('server-only', () => ({}));
+
+it('aggregates 40 candidates with zero rows, multi-post submissions and contiguous zoned dates', async () => {
+  const db = new PGlite();
+  try {
+    await migrateTemporaryPostgres(db);
+    await db.exec(`
+      INSERT INTO admins (email, full_name, password_hash) VALUES ('reviewer@example.invalid', 'Reviewer', 'fixture');
+      INSERT INTO users (email, full_name, password_hash, created_at)
+      SELECT 'stats-' || n || '@example.invalid', 'Candidate ' || n, 'fixture',
+        CASE WHEN n <= 20 THEN '2030-01-06 18:30Z'::timestamptz ELSE '2030-01-06 19:30Z'::timestamptz END
+      FROM generate_series(1, 40) AS series(n);
+
+      INSERT INTO applications (user_id, status, test_centre, province, district, posts, submitted_at)
+      SELECT u.id, 'submitted', CASE WHEN n % 2 = 1 THEN 'Lahore' ELSE 'Karachi' END,
+        CASE WHEN n % 2 = 1 THEN 'Punjab' ELSE 'Sindh' END,
+        CASE WHEN n % 2 = 1 THEN 'Lahore' ELSE 'Karachi' END,
+        CASE WHEN n % 2 = 1 THEN ARRAY['driver', 'tech-supt'] ELSE ARRAY['driver'] END, u.created_at
+      FROM generate_series(1, 40) AS series(n)
+      JOIN users u ON u.email = 'stats-' || n || '@example.invalid'
+      WHERE n % 4 <> 0;
+
+      INSERT INTO vouchers (voucher_no, application_id, user_id, amount, fee_per_post, posts, bank_snapshot, due_date)
+      SELECT 'VCH-' || split_part(u.email, '-', 2), a.id, u.id, 1500, 1500, a.posts, '{}', '2030-01-10'
+      FROM applications a JOIN users u ON u.id = a.user_id;
+
+      UPDATE vouchers SET status = 'unverified', receipt_public_id = voucher_no, receipt_url = 'https://example.invalid',
+        receipt_format = 'jpg', transaction_ref = voucher_no, paid_amount = 1500, paid_on = '2030-01-07',
+        payment_channel = '1bill', receipt_submitted_at = now()
+      WHERE split_part(split_part(voucher_no, '-', 2), '@', 1)::int % 4 >= 2;
+
+      UPDATE vouchers SET status = 'verified', verified_at = now(), verified_by = (SELECT id FROM admins)
+      WHERE split_part(split_part(voucher_no, '-', 2), '@', 1)::int % 4 = 3;
+    `);
+    const now = new Date('2030-01-07T19:30:00Z');
+    const timezone = 'Asia/Karachi';
+    const dialect = new PgDialect();
+    const { sql, params } = dialect.sqlToQuery(statsStatement({ range: '7d', granularity: 'day' }, timezone, now));
+    const { rows: [aggregate] } = await db.query<StatsAggregate>(sql, params);
+    const result = formatStats(aggregate, now, timezone);
+    expect(result.totals).toEqual({ registered: 40, submitted: 30, unverified: 10, verified: 10 });
+    expect(result.statuses.map((row) => row.count)).toEqual([10, 10, 10, 10]);
+    expect(result.centres).toEqual(expect.arrayContaining([
+      { label: 'Lahore', count: 20 }, { label: 'Karachi', count: 10 }, { label: 'Peshawar', count: 0 },
+    ]));
+    expect(result.posts).toHaveLength(18);
+    expect(result.posts.slice(0, 2)).toMatchObject([{ key: 'driver', count: 30 }, { key: 'tech-supt', count: 20 }]);
+    expect(result.posts.slice(2).every((row) => row.count === 0)).toBe(true);
+    expect(result.provinces).toHaveLength(7);
+    expect(result.districts).toEqual([
+      { province: 'Punjab', district: 'Lahore', count: 20 }, { province: 'Sindh', district: 'Karachi', count: 10 },
+    ]);
+    expect(result.registrations.map((row) => row.count)).toEqual([0, 0, 0, 0, 20, 20, 0]);
+    expect(result.registrations[4]).toEqual({ label: '2030-01-06', count: 20 });
+    const weekly = dialect.sqlToQuery(statsStatement({ range: 'all', granularity: 'week' }, timezone, now));
+    const weeklyStats = (await db.query<StatsAggregate>(weekly.sql, weekly.params)).rows[0];
+    expect(weeklyStats.registrations).toEqual([{ label: '2029-12-31', count: 20 }, { label: '2030-01-07', count: 20 }]);
+  } finally {
+    await db.close();
+  }
+}, 30_000);

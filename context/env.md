@@ -77,3 +77,5 @@ The default portal branding is Nobel Training and Assessment Services (NTAS). Ex
 `NEXT_PUBLIC_TEST_CENTRES` is a comma-separated list for the required Card 5 select. Confirm the example list with NTAS. `ADMIN_SEED_NAME` supplies the initial staff name. The production seed requires at least 12 characters and rejects the development password.
 
 Set `ADMIN_JWT_SECRET` to at least 32 characters and use a different value from `JWT_SECRET`. The admin cookie is `ADMIN_COOKIE_NAME` (default `basip_admin`) and lasts `ADMIN_JWT_EXPIRES_IN` (default `8h`). Its name must differ from the candidate cookie.
+
+Set `APP_TIMEZONE` to an IANA zone for dashboard registration buckets and the statistics refresh timestamp. The default is `Asia/Karachi`.

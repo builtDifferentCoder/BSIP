@@ -133,3 +133,7 @@ Only admin login is public. The cookie is HTTP-only, SameSite=Strict, Secure in 
 The applicant API uses parameterized joined pagination with matching status counts in one statement. The filters narrow both the rows and tab counts. The unverified tab defaults to ten receipt verification tiles, oldest receipt first. Reviewers can open a read-only application and see only newly signed document and receipt URLs. The full details endpoint audits the view.
 
 Approval is a conditional unverified-to-verified update with verifier and timestamp, audited in the same transaction. Already verified or pending vouchers return 409. The admin PDF uses the candidate voucher view and renderer. New receipt PDFs request an eager first-page JPEG. The staff-only preview endpoint streams that image from Cloudinary. Older PDFs without a derived image use their expiring original link.
+
+### Admin dashboard statistics
+
+GET /api/admin/stats returns one aggregate result and applies a 60-second cache. POST /api/admin/stats invalidates it. Both require the staff session and POST checks the origin. Applicant status counts include all registered candidates. Test centres, posts, province and district count submitted applications. Each application counts once per selected post. Registration buckets use APP_TIMEZONE, count candidate account creation and fill gaps in SQL with generate_series.
