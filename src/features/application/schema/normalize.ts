@@ -4,8 +4,7 @@ import { officeRowsFor, otherQualificationValue, totalFee, visibleBlocks } from 
 import { percentage, totalExperience, totalInvestigationExperience, totalTechnicalExperience, yearsFromRange } from '../logic/experience';
 import type { DraftValues } from './draft';
 
-/** Return a request-compatible copy, retaining its original order for submitted locks. */
-export function normalizeForPosts(values: DraftValues): DraftValues {
+export function withoutInactivePostFields(values: DraftValues, preserveOfficeSlots = false): DraftValues {
   const normalized = structuredClone(values);
   const posts = normalized.posts ?? [];
   const visible = visibleBlocks(posts);
@@ -38,11 +37,19 @@ export function normalizeForPosts(values: DraftValues): DraftValues {
   if (!visible.office) delete normalized.office;
   else if (normalized.office) {
     const rows: readonly string[] = officeRowsFor(posts);
-    normalized.office = normalized.office.filter((row) => row.name && rows.includes(row.name));
+    const active = (row: NonNullable<DraftValues['office']>[number]) => row.name && rows.includes(row.name);
+    normalized.office = preserveOfficeSlots ? normalized.office.map((row) => active(row) ? row : {}) :
+      normalized.office.filter(active);
   }
   if (normalized.relevantQualification !== otherQualificationValue) delete normalized.relevantQualificationOther;
   const address = normalized.personal?.address;
   if (address && address.district !== 'Other') delete address.districtOther;
+  return normalized;
+}
+
+/** Return a request-compatible copy, retaining its original order for submitted locks. */
+export function normalizeForPosts(values: DraftValues): DraftValues {
+  const normalized = withoutInactivePostFields(values);
   normalized.academics?.forEach((row, index) => {
     if (index === 0) delete row.level;
     if (row.level !== 'Other') delete row.levelOther;

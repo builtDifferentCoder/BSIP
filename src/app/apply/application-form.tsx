@@ -3,6 +3,7 @@
 import type { ReactNode } from 'react';
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
 import { formatMoney, site } from '@/config/site';
+import { PostSpecificCard } from '@/features/application/cards/post-specific/post-specific-card';
 import type { ApplicationConfig } from '@/features/application/config';
 import { postFor } from '@/features/application/data/posts';
 import { termsFor } from '@/features/application/data/terms';
@@ -45,7 +46,7 @@ export function ApplicationForm({ userId, config }: { userId: string; config: Ap
       onChange={(event) => { if (!(event.target instanceof HTMLInputElement && event.target.id === 'declarationAccepted')) app.invalidate(); }}>
       <PersonalCard app={app} config={config} save={save} />
       <PostsCard app={app} feePerPost={config.feePerPost} save={save} />
-      <ApplicationCard step={3} title="Post-Specific Requirements" id="post-specific" tabIndex={-1}>{save}</ApplicationCard>
+      <PostSpecificCard app={app} recruitmentYear={config.recruitmentYear} save={save} />
       <DocumentsCard app={app} save={save} />
       <TestCenterCard app={app} />
       {submitted ? <div className="result ok">

@@ -1,6 +1,6 @@
 'use client';
 
-import type { InputHTMLAttributes, ReactNode } from 'react';
+import type { CSSProperties, InputHTMLAttributes, ReactNode } from 'react';
 import { useController, type FieldPath } from 'react-hook-form';
 import { formatMoney, site } from '@/config/site';
 import type { ApplicationConfig } from '@/features/application/config';
@@ -8,7 +8,7 @@ import { districts, provinces } from '@/features/application/data/districts';
 import { postFor, postKeys, type PostKey } from '@/features/application/data/posts';
 import { isLockedPath, valueAtPath } from '@/features/application/locked-fields';
 import { ageParts, ageText } from '@/features/application/logic/age';
-import { experienceRequired, totalFee } from '@/features/application/logic/derive';
+import { experienceRequired, licenceCategoriesFor, qualificationOptionsFor, totalFee } from '@/features/application/logic/derive';
 import { blockedPostLicence } from '@/features/application/post-licences';
 import type { DraftValues } from '@/features/application/schema/draft';
 import type { FileRef } from '@/features/application/schema/file-ref';
@@ -27,15 +27,15 @@ export function ApplicationCard({ step, title, children, id, tabIndex }: {
   </section>;
 }
 
-function Required() {
+export function Required() {
   return <> <span className="req" aria-hidden="true">*</span></>;
 }
 
-function Locked() {
+export function Locked() {
   return <span className="muted">Cannot be changed after submission</span>;
 }
 
-function useField({ app, path }: Pick<Label, 'app' | 'path'>) {
+export function useField({ app, path }: Pick<Label, 'app' | 'path'>) {
   const locked = app.submitted && isLockedPath(path);
   const message = app.form.getFieldState(path, app.form.formState).error?.message;
   return { locked, message, disabled: locked || !app.ready || app.busy };
@@ -45,7 +45,7 @@ function FieldLabel({ path, label, required }: Omit<Label, 'app'>) {
   return <label htmlFor={path}>{label}{required && <Required />}</label>;
 }
 
-function FieldMessage({ path, message }: { path: string; message?: string }) {
+export function FieldMessage({ path, message }: { path: string; message?: string }) {
   return message ? <p id={path + '-error'} className="muted req" role="alert">{message}</p> : null;
 }
 
@@ -87,8 +87,9 @@ function sizeLabel(bytes: number) {
   return Math.max(1, Math.round(bytes / 1024)) + ' KB';
 }
 
-function FileField({ app, path, label, required, multiple, photo }: Omit<Label, 'path'> & {
-  path: Parameters<ApplicationUI['pick']>[0]; multiple?: boolean; photo?: boolean;
+export function FileField({ app, path, label, required, multiple, photo, bare, className, style, onPick, showRequiredMark = true }: Omit<Label, 'path'> & {
+  path: Parameters<ApplicationUI['pick']>[0]; multiple?: boolean; photo?: boolean; bare?: boolean;
+  className?: string; style?: CSSProperties; onPick?: () => void; showRequiredMark?: boolean;
 }) {
   const { locked, message, disabled } = useField({ app, path });
   const persisted = valueAtPath(app.values, path) as FileRef | FileRef[] | undefined;
@@ -96,13 +97,16 @@ function FileField({ app, path, label, required, multiple, photo }: Omit<Label, 
   const pending = app.pending[path] ?? [];
   const status = app.statuses[path];
   const accept = site.allowedUploadTypes.filter((extension) => !photo || extension !== '.pdf').join(',');
-  return <div className="filebox" id={locked ? path : undefined}>
-    {locked ? <label>{label}{required && <Required />}</label> : <>
-      <FieldLabel path={path} label={label} required={required} />
-      <input type="file" id={path} accept={accept} multiple={multiple} disabled={disabled}
+  const content = <>
+    {locked ? !bare && <label>{label}{required && showRequiredMark && <Required />}</label> : <>
+      {!bare && <FieldLabel path={path} label={label} required={required && showRequiredMark} />}
+      <input type="file" id={path} accept={accept} multiple={multiple} disabled={disabled} className={className} style={style}
+        aria-label={bare ? label : undefined}
         aria-required={required} aria-invalid={!!message || !!status?.error}
         aria-describedby={message ? path + '-error' : undefined} onChange={(event) => {
-          app.pick(path, Array.from(event.currentTarget.files ?? []));
+          const files = Array.from(event.currentTarget.files ?? []);
+          if (files.length) onPick?.();
+          app.pick(path, files);
           event.currentTarget.value = '';
         }} />
     </>}
@@ -114,7 +118,9 @@ function FileField({ app, path, label, required, multiple, photo }: Omit<Label, 
     {status?.text && <div className="muted" role={status.error ? 'alert' : 'status'}>{status.text}</div>}
     {locked && <Locked />}
     <FieldMessage path={path} message={message} />
-  </div>;
+  </>;
+  return bare ? (locked ? <div id={path}>{content}</div> : content) :
+    <div className="filebox" id={locked ? path : undefined}>{content}</div>;
 }
 
 export function PersonalCard({ app, config, save }: CardSave & { config: ApplicationConfig }) {
@@ -185,6 +191,13 @@ export function PostsCard({ app, feePerPost, save }: CardSave & { feePerPost: nu
   const fee = formatMoney(feePerPost);
   function toggle(key: PostKey, checked: boolean) {
     const next = postKeys.filter((candidate) => candidate === key ? checked : selected.includes(candidate));
+    const relevant = app.form.getValues('relevantQualification');
+    if (relevant && !qualificationOptionsFor(next).some((option) => option.value === relevant)) {
+      app.form.setValue('relevantQualification', '');
+      app.form.setValue('relevantQualificationOther', '');
+    }
+    const licence = app.form.getValues('technical.qualification');
+    if (licence && !licenceCategoriesFor(next).includes(licence)) app.form.setValue('technical.qualification', undefined);
     app.form.setValue('posts', next.length ? next : undefined, { shouldDirty: true, shouldValidate: true });
     app.invalidate();
   }

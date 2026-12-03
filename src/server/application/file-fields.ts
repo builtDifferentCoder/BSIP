@@ -1,18 +1,11 @@
 import { RouteError } from '../auth/errors';
-
-const indexed = '(?:0|[1-9]\\d?)';
-const singleFields = new RegExp(
-  '^(?:personal\\.(?:photo|cnicFront|cnicBack|domicileScan)|academics\\.' + indexed +
-  '\\.certificate|technical\\.(?:certificate|pcaa\\.(?:photo|validUptoPhoto))|techExperience\\.orgs\\.[0-3]\\.certificate' +
-  '|atc\\.certificate|investigationExperience\\.[0-2]\\.certificate|courses\\.[0-8]\\.certificate' +
-  '|office\\.[0-9]\\.certificate|driving\\.(?:front|back))$',
-);
-const multiFields = new Set(['documents.degrees', 'documents.experience']);
+import { isApplicationFilePath, isMultipleApplicationFile } from '@/features/application/schema/file-fields';
 
 export function fileField(path: string) {
   if (path === 'receipt') return { multiple: false, photo: false, kind: 'receipt' as const };
-  if (multiFields.has(path)) return { multiple: true, photo: false, kind: 'application' as const };
-  if (singleFields.test(path)) return { multiple: false, photo: path === 'personal.photo', kind: 'application' as const };
+  if (isApplicationFilePath(path)) return {
+    multiple: isMultipleApplicationFile(path), photo: path === 'personal.photo', kind: 'application' as const,
+  };
   return null;
 }
 

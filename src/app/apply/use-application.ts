@@ -9,33 +9,45 @@ import { ApplicationRequestError, requestJson, type ApplicationView, type FormFi
 import type { ApplicationConfig } from '@/features/application/config';
 import { isLockedPath, valueAtPath } from '@/features/application/locked-fields';
 import { checkEligibility, type EligibilityResult } from '@/features/application/logic/eligibility';
-import { editableValues, restoreEditable } from '@/features/application/local-backup/editable';
+import { editableValues, restoreEditable, submittedPatch } from '@/features/application/local-backup/editable';
 import { prepareOfflinePage } from '@/features/application/local-backup/offline';
 import {
   clearBackup, clearSavedFiles, clearSavedValues, readBackup, readFiles, writeBackup, writeFiles, type PendingFiles,
 } from '@/features/application/local-backup/storage';
 import { draftSchema, type DraftValues } from '@/features/application/schema/draft';
+import {
+  isActiveApplicationFile, isApplicationFilePath, isMultipleApplicationFile as multiple, type ApplicationFilePath,
+} from '@/features/application/schema/file-fields';
 import { fileRefShape, type FileRef } from '@/features/application/schema/file-ref';
+import { withoutInactivePostFields } from '@/features/application/schema/normalize';
 import { submitSchema } from '@/features/application/schema/submit';
 import { logout, registerLogoutCleanup, registerLogoutGuard } from '@/features/auth/logout';
 import { uploadDocument } from '@/features/uploads/client';
 import { prepareDocument } from '@/features/uploads/compress';
 import { publicEnv } from '@/lib/env';
 
-type UploadPath = 'personal.photo' | 'personal.cnicFront' | 'personal.cnicBack' | 'personal.domicileScan' |
-  'documents.degrees' | 'documents.experience';
+type UploadPath = ApplicationFilePath;
 type FileStatus = { text: string; error?: boolean };
-const filePaths: readonly UploadPath[] = [
-  'personal.photo', 'personal.cnicFront', 'personal.cnicBack', 'personal.domicileScan',
-  'documents.degrees', 'documents.experience',
-];
-const multiple = (path: string) => path.startsWith('documents.');
 const blank: ApplicationView = { application: null };
+
+function fileAncestor(path: string) {
+  const parts = path.split('.');
+  while (parts.length) {
+    const candidate = parts.join('.');
+    if (isApplicationFilePath(candidate)) return candidate;
+    parts.pop();
+  }
+}
 
 function snapshotKey(values: DraftValues) {
   function compact(key: string, value: unknown): unknown {
     if (value === '' || (key === 'declarationAccepted' && value === false)) return undefined;
-    if (Array.isArray(value)) return value.map((item) => compact('', item));
+    if (Array.isArray(value)) {
+      if (!value.length) return undefined;
+      const rows = value.map((item) => compact('row', item));
+      if ((key === 'orgs' || key === 'additionalInformation') && rows.every((row) => row === undefined)) return undefined;
+      return rows;
+    }
     if (value && typeof value === 'object' && !Array.isArray(value)) {
       const entries = Object.entries(value).sort(([left], [right]) => left.localeCompare(right));
       const present = entries.map(([name, entry]) => [name, compact(name, entry)] as const)
@@ -49,15 +61,20 @@ function snapshotKey(values: DraftValues) {
 
 function withUploads(formValues: DraftValues, uploaded: Partial<Record<UploadPath, FileRef[]>>) {
   const values = structuredClone(formValues);
-  for (const path of filePaths) {
-    const files = uploaded[path];
-    if (!files?.length) continue;
-    if (path === 'documents.degrees' || path === 'documents.experience') {
-      const key = path === 'documents.degrees' ? 'degrees' : 'experience';
-      values.documents = { ...values.documents, [key]: [...(values.documents?.[key] ?? []), ...files] };
-    } else {
-      values.personal = { ...values.personal, [path.slice('personal.'.length)]: files[0] };
+  for (const [path, files] of Object.entries(uploaded)) {
+    if (!files?.length || !isApplicationFilePath(path) || !isActiveApplicationFile(path, values)) continue;
+    const parts = path.split('.');
+    const key = parts.pop()!;
+    let parent: Record<string, unknown> = values;
+    for (const [index, part] of parts.entries()) {
+      const next = parent[part] ??= /^\d+$/.test(parts[index + 1] ?? '') ? [] : {};
+      if (Array.isArray(parent)) {
+        for (let row = 0; row < Number(part); row++) parent[row] ??= {};
+      }
+      parent = next as Record<string, unknown>;
     }
+    const previous = parent[key];
+    parent[key] = multiple(path) ? [...(Array.isArray(previous) ? previous : []), ...files] : files[0];
   }
   return values;
 }
@@ -76,7 +93,7 @@ function fileError(file: File, path: UploadPath, config: ApplicationConfig) {
 }
 
 export function focusApplicationField(path: string) {
-  const file = filePaths.find((candidate) => path.startsWith(candidate + '.'));
+  const file = fileAncestor(path);
   const field = document.getElementById(file ?? path) ?? document.getElementById(path.replace(/\.\d+(?:\..*)?$/, '')) ??
     document.getElementById('post-specific');
   const target = field instanceof HTMLSelectElement && field.disabled && path === 'personal.address.district'
@@ -200,7 +217,8 @@ export function useApplication(userId: string, config: ApplicationConfig) {
       const saved = server.current.application;
       const savedAt = saved?.lastSavedAt ? Date.parse(saved.lastSavedAt) : 0;
       const localFiles = Object.fromEntries(Object.entries(blobs.status === 'fulfilled' ? blobs.value : {})
-        .filter(([path, files]) => files.length && (!(submittedRef.current || backup?.submitted) || !isLockedPath(path))));
+        .filter(([path, files]) => isApplicationFilePath(path) && files.length &&
+          (!(submittedRef.current || backup?.submitted) || !isLockedPath(path))));
       if (backup && backup.updatedAt > savedAt && (!submittedRef.current || backup.submitted)) {
         activeVersion.current = backup.serverVersion;
         if (backup.submitted && remote.status === 'rejected') {
@@ -278,7 +296,7 @@ export function useApplication(userId: string, config: ApplicationConfig) {
 
   function applyErrors(errors: FormFieldError[], focus: boolean) {
     for (const { path, message } of errors) {
-      const field = filePaths.find((file) => path.startsWith(file + '.')) ?? path;
+      const field = fileAncestor(path) ?? path;
       setError(field as FieldPath<DraftValues>, { type: 'server', message });
     }
     if (focus && errors.length) requestAnimationFrame(() => focusApplicationField(errors[0].path));
@@ -349,7 +367,9 @@ export function useApplication(userId: string, config: ApplicationConfig) {
     })();
     prepareTasks.current.set(path, task);
     void task.then(async () => {
-      if (navigator.onLine && !signal.aborted && !operation.current) await upload(path, signal);
+      if (navigator.onLine && !signal.aborted && !operation.current && isActiveApplicationFile(path, getValues())) {
+        await upload(path, signal);
+      }
     }).catch((cause: unknown) => {
       if (!signal.aborted) setFileStatus(path, { text: showError(cause, false), error: true });
     }).finally(() => {
@@ -357,12 +377,31 @@ export function useApplication(userId: string, config: ApplicationConfig) {
     });
   }
 
+  function clearPendingFiles(paths: UploadPath[]) {
+    const next = { ...fileState.current };
+    for (const path of paths) {
+      controllers.current.get(path)?.abort();
+      uploadTasks.current.delete(path);
+      prepareTasks.current.delete(path);
+      hasUnbackedFiles.current.delete(path);
+      delete uploads.current[path];
+      delete next[path];
+      setFileStatus(path, { text: '' });
+      const writing = (fileWrites.current.get(path) ?? Promise.resolve()).catch(() => {})
+        .then(() => writeFiles(userId, path, []));
+      fileWrites.current.set(path, writing);
+      void writing.catch(() => setMessage('Could not update file backups on this device.'));
+    }
+    fileState.current = next;
+    setPending(next);
+  }
+
   async function clearLocal(all = true) {
     await Promise.allSettled(fileWrites.current.values());
     if (all) await clearBackup(userId).catch(() => {});
     else {
-      clearSavedValues(userId, lastWrittenAt.current);
       await clearSavedFiles(userId, fileState.current).catch(() => {});
+      clearSavedValues(userId, lastWrittenAt.current);
     }
     fileState.current = {};
     uploads.current = {};
@@ -388,8 +427,15 @@ export function useApplication(userId: string, config: ApplicationConfig) {
     setMessage('');
     if (!inDialog) clearErrors();
     try {
-      await Promise.all(prepareTasks.current.values());
-      const pendingPaths = filePaths.filter((path) => fileState.current[path]?.length && (!submitted || !isLockedPath(path)));
+      let input = getValues();
+      if (submitted && !serverLoaded.current) {
+        const remote = await requestJson<ApplicationView>('/api/application', 'GET', undefined, controller.signal);
+        input = restoreEditable(remote.application?.data ?? {}, editableValues(input));
+      }
+      const active = (path: UploadPath) => isActiveApplicationFile(path, input) && (!submitted || !isLockedPath(path));
+      await Promise.all([...prepareTasks.current].filter(([path]) => active(path)).map(([, task]) => task));
+      const pendingPaths = Object.keys(fileState.current).filter(isApplicationFilePath)
+        .filter((path) => fileState.current[path]?.length && active(path));
       await Promise.all(pendingPaths.map((path) => {
         const controller = controllers.current.get(path) ?? new AbortController();
         controllers.current.set(path, controller);
@@ -398,13 +444,13 @@ export function useApplication(userId: string, config: ApplicationConfig) {
           throw cause;
         });
       }));
-      const current = withUploads(getValues(), uploads.current);
+      const current = withoutInactivePostFields(withUploads(input, uploads.current), true);
       const parsed = (mode === 'submit' ? submit : draft).safeParse(current);
       if (!parsed.success) {
         applyErrors(parsed.error.issues.map(({ path, message }) => ({ path: path.join('.'), message })), !inDialog);
         throw new Error('Check the highlighted fields.');
       }
-      const body = { values: submitted ? editableValues(current) : parsed.data, version };
+      const body = { values: submitted ? submittedPatch(current) : parsed.data, version };
       if (mode === 'submit') {
         await requestJson('/api/application/submit', 'POST', body, controller.signal);
         stopped.current = true;
@@ -413,8 +459,14 @@ export function useApplication(userId: string, config: ApplicationConfig) {
       } else {
         const saved = await requestJson<ApplicationView>(submitted ? '/api/application' : '/api/application/draft',
           submitted ? 'PATCH' : 'PUT', body, controller.signal);
-        adopt(saved);
-        await clearLocal(false);
+        // Resetting the form schedules a backup. Pause writes until the saved file blobs are removed.
+        stopped.current = true;
+        try {
+          adopt(saved);
+          await clearLocal(false);
+        } finally {
+          stopped.current = false;
+        }
         setConflict(undefined);
         setReconnected(false);
       }
@@ -446,15 +498,14 @@ export function useApplication(userId: string, config: ApplicationConfig) {
 
   function check() {
     clearErrors();
-    const eligibleFiles = Object.fromEntries(filePaths.flatMap((path) => {
-      const files = fileState.current[path];
+    const eligibleFiles = Object.fromEntries(Object.entries(fileState.current).flatMap(([path, files]) => {
       if (!files?.length) return [];
       return [[path, files.map((file) => fileRefShape.parse({
         publicId: 'pending', secureUrl: 'https://pending.invalid', bytes: file.size, originalFilename: file.name,
         format: file.type === 'application/pdf' ? 'pdf' : 'jpg', resourceType: 'image',
       }))]];
     }));
-    const complete = withUploads(getValues(), eligibleFiles);
+    const complete = withoutInactivePostFields(withUploads(getValues(), eligibleFiles), true);
     const draftResult = draft.safeParse(complete);
     const submitResult = submit.safeParse({ ...complete, declarationAccepted: true });
     const result = checkEligibility(draftResult.success ? draftResult.data : complete, config);
@@ -517,7 +568,7 @@ export function useApplication(userId: string, config: ApplicationConfig) {
 
   return {
     form, values, ready, busy, submitted, expired, restored, error, conflict, eligibility, pending, statuses, dialog,
-    dialogError, dialogBusy, status, invalidate, pick, check, closeDialog, logOutFromDialog,
+    dialogError, dialogBusy, status, invalidate, pick, clearPendingFiles, check, closeDialog, logOutFromDialog,
     save: (version?: number | null) => void persist('save', version).catch((cause: Error) => setMessage(cause.message)),
     submit: () => void persist('submit').catch((cause: Error) => setMessage(cause.message)),
     discardLocal,

@@ -140,6 +140,7 @@ Each of the five appendix categories has an optional “Number of investigations
 - When the Office block is visible → show ordered rows from the appendix. When an IT post is selected → insert Networking and Hardware speciality as shown there.
 - When a row is displayed → offer optional Self and Trained radios, with neither selected initially. Any Other Software row also shows “Specify software” (optional text).
 - Show “Qualification Certificate (if trained)” (image/PDF file) for every row. Require it only when Trained is selected.
+- Keep answers and pending certificates attached to their software names when changes to the selected posts insert or remove the IT rows. Saving stores the rows applicable to the selected posts.
 
 ### Driving Licence
 

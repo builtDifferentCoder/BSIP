@@ -146,3 +146,4 @@ a.btn { font-family: Arial; text-align: center; text-decoration: none; }
 .btn-outline { color: var(--sample-navy); background: var(--sample-white); border: 1px solid var(--sample-navy); }
 .confirm-cancel { display: block; margin: 12px auto 0; padding: 0; border: 0; background: none; color: var(--sample-navy); text-decoration: underline; cursor: pointer; }
 .post-chk-row > label { min-width: 0; font-weight: 400; cursor: pointer; }
+.acad td input[type='radio'] { width: auto; }

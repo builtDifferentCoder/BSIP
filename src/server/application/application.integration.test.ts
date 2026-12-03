@@ -3,6 +3,7 @@ import { eq } from 'drizzle-orm';
 import { afterAll, expect, it, vi } from 'vitest';
 import { requireDatabaseUrl } from '@/lib/env';
 import { applicationFixture, config } from '@/features/application/__tests__/fixtures';
+import { submittedPatch } from '@/features/application/local-backup/editable';
 import type { DraftValues } from '@/features/application/schema/draft';
 import { createDatabase, type Transaction } from '../db/connection';
 import { applications, applicationDocuments, applicationEdits, users } from '../db/schema';
@@ -140,6 +141,17 @@ it('rejects invalid eligibility and files, trusts server fees, issues one vouche
 
     expect((await service.updateSubmitted(owner, { values: edited.application!.data })).application?.version)
       .toBe(edited.application?.version);
+    const card = edited.application!.data as DraftValues;
+    const originalAcademic = card.academics![0];
+    card.academics!.push({ level: 'Matric', institute: 'Additional institute' });
+    card.technical!.supervisor = 'Updated supervisor';
+    const updatedCard = await service.updateSubmitted(owner, {
+      version: edited.application!.version, values: submittedPatch(card),
+    });
+    expect(updatedCard.application?.data.academics).toEqual([
+      originalAcademic, { level: 'Matric', institute: 'Additional institute' },
+    ]);
+    expect(updatedCard.application?.data.technical).toMatchObject({ qualification: 'B1', supervisor: 'Updated supervisor' });
     await expect(tx.transaction((nested) => nested.update(applications).set({ cnic: '9999999999999' })
       .where(eq(applications.id, voucher.applicationId)))).rejects.toThrow();
 

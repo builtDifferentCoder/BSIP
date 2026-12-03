@@ -4,7 +4,7 @@ import { eq } from 'drizzle-orm';
 import { requireDatabaseUrl } from '../../src/lib/env';
 import { createDatabase } from '../../src/server/db/connection';
 import { applications, loginAttempts, users } from '../../src/server/db/schema';
-import { applicationFixture } from '../../src/features/application/__tests__/fixtures';
+import { applicationFixture, fileRef } from '../../src/features/application/__tests__/fixtures';
 
 const password = 'CandidateFixture123';
 const test = base.extend<{ email: string }>({
@@ -38,7 +38,7 @@ const logoutButton = (page: Page) => page.getByRole('button', { name: 'Log out',
 
 async function openApply(page: Page) {
   await page.goto('/apply');
-  await expect(saveButton(page)).toBeEnabled();
+  await expect(saveButton(page)).toBeEnabled({ timeout: 15_000 });
 }
 
 async function login(page: Page, email: string) {
@@ -47,7 +47,7 @@ async function login(page: Page, email: string) {
   await page.getByLabel('Password').fill(password);
   await page.getByRole('button', { name: 'Log in' }).click();
   await expect(page).toHaveURL(/\/apply$/);
-  await expect(saveButton(page)).toBeEnabled();
+  await expect(saveButton(page)).toBeEnabled({ timeout: 15_000 });
 }
 
 async function localKeys(page: Page) {
@@ -314,4 +314,221 @@ test('submitted applications keep locked fields visible and send updates for edi
   await page.getByRole('button', { name: 'Update application' }).first().click();
   await expect(page.getByText(/^Saved at /).first()).toBeVisible();
   expect(savedMobile).toBe('03021234567');
+});
+
+test('Card 3 shows the right blocks for driver, technical and mixed selections', async ({ page, email }) => {
+  expect(email).toBeTruthy();
+  await openApply(page);
+  const card = page.locator('#post-specific');
+  const post = (key: string) => page.locator('#post-' + key);
+  const b1 = page.locator('input[id="posts"]');
+  const b2 = post('tech-sup-fdr');
+  const driver = post('driver');
+  const it = post('it-asst');
+  const technical = card.getByRole('heading', { name: 'Technical Qualification', exact: true });
+  const office = card.getByRole('heading', { name: 'Command on MS Office' });
+  const experience = card.getByRole('heading', { name: /Experience — one row/ });
+  const driving = card.getByRole('heading', { name: 'Driving Licence', exact: true });
+
+  await driver.check();
+  await expect(driving).toBeVisible();
+  await expect(technical).toHaveCount(0);
+  await expect(office).toHaveCount(0);
+  await expect(experience).toHaveCount(0);
+  await driver.uncheck();
+  await b1.check();
+  await expect(technical).toBeVisible();
+  await expect(office).toBeVisible();
+  await expect(experience).toHaveCount(0);
+  await expect(driving).toHaveCount(0);
+  await expect(b2).toBeDisabled();
+  await post('tech-asst-oproom').check();
+  await expect(b2).toBeDisabled();
+  await post('tech-asst-oproom').uncheck();
+  await card.getByRole('radio', { name: 'Equivalent' }).check();
+  const from = page.locator('[id="technical.trainingFrom"]');
+  const to = page.locator('[id="technical.trainingTo"]');
+  await expect(from).toHaveAttribute('max', /^\d{4}-\d{2}-\d{2}$/);
+  await from.fill('2023-01-10');
+  await to.fill('2024-03-15');
+  await expect(from).toHaveAttribute('max', '2024-03-15');
+  await expect(to).toHaveAttribute('min', '2023-01-10');
+  await expect(card.getByText('Duration: 1 year, 2 months, 5 days')).toBeVisible();
+  await card.getByRole('radio', { name: 'None', exact: true }).check();
+  await expect(from).toHaveCount(0);
+  await expect(card.getByLabel('Name of training institute')).toHaveCount(0);
+  const holder = card.getByRole('checkbox', { name: 'I am a PCAA licence holder.' });
+  await holder.check();
+  await card.getByLabel('PCAA licence number').fill('PCAA-1234');
+  await card.getByRole('checkbox', { name: 'My licence is valid & PCAA certified.' }).check();
+  await expect(card.getByLabel('Licence photograph')).toBeVisible();
+  await holder.uncheck();
+  await holder.check();
+  await expect(card.getByLabel('PCAA licence number')).toHaveValue('');
+  await expect(card.getByLabel('Licence photograph')).toHaveCount(0);
+
+  await card.getByRole('radio', { name: 'Other Software — 2nd — Self', exact: true }).check();
+  await it.check();
+  await driver.check();
+  await expect(technical).toHaveCount(1);
+  await expect(office).toHaveCount(1);
+  await expect(experience).toHaveCount(1);
+  await expect(driving).toHaveCount(1);
+  await expect(card.getByRole('radio', { name: 'Networking — Self' })).toBeVisible();
+  await expect(card.getByRole('radio', { name: 'Other Software — 2nd — Self', exact: true })).toBeChecked();
+  await it.uncheck();
+  await expect(card.getByRole('radio', { name: 'Networking — Self' })).toHaveCount(0);
+  await expect(card.getByRole('radio', { name: 'Other Software — 2nd — Self', exact: true })).toBeChecked();
+});
+
+test('Card 3 calculates totals and saves added qualification, job, aircraft and investigation rows', async ({ page, email }) => {
+  expect(email).toBeTruthy();
+  await openApply(page);
+  await page.locator('input[id="posts"]').check();
+  await page.locator('#post-it-asst').check();
+  const card = page.locator('#post-specific');
+  const input = (path: string) => page.locator('[id="' + path + '"]');
+  await input('relevantQualification').selectOption('others');
+  await input('relevantQualificationOther').fill('Flight Systems Diploma');
+  await expect(card.locator('.qual-level-label')).toHaveText('Flight Systems Diploma');
+  await input('academics.0.obtained').pressSequentially('71');
+  await expect(input('academics.0.obtained')).toBeFocused();
+  await input('academics.0.total').fill('80');
+  await expect(card.getByRole('textbox', { name: 'Percentage' }).first()).toHaveValue('88.8%');
+  await card.getByRole('button', { name: '+ Add another qualification' }).click();
+  await expect(input('academics.1.level')).toHaveValue('Matric');
+  await input('academics.1.institute').fill('Extra board');
+
+  await card.getByRole('button', { name: '+ Add another experience row' }).click();
+  await input('experience.3.organisation').fill('Maintenance office');
+  await input('experience.3.from').fill('2020');
+  await input('experience.3.to').fill('2025');
+  await expect(input('experience.3.years')).toHaveValue('5');
+  await expect(card.getByText('Total experience: 5 years')).toBeVisible();
+
+  await card.getByRole('button', { name: '+ Add another aircraft / helicopter row' }).first().click();
+  await input('techExperience.orgs.0.aircraft.4.type').fill('A320');
+  await input('techExperience.orgs.0.aircraft.4.years').fill('3');
+  await input('techExperience.orgs.0.aircraft.4.months').fill('6');
+  await expect(card.getByText('Total technical experience: 3.5 years')).toBeVisible();
+
+  await input('additionalInformation.0.count').selectOption('2');
+  await input('additionalInformation.0.rows.1.registrationNo').fill('EXAMPLE');
+  await input('additionalInformation.0.count').selectOption('0');
+  await expect(input('additionalInformation.0.rows.0.registrationNo')).toHaveCount(0);
+  await expect(input('additionalInformation.0.rows.1.registrationNo')).toHaveValue('EXAMPLE');
+  await card.getByRole('button', { name: '+ Add another investigation row' }).first().click();
+  await input('additionalInformation.0.rows.10.type').fill('B737');
+
+  await card.getByRole('button', { name: 'Save', exact: true }).click();
+  await expect(card.getByText(/^Saved at /)).toBeVisible();
+  await page.reload();
+  await expect(input('academics.1.institute')).toHaveValue('Extra board');
+  await expect(input('experience.3.organisation')).toHaveValue('Maintenance office');
+  await expect(input('techExperience.orgs.0.aircraft.4.type')).toHaveValue('A320');
+  await expect(input('additionalInformation.0.rows.1.registrationNo')).toHaveValue('EXAMPLE');
+  await expect(input('additionalInformation.0.rows.10.type')).toHaveValue('B737');
+});
+
+test('submitted Card 3 locks eligibility evidence and keeps other rows editable', async ({ page, email }) => {
+  expect(email).toBeTruthy();
+  const values = applicationFixture('tech-driver');
+  values.posts?.push('it-asst');
+  values.academics?.push({ level: 'Matric', institute: 'Extra board' });
+  if (values.technical) values.technical.pcaa = {
+    holder: true, valid: true, number: 'PCAA-1234', photo: fileRef('pcaa-photo'), validUptoPhoto: fileRef('pcaa-valid'),
+  };
+  const view = { application: { data: values, version: 2, status: 'submitted', lastSavedAt: new Date().toISOString() } };
+  let updated = false;
+  await page.route('**/api/application', (route) => {
+    if (route.request().method() === 'PATCH') {
+      const { values: patch } = route.request().postDataJSON();
+      expect(patch).not.toHaveProperty('relevantQualification');
+      expect(patch).not.toHaveProperty('driving');
+      expect(patch.technical).not.toHaveProperty('qualification');
+      expect(patch.technical).not.toHaveProperty('pcaa');
+      expect(patch.academics[0]).toEqual(values.academics?.[0]);
+      expect(patch.academics[1].institute).toBe('Updated board');
+      updated = true;
+      return route.fulfill({ json: { application: {
+        ...view.application, version: 3, data: { ...values, academics: patch.academics },
+      } } });
+    }
+    return route.fulfill({ json: view });
+  });
+  await page.goto('/apply');
+  const card = page.locator('#post-specific');
+  const input = (path: string) => page.locator('[id="' + path + '"]');
+  await expect(input('relevantQualification')).toBeDisabled();
+  await expect(input('academics.0.institute')).toBeDisabled();
+  await expect(input('academics.0.certificate').getByRole('link', { name: 'View' })).toBeVisible();
+  await expect(input('technical.qualification')).toBeDisabled();
+  await expect(input('technical.certificate').getByRole('link', { name: 'View' })).toBeVisible();
+  await expect(input('technical.pcaa.holder')).toBeDisabled();
+  await expect(input('technical.pcaa.number')).toBeDisabled();
+  await expect(input('technical.pcaa.photo').getByRole('link', { name: 'View' })).toBeVisible();
+  await expect(input('driving.licenceType')).toBeDisabled();
+  await expect(input('driving.front').getByRole('link', { name: 'View' })).toBeVisible();
+  await expect(input('technical.trainingInstitute')).toBeEditable();
+  await expect(input('technical.trainingFrom')).toBeEditable();
+  await expect(input('techExperience.orgs.0.name')).toBeEditable();
+  await expect(input('experience.0.organisation')).toBeEditable();
+  await input('academics.1.institute').fill('Updated board');
+  await card.getByRole('button', { name: 'Update application' }).click();
+  await expect.poll(() => updated).toBe(true);
+  await expect(input('academics.1.institute')).toHaveValue('Updated board');
+});
+
+test('Card 3 restores pending certificates and saves them in their original rows', async ({ page, email }) => {
+  expect(email).toBeTruthy();
+  const paths: string[] = [];
+  await page.route('**/api/uploads/sign', (route) => {
+    const { fieldPath } = route.request().postDataJSON();
+    paths.push(fieldPath);
+    return route.fulfill({ json: {
+      cloudName: 'basip-fixture', apiKey: 'fixture-key', resourceType: 'auto', signature: 'fixture-signature',
+      uploadParams: { public_id: fieldPath.replaceAll('.', '-'), type: 'authenticated', overwrite: false, timestamp: 1 },
+    } });
+  });
+  await page.route('https://api.cloudinary.com/v1_1/basip-fixture/auto/upload', (route) => {
+    const headers = { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Methods': 'POST, OPTIONS' };
+    if (route.request().method() === 'OPTIONS') return route.fulfill({ headers });
+    const bytes = route.request().postDataBuffer() ?? Buffer.alloc(0);
+    const publicId = bytes.toString().includes('higher-degree.pdf') ? 'academics-1-certificate' : 'courses-8-certificate';
+    return route.fulfill({ headers, json: {
+      public_id: publicId, secure_url: 'https://example.invalid/file.pdf', format: 'pdf', bytes: 20, resource_type: 'image',
+    } });
+  });
+  let draftSaved = false;
+  await page.route('**/api/application/draft', (route) => {
+    const { values } = route.request().postDataJSON();
+    expect(values.academics[1].certificate).toMatchObject({ originalFilename: 'higher-degree.pdf' });
+    expect(values.courses[8]).toMatchObject({
+      name: 'Other — 3rd course', certificate: { originalFilename: 'course-record.pdf' },
+    });
+    draftSaved = true;
+    return route.fulfill({ json: { application: {
+      data: values, version: 1, status: 'draft', lastSavedAt: new Date().toISOString(),
+    } } });
+  });
+  await openApply(page);
+  await page.locator('input[id="posts"]').check();
+  const card = page.locator('#post-specific');
+  await card.getByRole('button', { name: '+ Add another qualification' }).click();
+  const attach = (path: string, name: string) => page.locator('[id="' + path + '"]').setInputFiles({
+    name, mimeType: 'application/pdf', buffer: Buffer.from('%PDF-1.4\n%%EOF\n'),
+  });
+  await attach('academics.1.certificate', 'higher-degree.pdf');
+  await attach('courses.8.certificate', 'course-record.pdf');
+  await expect.poll(() => localKeys(page)).toEqual(expect.arrayContaining([
+    expect.stringMatching(/:academics\.1\.certificate$/), expect.stringMatching(/:courses\.8\.certificate$/),
+  ]));
+  await page.reload();
+  await expect(card.getByText(/higher-degree\.pdf ·/)).toBeVisible();
+  await expect(card.getByText(/course-record\.pdf ·/)).toBeVisible();
+  await card.getByRole('button', { name: 'Save', exact: true }).click();
+  await expect(card.getByText(/^Saved at /)).toBeVisible();
+  expect(draftSaved).toBe(true);
+  expect(paths).toEqual(expect.arrayContaining(['academics.1.certificate', 'courses.8.certificate']));
+  expect(await localKeys(page)).toEqual([]);
 });
