@@ -1,15 +1,43 @@
+import type { Metadata } from 'next';
+import Link from 'next/link';
 import { redirect } from 'next/navigation';
-import { applicationService } from '@/server/application/service';
+import { buttonClass, Card, Result } from '@/components/ui';
+import { formatMoney } from '@/config/site';
+import { voucherStatuses } from '@/features/voucher/presentation';
 import { requirePageUser } from '@/server/auth/session';
+import { formatPortalDate } from '@/server/voucher/build';
+import { voucherService } from '@/server/voucher/service';
+import { ReceiptForm } from './receipt-form';
+import { VoucherDetails, VoucherPreview } from './voucher-preview';
 
-export default async function Voucher() {
+export const metadata: Metadata = { title: 'Payment Voucher' };
+
+export default async function VoucherPage() {
   const user = await requirePageUser('/voucher');
-  const { voucher } = await (await applicationService()).getMine(user.id);
+  const voucher = await (await voucherService()).getMine(user.id);
   if (!voucher) redirect('/apply');
-  return <section className="card">
-    <h2>Application submitted</h2>
-    <p>Your 1Bill voucher number:</p>
-    <div className="voucher">{voucher.voucherNo}</div>
-    <a href="/apply">View application</a>
-  </section>;
+  const { view, receipt, receiptConfig } = voucher;
+  const status = voucherStatuses[view.status];
+
+  return <>
+    <Card>
+      <h2>Payment Voucher</h2>
+      <Result tone={status.tone}>{status.message}</Result>
+      <VoucherPreview view={view} />
+      <a href="/api/vouchers/me/pdf" className={buttonClass('gold')} download>Download Voucher (PDF)</a>
+      <p className="muted"><Link href="/apply">View application</Link></p>
+    </Card>
+    {view.status === 'pending' && <ReceiptForm userId={user.id} config={receiptConfig} />}
+    {receipt && <Card id="payment-receipt">
+      <h2>Payment Receipt</h2>
+      <VoucherDetails fields={[
+        { label: 'Transaction / reference no.', value: receipt.transactionRef },
+        { label: 'Amount paid', value: formatMoney(receipt.paidAmount) },
+        { label: 'Date paid', value: formatPortalDate(receipt.paidOn) },
+        { label: 'Payment channel', value: receipt.paymentChannel },
+        { label: 'Receipt submitted on', value: formatPortalDate(receipt.receiptSubmittedAt) },
+      ]} />
+      <a href={receipt.viewUrl} target="_blank" rel="noreferrer">View receipt</a>
+    </Card>}
+  </>;
 }

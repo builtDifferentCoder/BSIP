@@ -77,7 +77,7 @@ footer { text-align: center; font-size: 12px; color: #666; margin-top: 18px; }
 - The Technical Qualification section uses the revised fields in [the form specification](form-spec.md#technical-qualification). Use the sample's labels, inputs, file box and two-column date row. Show the duration beneath the dates in the sample's muted text style.
 - Save actions use the sample’s navy full-width button and a muted status line. Use the sample’s disabled controls and muted text for locked fields.
 - The signed-in header adds the user’s email and a gold “Log out” link at the top right in a 13px line. On phones this sits above the agency line, right-aligned. Use an accessible native dialog with a sample card and result box for the unsaved-changes confirmation.
-- The voucher preview and receipt use the sample card, table, button, file box and result styles.
+- The voucher preview and receipt use the sample card, table, button, file box and result styles. The preview and PDF use the same section order and split long post lists into two columns. The A4 PDF includes a candidate copy and a bank copy.
 - For Log in and Create account, center one reference card with `max-width: 420px`. Use a card `h2`, sample labels and inputs, a full-width navy action, and a muted account link.
 - The reference's `#captionBar` is permanently hidden and has no portal element.
 

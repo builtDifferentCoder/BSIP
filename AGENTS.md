@@ -25,6 +25,7 @@ Before any task, read context/00-README.md and the files it points to for that t
 - Check shared domain coverage — `pnpm test --coverage`
 - Check candidate authentication in Chrome — `pnpm test:auth` against the migrated development database
 - Check draft recovery and submission in Chrome — `pnpm test:apply` against the migrated development database
+- Check voucher downloads and receipt submission in Chrome — `pnpm test:voucher` against the migrated development database
 - Generate migrations — `pnpm db:generate`
 - Migrate the development branch — `pnpm db:migrate`
 - Migrate and test the separate test branch — `pnpm db:test:migrate`, `pnpm test:db`

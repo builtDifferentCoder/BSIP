@@ -2,6 +2,7 @@
 
 import type { CSSProperties, InputHTMLAttributes, ReactNode } from 'react';
 import { useController, type FieldPath } from 'react-hook-form';
+import { FieldMessage, FileField as UploadField, Required } from '@/components/ui/FileField';
 import { formatMoney, site } from '@/config/site';
 import type { ApplicationConfig } from '@/features/application/config';
 import { districts, provinces } from '@/features/application/data/districts';
@@ -18,6 +19,8 @@ import type { ApplicationUI, CardSave } from './application-form';
 type Path = FieldPath<DraftValues>;
 type Label = { app: ApplicationUI; path: Path; label: string; required?: boolean };
 
+export { FieldMessage, Required };
+
 export function ApplicationCard({ step, title, children, id, tabIndex }: {
   step: number; title: string; children?: ReactNode; id?: string; tabIndex?: number;
 }) {
@@ -25,10 +28,6 @@ export function ApplicationCard({ step, title, children, id, tabIndex }: {
     <h2><span className="step">{step}</span> {title}</h2>
     {children}
   </section>;
-}
-
-export function Required() {
-  return <> <span className="req" aria-hidden="true">*</span></>;
 }
 
 export function Locked() {
@@ -43,10 +42,6 @@ export function useField({ app, path }: Pick<Label, 'app' | 'path'>) {
 
 function FieldLabel({ path, label, required }: Omit<Label, 'app'>) {
   return <label htmlFor={path}>{label}{required && <Required />}</label>;
-}
-
-export function FieldMessage({ path, message }: { path: string; message?: string }) {
-  return message ? <p id={path + '-error'} className="muted req" role="alert">{message}</p> : null;
 }
 
 function InputField({ app, path, label, required, ...input }: Label &
@@ -83,10 +78,6 @@ function SelectField({ app, path, label, required, choices, placeholder = '— S
   </div>;
 }
 
-function sizeLabel(bytes: number) {
-  return Math.max(1, Math.round(bytes / 1024)) + ' KB';
-}
-
 export function FileField({ app, path, label, required, multiple, photo, bare, className, style, onPick, showRequiredMark = true }: Omit<Label, 'path'> & {
   path: Parameters<ApplicationUI['pick']>[0]; multiple?: boolean; photo?: boolean; bare?: boolean;
   className?: string; style?: CSSProperties; onPick?: () => void; showRequiredMark?: boolean;
@@ -94,33 +85,14 @@ export function FileField({ app, path, label, required, multiple, photo, bare, c
   const { locked, message, disabled } = useField({ app, path });
   const persisted = valueAtPath(app.values, path) as FileRef | FileRef[] | undefined;
   const files = Array.isArray(persisted) ? persisted : persisted ? [persisted] : [];
-  const pending = app.pending[path] ?? [];
-  const status = app.statuses[path];
   const accept = site.allowedUploadTypes.filter((extension) => !photo || extension !== '.pdf').join(',');
-  const content = <>
-    {locked ? !bare && <label>{label}{required && showRequiredMark && <Required />}</label> : <>
-      {!bare && <FieldLabel path={path} label={label} required={required && showRequiredMark} />}
-      <input type="file" id={path} accept={accept} multiple={multiple} disabled={disabled} className={className} style={style}
-        aria-label={bare ? label : undefined}
-        aria-required={required} aria-invalid={!!message || !!status?.error}
-        aria-describedby={message ? path + '-error' : undefined} onChange={(event) => {
-          const files = Array.from(event.currentTarget.files ?? []);
-          if (files.length) onPick?.();
-          app.pick(path, files);
-          event.currentTarget.value = '';
-        }} />
-    </>}
-    {(!pending.length || multiple) && files.map((file) => <div key={file.publicId} className="muted">
-      {file.originalFilename} · {sizeLabel(file.bytes)}{' '}
-      <a href={file.secureUrl} target="_blank" rel="noreferrer">View</a>
-    </div>)}
-    {pending.map((file, index) => <div key={index} className="muted">{file.name} · {sizeLabel(file.size)}</div>)}
-    {status?.text && <div className="muted" role={status.error ? 'alert' : 'status'}>{status.text}</div>}
-    {locked && <Locked />}
-    <FieldMessage path={path} message={message} />
-  </>;
-  return bare ? (locked ? <div id={path}>{content}</div> : content) :
-    <div className="filebox" id={locked ? path : undefined}>{content}</div>;
+  return <UploadField path={path} label={label} accept={accept} required={required} multiple={multiple} bare={bare}
+    className={className} style={style} showRequiredMark={showRequiredMark} disabled={disabled} message={message}
+    lockedNote={locked ? 'Cannot be changed after submission' : undefined}
+    files={files} pending={app.pending[path]} status={app.statuses[path]} pick={(selected) => {
+      if (selected.length) onPick?.();
+      app.pick(path, selected);
+    }} />;
 }
 
 export function PersonalCard({ app, config, save }: CardSave & { config: ApplicationConfig }) {

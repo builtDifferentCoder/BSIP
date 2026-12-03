@@ -22,7 +22,7 @@ import { fileRefShape, type FileRef } from '@/features/application/schema/file-r
 import { withoutInactivePostFields } from '@/features/application/schema/normalize';
 import { submitSchema } from '@/features/application/schema/submit';
 import { logout, registerLogoutCleanup, registerLogoutGuard } from '@/features/auth/logout';
-import { uploadDocument } from '@/features/uploads/client';
+import { pickedFileError, uploadDocument } from '@/features/uploads/client';
 import { prepareDocument } from '@/features/uploads/compress';
 import { publicEnv } from '@/lib/env';
 
@@ -77,19 +77,6 @@ function withUploads(formValues: DraftValues, uploaded: Partial<Record<UploadPat
     parent[key] = multiple(path) ? [...(Array.isArray(previous) ? previous : []), ...files] : files[0];
   }
   return values;
-}
-
-function fileError(file: File, path: UploadPath, config: ApplicationConfig) {
-  const extension = file.name.match(/\.[^.]+$/)?.[0].toLowerCase();
-  const mime: Record<string, string> = { '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.png': 'image/png', '.pdf': 'application/pdf' };
-  if (!extension || !config.allowedUploadTypes.includes(extension) || mime[extension] !== file.type ||
-      (path === 'personal.photo' && extension === '.pdf')) {
-    return 'Choose an accepted file type.';
-  }
-  if (!file.size || file.size > config.maxUploadBytes) {
-    return 'Each file must be within ' + publicEnv.NEXT_PUBLIC_MAX_UPLOAD_MB + ' MB.';
-  }
-  return '';
 }
 
 export function focusApplicationField(path: string) {
@@ -327,7 +314,7 @@ export function useApplication(userId: string, config: ApplicationConfig) {
 
   function pick(path: UploadPath, selection: File[]) {
     if (!selection.length || operation.current || (submitted && isLockedPath(path))) return;
-    const reason = selection.map((file) => fileError(file, path, config)).find(Boolean);
+    const reason = selection.map((file) => pickedFileError(file, config, path === 'personal.photo')).find(Boolean);
     if (reason) { setFileStatus(path, { text: reason, error: true }); return; }
     const count = (multiple(path) ? ((valueAtPath(getValues(), path) as FileRef[] | undefined)?.length ?? 0) +
       (fileState.current[path]?.length ?? 0) : 0) + selection.length;

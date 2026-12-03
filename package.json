@@ -20,11 +20,13 @@
     "db:test:migrate": "drizzle-kit migrate --config=drizzle.test.config.ts",
     "test:db": "tsx scripts/test-db.ts",
     "test:auth": "playwright test auth.spec.ts",
-    "test:apply": "playwright test application.spec.ts"
+    "test:apply": "playwright test application.spec.ts",
+    "test:voucher": "playwright test voucher.spec.ts"
   },
   "dependencies": {
     "@hookform/resolvers": "^7.0.10",
     "@neondatabase/serverless": "^1.2.2",
+    "@react-pdf/renderer": "^4.9.2",
     "bcryptjs": "^3.0.3",
     "browser-image-compression": "^2.0.2",
     "cloudinary": "^2.11.0",

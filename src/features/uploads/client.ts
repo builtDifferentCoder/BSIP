@@ -1,5 +1,6 @@
 import { fileRefShape, type FileRef } from '@/features/application/schema/file-ref';
 import { requestJson } from '@/features/application/client-api';
+import type { FilePolicy } from '@/features/application/config';
 import { z } from 'zod';
 
 const uploadSignature = z.object({
@@ -11,6 +12,17 @@ const uploadSignature = z.object({
 });
 
 class UploadNetworkError extends Error {}
+
+export function pickedFileError(file: File, policy: FilePolicy, photo = false) {
+  const extension = file.name.match(/\.[^.]+$/)?.[0].toLowerCase();
+  const mime: Record<string, string> = { '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.png': 'image/png', '.pdf': 'application/pdf' };
+  if (!extension || !policy.allowedUploadTypes.includes(extension) || mime[extension] !== file.type ||
+      (photo && extension === '.pdf')) return 'Choose an accepted file type.';
+  if (!file.size || file.size > policy.maxUploadBytes) {
+    return 'Each file must be within ' + policy.maxUploadBytes / (1024 * 1024) + ' MB.';
+  }
+  return '';
+}
 
 function transfer(endpoint: URL, payload: FormData, progress: (percent: number) => void, signal: AbortSignal) {
   return new Promise<unknown>((resolve, reject) => {

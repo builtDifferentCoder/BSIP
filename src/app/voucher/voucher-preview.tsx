@@ -1,0 +1,38 @@
+import { voucherCopy, voucherPostColumns } from '@/features/voucher/presentation';
+import type { VoucherField, VoucherView } from '@/server/voucher/build';
+
+export function VoucherDetails({ fields }: { fields: VoucherField[] }) {
+  return <dl className="row3 voucher-details">
+    {fields.map(({ label, value }) => <div key={label}>
+      <dt>{label}</dt>
+      <dd>{value}</dd>
+    </div>)}
+  </dl>;
+}
+
+export function VoucherPreview({ view }: { view: VoucherView }) {
+  const columns = voucherPostColumns(view.posts);
+  return <div className="paybox voucher-preview">
+    <div className="voucher-heading">
+      <strong>{view.agency}</strong>
+      <div>{view.organisation}</div>
+      <div>{view.screeningTest}</div>
+      <h3>{voucherCopy.title}</h3>
+    </div>
+    <div className="voucher">Voucher ID {view.voucherNo}</div>
+    <VoucherDetails fields={view.details} />
+    <h3>{voucherCopy.candidate}</h3>
+    <VoucherDetails fields={view.candidate} />
+    <h3>{voucherCopy.posts}</h3>
+    <div className={columns.length > 1 ? 'row2' : undefined}>{columns.map((posts, index) => <table className="acad" key={index}>
+      <thead><tr><th scope="col">{voucherCopy.post}</th><th scope="col">{voucherCopy.fee}</th></tr></thead>
+      <tbody>{posts.map((post) => <tr key={post.key}><td>{post.label}</td><td>{post.fee}</td></tr>)}</tbody>
+    </table>)}</div>
+    <p><b>{voucherCopy.total} {view.total}</b></p>
+    <p className="muted">{view.amountInWords}</p>
+    <h3>{voucherCopy.deposit}</h3>
+    <VoucherDetails fields={view.bank} />
+    <h3>{voucherCopy.instructions}</h3>
+    {view.instructions.map((line) => <p key={line} className="hint">{line}</p>)}
+  </div>;
+}

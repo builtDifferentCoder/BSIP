@@ -31,6 +31,8 @@ Use the Postgres `voucher_no_seq` sequence, formatting the prefix, issue year an
 
 The Phase 1 user transition is `pending` → `unverified`. Validate the owned voucher is pending, the transaction reference is unique, the paid amount meets or exceeds the voucher amount, the date of payment is on or after issuance and on or before today, and the channel and receipt are valid. Set the receipt fields and transition in one conditional update. A second receipt returns 409. Show the due date from the voucher. Phase 1 accepts receipts after that date. The voucher preview and PDF share a view built from the persisted snapshot. Generate the private PDF on the Node runtime, return it as `{voucher_no}.pdf`, and prevent caching.
 
+Receipt dates use Pakistan time. The submitted receipt is read-only and its viewing link expires. A picked receipt file can be recovered by the same user after reload until the server records it or the user logs out.
+
 ## D. Fields locked after submission
 
 The shared list in `src/features/application/locked-fields.ts` is the code contract. Enforce read-only UI, API path comparisons, and database triggers for extracted columns, locked document paths, and voucher transitions. Read the application status and previous values from stored data when enforcing a lock.

@@ -87,7 +87,8 @@ export async function verifyAsset(publicId: string, userId: string, path: string
   return canonical.data;
 }
 
-export function signedUrl(file: FileRef, ttl = loadCloudinaryEnv().CLOUDINARY_SIGNED_URL_TTL_SECONDS) {
+export function signedUrl(file: Pick<FileRef, 'publicId' | 'format' | 'resourceType'>,
+  ttl = loadCloudinaryEnv().CLOUDINARY_SIGNED_URL_TTL_SECONDS) {
   cloudSettings();
   return cloudinary.utils.private_download_url(file.publicId, file.resourceType === 'raw' ? '' : file.format, {
     resource_type: file.resourceType, type: 'authenticated', expires_at: Math.floor(Date.now() / 1000) + ttl,

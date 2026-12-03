@@ -1,0 +1,110 @@
+import 'server-only';
+import { and, eq } from 'drizzle-orm';
+import { valueAtPath } from '@/features/application/locked-fields';
+import { fileRefShape } from '@/features/application/schema/file-ref';
+import { receiptSchema, type ReceiptConfig } from '@/features/application/schema/receipt';
+import { RouteError } from '../auth/errors';
+import { applicationSettings, portalDate } from '../application/settings';
+import * as cloudinary from '../cloudinary';
+import type { AssetStorage } from '../cloudinary';
+import type { Database, Transaction } from '../db/connection';
+import { applications, vouchers, type Voucher } from '../db/schema';
+import { buildVoucherView } from './build';
+
+type ReceiptStorage = Pick<AssetStorage, 'verifyAsset' | 'signedUrl'>;
+
+export function voucherReceiptConfig(voucher: Pick<Voucher, 'issuedAt' | 'amount'>, now = new Date()): ReceiptConfig {
+  const { today, maxUploadBytes, allowedUploadTypes } = applicationSettings(now);
+  return { today, maxUploadBytes, allowedUploadTypes, issuedOn: portalDate(voucher.issuedAt), voucherAmount: voucher.amount };
+}
+
+const alreadySubmitted = () => new RouteError(409, 'RECEIPT_ALREADY_SUBMITTED', 'A receipt has already been submitted for this voucher.');
+const duplicateReference = () => new RouteError(409, 'DUPLICATE_TRANSACTION_REFERENCE',
+  'This transaction reference is already used on another voucher.', undefined, {
+    fields: [{ path: 'transactionRef', message: 'Enter the unique reference shown on your receipt.' }],
+  });
+
+function isDuplicateReference(error: unknown): boolean {
+  if (!error || typeof error !== 'object') return false;
+  if ('constraint' in error && error.constraint === 'vouchers_transaction_ref_idx') return true;
+  return error instanceof Error && error.cause !== error && isDuplicateReference(error.cause);
+}
+
+export function createVoucherService(db: Database | Transaction, storage: ReceiptStorage, clock = () => new Date()) {
+  async function getOwned(userId: string) {
+    const [row] = await db.select({
+      voucher: vouchers, id: applications.id, fullName: applications.fullName,
+      fatherName: applications.fatherName, cnic: applications.cnic, data: applications.data,
+    }).from(vouchers).innerJoin(applications, and(
+      eq(vouchers.applicationId, applications.id), eq(vouchers.userId, applications.userId),
+    )).where(and(eq(vouchers.userId, userId), eq(applications.status, 'submitted')));
+    return row;
+  }
+
+  function receiptDetails(voucher: Voucher) {
+    const { receiptPublicId, receiptFormat, receiptUrl, transactionRef, paidAmount, paidOn, paymentChannel, receiptSubmittedAt } = voucher;
+    if (!receiptPublicId || !receiptFormat || !receiptUrl || !transactionRef || paidAmount === null ||
+        !paidOn || !paymentChannel || !receiptSubmittedAt) return null;
+    const format = fileRefShape.shape.format.parse(receiptFormat);
+    const delivery = /\/(raw|image)\/authenticated\//.exec(new URL(receiptUrl).pathname)?.[1];
+    const resourceType = delivery === 'raw' || (!delivery && format === 'pdf' && receiptPublicId.endsWith('.pdf')) ? 'raw' : 'image';
+    return {
+      transactionRef, paidAmount, paidOn, paymentChannel, receiptSubmittedAt,
+      viewUrl: storage.signedUrl({ publicId: receiptPublicId, format, resourceType }),
+    };
+  }
+
+  return {
+    async getMine(userId: string, includeReceipt = true) {
+      const row = await getOwned(userId);
+      if (!row) return null;
+      const now = clock();
+      const mobile = valueAtPath(row.data, 'personal.mobile');
+      const view = buildVoucherView(row.voucher, { ...row, mobile: typeof mobile === 'string' ? mobile : null }, now);
+      return {
+        view,
+        receiptConfig: voucherReceiptConfig(row.voucher, now),
+        receipt: includeReceipt ? receiptDetails(row.voucher) : null,
+      };
+    },
+
+    async dashboard(userId: string) {
+      const [row] = await db.select({
+        applicationStatus: applications.status, lastSavedAt: applications.lastSavedAt, submittedAt: applications.submittedAt,
+        voucher: { number: vouchers.voucherNo, amount: vouchers.amount, status: vouchers.status },
+      }).from(applications).leftJoin(vouchers, and(
+        eq(vouchers.applicationId, applications.id), eq(vouchers.userId, applications.userId),
+      )).where(eq(applications.userId, userId));
+      return row ?? null;
+    },
+
+    async submitReceipt(userId: string, input: unknown) {
+      const row = await getOwned(userId);
+      if (!row) throw new RouteError(404, 'VOUCHER_NOT_FOUND', 'No issued voucher was found.');
+      if (row.voucher.status !== 'pending') throw alreadySubmitted();
+      const parsed = receiptSchema(voucherReceiptConfig(row.voucher, clock())).safeParse(input);
+      if (!parsed.success) throw new RouteError(422, 'VALIDATION_ERROR', 'Check the highlighted fields.', undefined, {
+        fields: parsed.error.issues.map(({ path, message }) => ({ path: path.join('.'), message })),
+      });
+      const { receipt, transactionRef, paidAmount, paidOn, paymentChannel } = parsed.data;
+      const file = await storage.verifyAsset(receipt.publicId, userId, 'receipt', receipt);
+      try {
+        const [saved] = await db.update(vouchers).set({
+          status: 'unverified', receiptPublicId: file.publicId, receiptUrl: file.secureUrl, receiptFormat: file.format,
+          transactionRef, paidAmount, paidOn, paymentChannel, receiptSubmittedAt: clock(),
+        }).where(and(eq(vouchers.id, row.voucher.id), eq(vouchers.userId, userId), eq(vouchers.status, 'pending')))
+          .returning({ status: vouchers.status });
+        if (!saved) throw alreadySubmitted();
+        return saved;
+      } catch (error) {
+        if (isDuplicateReference(error)) throw duplicateReference();
+        throw error;
+      }
+    },
+  };
+}
+
+export async function voucherService() {
+  const { db } = await import('../db/client');
+  return createVoucherService(db, cloudinary);
+}

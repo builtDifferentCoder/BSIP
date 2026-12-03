@@ -1,4 +1,4 @@
-import { createStore, del, delMany, getMany, keys, set } from 'idb-keyval';
+import { createStore, del, delMany, get, getMany, keys, set } from 'idb-keyval';
 import type { DraftValues } from '../schema/draft';
 import { clearOfflinePage } from './offline';
 
@@ -39,6 +39,10 @@ export async function readFiles(userId: string): Promise<PendingFiles> {
 export function writeFiles(userId: string, path: string, files: File[]) {
   const key = filePrefix(userId) + path;
   return files.length ? set(key, files, fileStore) : del(key, fileStore);
+}
+
+export async function readPickedFiles(userId: string, path: string) {
+  return await get<File[]>(filePrefix(userId) + path, fileStore) ?? [];
 }
 
 export async function clearBackup(userId: string) {

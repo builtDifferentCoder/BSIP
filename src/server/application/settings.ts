@@ -7,9 +7,13 @@ const portalCalendar = new Intl.DateTimeFormat('en-CA', {
   timeZone: 'Asia/Karachi', year: 'numeric', month: '2-digit', day: '2-digit',
 });
 
+export function portalDate(value: Date) {
+  return portalCalendar.format(value);
+}
+
 export function applicationSettings(now = new Date()): ApplicationConfig {
   return {
-    today: portalCalendar.format(now), closingDate: publicEnv.NEXT_PUBLIC_CLOSING_DATE,
+    today: portalDate(now), closingDate: publicEnv.NEXT_PUBLIC_CLOSING_DATE,
     ageMin: publicEnv.NEXT_PUBLIC_AGE_MIN, ageMax: publicEnv.NEXT_PUBLIC_AGE_MAX,
     feePerPost: publicEnv.NEXT_PUBLIC_FEE_PER_POST, recruitmentYear: publicEnv.NEXT_PUBLIC_RECRUITMENT_YEAR,
     maxUploadBytes: Math.floor(publicEnv.NEXT_PUBLIC_MAX_UPLOAD_MB * 1024 * 1024),

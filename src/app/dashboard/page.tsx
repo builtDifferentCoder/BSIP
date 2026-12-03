@@ -1,17 +1,39 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { buttonClass, Card } from '@/components/ui';
-import { LogoutLink } from '@/components/auth/logout-link';
+import { formatMoney } from '@/config/site';
+import { voucherStatuses } from '@/features/voucher/presentation';
 import { requirePageUser } from '@/server/auth/session';
+import { formatPortalDate, formatPortalTimestamp } from '@/server/voucher/build';
+import { voucherService } from '@/server/voucher/service';
 
 export const metadata: Metadata = { title: 'Dashboard' };
 
 export default async function Dashboard() {
   const user = await requirePageUser('/dashboard');
-  return <Card>
-    <h2>Dashboard</h2>
-    <p>{user.fullName}</p>
-    <Link href="/apply" className={buttonClass()}>Start application</Link>
-    <LogoutLink className={buttonClass()} />
-  </Card>;
+  const dashboard = await (await voucherService()).dashboard(user.id);
+  const submitted = dashboard?.applicationStatus === 'submitted';
+  const voucher = submitted ? dashboard.voucher : null;
+  const state = submitted ? (dashboard.submittedAt ? 'Submitted on ' + formatPortalDate(dashboard.submittedAt) : 'Submitted') :
+    dashboard ? (dashboard.lastSavedAt ? 'Draft — last saved ' + formatPortalTimestamp(dashboard.lastSavedAt) : 'Draft') : 'Not started';
+
+  return <>
+    <Card>
+      <h2>Dashboard</h2>
+      <p>{user.fullName}</p>
+      <h3>Application</h3>
+      <p>{state}</p>
+      <Link href="/apply" className={buttonClass()}>
+        {submitted ? 'View / update application' : dashboard ? 'Continue application' : 'Start application'}
+      </Link>
+    </Card>
+    {voucher && <Card>
+      <h2>Payment Voucher</h2>
+      <div className="voucher">Voucher ID {voucher.number}</div>
+      <p><b>Amount</b> {formatMoney(voucher.amount)}</p>
+      <p><b>Status</b> {voucherStatuses[voucher.status].label}</p>
+      <Link href="/voucher" className={buttonClass()}>View voucher</Link>
+      {voucher.status === 'pending' && <Link href="/voucher#payment-receipt" className={buttonClass('gold')}>Upload receipt</Link>}
+    </Card>}
+  </>;
 }

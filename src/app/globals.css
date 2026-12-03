@@ -147,3 +147,9 @@ a.btn { font-family: Arial; text-align: center; text-decoration: none; }
 .confirm-cancel { display: block; margin: 12px auto 0; padding: 0; border: 0; background: none; color: var(--sample-navy); text-decoration: underline; cursor: pointer; }
 .post-chk-row > label { min-width: 0; font-weight: 400; cursor: pointer; }
 .acad td input[type='radio'] { width: auto; }
+.voucher-heading { text-align: center; color: var(--sample-navy); border-bottom: 2px solid var(--sample-gold); padding-bottom: 6px; }
+.voucher-heading h3 { margin-top: 6px; }
+.voucher-details { font-size: 13px; }
+.voucher-details dt { font-weight: 600; color: var(--sample-navy); }
+.voucher-details dd { margin: 0; overflow-wrap: anywhere; }
+.voucher-preview .acad td:last-child, .voucher-preview .acad thead th:last-child { text-align: right; }
