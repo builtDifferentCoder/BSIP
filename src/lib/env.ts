@@ -6,6 +6,8 @@ const boolean = z.stringbool({ truthy: ['true', '1'], falsy: ['false', '0'] });
 const csv = text.transform((value) => [...new Set(value.split(',').map((item) => item.trim().toLowerCase()))]);
 const postgresUrl = z.url({ protocol: /^postgres(ql)?$/ });
 const localAppUrl = 'http://localhost:3000';
+const agencyName = 'Nobel Training and Assessment Services (NTAS)';
+const footerCredit = `Developed by ${agencyName}`;
 
 function blankAsUndefined<T extends z.ZodType>(schema: T) {
   return z.preprocess((value) => value === '' ? undefined : value, schema);
@@ -14,9 +16,13 @@ function blankAsUndefined<T extends z.ZodType>(schema: T) {
 export const publicEnvSchema = z.object({
   NEXT_PUBLIC_APP_URL: z.url({ protocol: /^https?$/ }).default(localAppUrl),
   NEXT_PUBLIC_APP_NAME: text.default('Online Application Form'),
-  NEXT_PUBLIC_AGENCY_NAME: text.default('Explore Talent Testing & Exam Agency (ETTA)'),
+  NEXT_PUBLIC_AGENCY_NAME: text.transform((name) =>
+    /^Explore Talent Testing & Exam Agency \(ETTA\)$/i.test(name) ? agencyName : name,
+  ).default(agencyName),
   NEXT_PUBLIC_AGENCY_ADDRESS: text.default('Gulbela Stop, Main Charsadda Road, Peshawar'),
-  NEXT_PUBLIC_FOOTER_CREDIT: text.default('Developed by ETTA — Explore Talent Testing & Exam Agency (Pvt.) Ltd.'),
+  NEXT_PUBLIC_FOOTER_CREDIT: text.transform((credit) =>
+    /^Developed by ETTA — Explore Talent Testing & Exam Agency \(Pvt\.\) Ltd\.$/i.test(credit) ? footerCredit : credit,
+  ).default(footerCredit),
   NEXT_PUBLIC_NOTICE_TITLE: z.string().trim().default(''),
   NEXT_PUBLIC_NOTICE_TEXT: z.string().trim().default(''),
   NEXT_PUBLIC_CLIENT_ORG_NAME: text.default('Bureau of Aircraft Safety and Investigation Pakistan'),
@@ -35,7 +41,7 @@ export const publicEnvSchema = z.object({
   NEXT_PUBLIC_IMAGE_TARGET_KB: integer.positive().default(500),
   NEXT_PUBLIC_LOCAL_BACKUP_DEBOUNCE_MS: integer.nonnegative().default(500),
   NEXT_PUBLIC_ALLOWED_UPLOAD_TYPES: z.preprocess((value) => value ?? '.jpg,.jpeg,.png,.pdf', csv.pipe(z.array(z.string().regex(/^\.[a-z0-9]+$/)).min(1))),
-  NEXT_PUBLIC_VOUCHER_PREFIX: text.default('1BILL-ETTA-'),
+  NEXT_PUBLIC_VOUCHER_PREFIX: text.transform((prefix) => prefix === '1BILL-ETTA-' ? '1BILL-NTAS-' : prefix).default('1BILL-NTAS-'),
   NEXT_PUBLIC_APPLICATION_PREFIX: text.default('BASIP-2026-'),
   NEXT_PUBLIC_PAYMENT_METHODS: z.preprocess((value) => value ?? '1bill,jazzcash', csv.pipe(z.array(z.enum(['1bill', 'jazzcash'])).min(1))),
   NEXT_PUBLIC_APPLICATIONS_OPEN: boolean.default(true),

@@ -1,6 +1,6 @@
 # Open questions
 
-| Question for ETTA/BASIP | Current sample behaviour | Implementation default until confirmed |
+| Question for NTAS/BASIP | Current sample behaviour | Implementation default until confirmed |
 |---|---|---|
 | Is a separate application required per post? | Term 7 says to use separate applications. Term 19 and the checkboxes allow one submission with a per-post fee. | Support one application covering all ticked posts. Keep both terms verbatim. |
 | Which education options qualify for Assistant (BPS-15)? | The advertised requirement is a 2nd-class Bachelor's. Both Intermediate options pass the option-membership check. | Preserve the options and check. Flag the mismatch for an explicit catalogue change. |

@@ -7,6 +7,18 @@ async function configuration(values: Record<string, string | undefined>) {
 }
 
 describe('portal configuration', () => {
+  it('rebrands the legacy agency settings from existing deployments', async () => {
+    const { publicEnv } = await configuration({
+      NEXT_PUBLIC_AGENCY_NAME: 'EXPLORE TALENT TESTING & EXAM AGENCY (ETTA)',
+      NEXT_PUBLIC_FOOTER_CREDIT: 'Developed by ETTA — Explore Talent Testing & Exam Agency (Pvt.) Ltd.',
+      NEXT_PUBLIC_VOUCHER_PREFIX: '1BILL-ETTA-',
+    }).finally(() => vi.unstubAllEnvs());
+
+    expect(publicEnv.NEXT_PUBLIC_AGENCY_NAME).toBe('Nobel Training and Assessment Services (NTAS)');
+    expect(publicEnv.NEXT_PUBLIC_FOOTER_CREDIT).toBe('Developed by Nobel Training and Assessment Services (NTAS)');
+    expect(publicEnv.NEXT_PUBLIC_VOUCHER_PREFIX).toBe('1BILL-NTAS-');
+  });
+
   it('coerces flags and numbers and normalises lists', async () => {
     const { publicEnv } = await configuration({
       NEXT_PUBLIC_USE_MOCK_API: 'true',

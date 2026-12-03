@@ -1,11 +1,11 @@
 # BASIP recruitment portal
 
-The Bureau of Aircraft Safety and Investigation Pakistan (BASIP) is recruiting for 18 post types and 34 seats, spanning BPS-15 to BPS-04. Explore Talent Testing & Exam Agency (ETTA) runs the screening process. The portal collects applications and evidence, checks eligibility, issues vouchers and records receipts.
+The Bureau of Aircraft Safety and Investigation Pakistan (BASIP) is recruiting for 18 post types and 34 seats, spanning BPS-15 to BPS-04. Nobel Training and Assessment Services (NTAS) runs the screening process. The portal collects applications and evidence, checks eligibility, issues vouchers and records receipts.
 
 | Role | Permissions |
 |---|---|
 | `user` | Create an account, sign in, save and resume an application, submit, edit permitted fields and upload the payment receipt. Signup always creates this role. |
-| `admin` | Seeded by the admin seed script. ETTA review, receipt verification and export are Phase 2. |
+| `admin` | Seeded by the admin seed script. NTAS review, receipt verification and export are Phase 2. |
 
 ## Candidate flow
 
@@ -24,7 +24,7 @@ Session expiry preserves the local backup and pending files. Restore them after 
 ## Phases
 
 1. **Phase 1.** Full user-facing portal with Next.js App Router and TypeScript, Neon Postgres with Drizzle, JWT sessions, Cloudinary, and Vercel deployment.
-2. **Phase 2.** ETTA admin features, including reviewing applications, verifying receipts, filtering by post and exporting records.
+2. **Phase 2.** NTAS admin features, including reviewing applications, verifying receipts, filtering by post and exporting records.
 
 ## Glossary
 

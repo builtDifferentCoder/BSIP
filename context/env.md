@@ -12,13 +12,15 @@ Candidate authentication requires `JWT_SECRET` and `DATABASE_URL`. Admin seed cr
 
 ## Public configuration
 
+The default portal branding is Nobel Training and Assessment Services (NTAS). Existing deployments with the original agency name and footer credit configured also display the updated branding.
+
 | Variable | Visibility | Example | Controls |
 |---|---|---|---|
 | `NEXT_PUBLIC_APP_URL` | Public | `http://localhost:3000` | Portal origin. On Vercel production, an unset or loopback URL falls back to Vercel’s project production domain. |
 | `NEXT_PUBLIC_APP_NAME` | Public | `Online Application Form` | Portal title |
-| `NEXT_PUBLIC_AGENCY_NAME` | Public | `Explore Talent Testing & Exam Agency (ETTA)` | Agency display name |
+| `NEXT_PUBLIC_AGENCY_NAME` | Public | `Nobel Training and Assessment Services (NTAS)` | Agency display name |
 | `NEXT_PUBLIC_AGENCY_ADDRESS` | Public | `Gulbela Stop, Main Charsadda Road, Peshawar` | Footer address |
-| `NEXT_PUBLIC_FOOTER_CREDIT` | Public | `Developed by ETTA — Explore Talent Testing & Exam Agency (Pvt.) Ltd.` | Footer attribution before the agency address |
+| `NEXT_PUBLIC_FOOTER_CREDIT` | Public | `Developed by Nobel Training and Assessment Services (NTAS)` | Footer attribution before the agency address |
 | `NEXT_PUBLIC_NOTICE_TITLE` | Public | Empty or `SAMPLE v10 — for testing the flow only.` | Optional bold text at the start of the notice |
 | `NEXT_PUBLIC_NOTICE_TEXT` | Public | Empty or configured notice copy | Notice bar body. An empty value hides the bar. |
 | `NEXT_PUBLIC_CLIENT_ORG_NAME` | Public | `Bureau of Aircraft Safety and Investigation Pakistan` | Client organisation name |

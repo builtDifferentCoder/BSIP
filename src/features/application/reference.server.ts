@@ -137,6 +137,7 @@ export function applicationScript() {
   script = replace(script, 'age < 18 || age > 25', 'age < config.minimumAge || age > config.maximumAge');
   script = replace(script, 'advertised 18–25 years', 'advertised " + config.minimumAge + "–" + config.maximumAge + " years');
   script = replace(script, '"1BILL-ETTA-" + String(', 'config.voucherPrefix + String(');
+  script = replace(script, 'and ETTA would download all applications', 'and the agency would download all applications');
   script = replace(script, '"BASIP-2026-" + String(', 'config.applicationPrefix + String(');
   script = replace(script, 'max="2026"', 'max="\' + config.recruitmentYear + \'"');
   script = replace(script, 'v("qualOther") ? v("qualOther") : "Others — specify"', '$("qualOther").value.trim() || "Others — specify"');
