@@ -95,11 +95,15 @@ export function signedUrl(file: Pick<FileRef, 'publicId' | 'format' | 'resourceT
   });
 }
 
-export async function deleteAsset(file: FileRef) {
+export async function deleteAsset(file: { publicId: string; resourceType: string; deliveryType: string }) {
   cloudSettings();
-  await cloudinary.uploader.destroy(file.publicId, {
-    resource_type: file.resourceType, type: 'authenticated', invalidate: true,
-  });
+  const options = {
+    resource_type: file.resourceType, type: file.deliveryType, invalidate: true, timeout: 5000,
+  };
+  const result: { result?: unknown } = await cloudinary.uploader.destroy(file.publicId, options);
+  if (result.result !== 'ok' && result.result !== 'not found') {
+    throw new Error('Cloudinary did not confirm deletion.');
+  }
 }
 
 export type AssetStorage = Pick<typeof import('./cloudinary'), 'verifyAsset' | 'signedUrl' | 'deleteAsset' | 'signUpload'>;

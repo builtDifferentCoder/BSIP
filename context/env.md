@@ -4,7 +4,7 @@ Only `src/lib/env.ts` reads environment variables. Server consumers import `serv
 
 The example’s BANK_* values are fictional DEMO details. They are for rendering and testing only. Use the approved receiving account in a deployed recruitment environment.
 
-Database commands load the local settings. `pnpm db:migrate` uses `DATABASE_URL_UNPOOLED`. `pnpm db:test:migrate` and `pnpm test:db` use `DATABASE_URL_TEST` and check that it differs from the configured dev database. Test cleanup truncates the six BASIP tables inside a transaction that rolls back after each case. `pnpm db:seed` hashes the configured admin password and targets `DATABASE_URL`.
+Database commands load the local settings. `pnpm db:migrate` uses `DATABASE_URL_UNPOOLED`. `pnpm db:test:migrate` and `pnpm test:db` use `DATABASE_URL_TEST` and check that it differs from the configured dev database. Test cleanup truncates the BASIP tables inside a transaction that rolls back after each case. `pnpm db:seed` hashes the configured admin password and targets `DATABASE_URL`.
 
 During development, set `BASIP_ALLOW_SHARED_TEST_DATABASE=true` in the command's environment to run the test migration or suite on the shared development branch. The test transactions roll back their changes. A migration applies schema changes to the shared branch.
 

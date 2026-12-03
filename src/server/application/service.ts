@@ -1,17 +1,16 @@
 import 'server-only';
-import { and, eq, inArray, sql } from 'drizzle-orm';
+import { and, desc, eq, inArray, sql } from 'drizzle-orm';
 import type { z } from 'zod';
 import type { ApplicationConfig } from '@/features/application/config';
 import { diffLockedPaths, diffValuePaths, isLockedPath, valueAtPath } from '@/features/application/locked-fields';
 import { checkEligibility } from '@/features/application/logic/eligibility';
 import { draftSchema, type DraftValues } from '@/features/application/schema/draft';
-import type { FileRef } from '@/features/application/schema/file-ref';
 import { deriveApplicationTotals, normalizeForPosts } from '@/features/application/schema/normalize';
 import { submitSchema } from '@/features/application/schema/submit';
 import * as cloudinary from '../cloudinary';
 import { RouteError } from '../auth/errors';
 import type { Database, Transaction } from '../db/connection';
-import { applications, applicationDocuments, applicationEdits, vouchers, users, type Application } from '../db/schema';
+import { applications, applicationDocuments, applicationEdits, pendingAssetDeletions, vouchers, users, type Application } from '../db/schema';
 import { documentSlot, splitDocuments, toFileRef, withDocuments, type DocumentSlot } from './documents';
 import { fileField, uploadFormat } from './file-fields';
 import { applicationSettings, voucherSettings, type VoucherSettings } from './settings';
@@ -110,7 +109,8 @@ export function createApplicationService(
 
   async function previousFiles(tx: Transaction, row: Application) {
     return (await tx.select().from(applicationDocuments).where(eq(applicationDocuments.applicationId, row.id)))
-      .map((document) => ({ id: document.id, fieldPath: document.fieldPath, position: document.position, file: toFileRef(document) }));
+      .map((document) => ({ id: document.id, fieldPath: document.fieldPath, position: document.position,
+        deliveryType: document.deliveryType, file: toFileRef(document) }));
   }
 
   async function readView(tx: Transaction, userId: string, row: Application | undefined) {
@@ -165,25 +165,37 @@ export function createApplicationService(
     if (removed.length) {
       await tx.delete(applicationDocuments).where(and(eq(applicationDocuments.applicationId, row.id),
         inArray(applicationDocuments.id, removed.map(({ id }) => id))));
+      const obsolete = removed.filter(({ file }) => !verifiedIds.has(file.publicId)).map(({ file, deliveryType }) => ({
+        userId, publicId: file.publicId, resourceType: file.resourceType, deliveryType,
+      }));
+      if (obsolete.length) await tx.insert(pendingAssetDeletions).values(obsolete).onConflictDoNothing();
     }
     if (insert.length) await tx.insert(applicationDocuments).values(insert);
-    return { data, canonical, unused: removed.filter(({ file }) => !verifiedIds.has(file.publicId)).map(({ file }) => file) };
+    return { data, canonical };
   }
 
-  async function cleanup(userId: string, unused: FileRef[]) {
-    if (!unused.length) return;
+  async function cleanup(userId: string) {
     try {
       await database.transaction(async (tx) => {
+        const [pending] = await tx.select({ id: pendingAssetDeletions.id }).from(pendingAssetDeletions)
+          .where(eq(pendingAssetDeletions.userId, userId)).limit(1);
+        if (!pending) return;
         await lockOwner(tx, userId);
-        const current = await mine(tx, userId, 'update');
-        if (!current) return;
-        const live = await previousFiles(tx, current);
+        const jobs = await tx.select().from(pendingAssetDeletions)
+          .where(eq(pendingAssetDeletions.userId, userId)).orderBy(desc(pendingAssetDeletions.createdAt)).limit(10);
+        const current = await mine(tx, userId, 'share');
+        const live = current ? await previousFiles(tx, current) : [];
         const referenced = new Set(live.map(({ file }) => file.publicId));
-        await Promise.allSettled(unused.filter(({ publicId }) => !referenced.has(publicId))
-          .map((file) => storage.deleteAsset(file)));
+        const outcomes = await Promise.allSettled(jobs.map(async (job) => {
+          if (!referenced.has(job.publicId)) await storage.deleteAsset(job);
+          return job.id;
+        }));
+        const completed = outcomes.flatMap((outcome) => outcome.status === 'fulfilled' ? [outcome.value] : []);
+        if (completed.length) await tx.delete(pendingAssetDeletions).where(inArray(pendingAssetDeletions.id, completed));
+        if (completed.length < jobs.length) console.warn('Cloudinary cleanup will retry after a later application request.');
       });
     } catch {
-      // A cleanup fault must not reverse a successful save or lose the replacement file.
+      console.warn('Could not process pending Cloudinary deletions.');
     }
   }
 
@@ -193,6 +205,8 @@ export function createApplicationService(
   }
 
   return {
+    retryAssetDeletions: cleanup,
+
     async getMine(userId: string) {
       return database.transaction(async (tx) => readView(tx, userId, await mine(tx, userId, 'share')));
     },
@@ -228,10 +242,10 @@ export function createApplicationService(
         const [saved] = await tx.update(applications).set({
           data: files.data, version: current ? current.version + 1 : row.version, lastSavedAt: new Date(),
         }).where(and(eq(applications.id, row.id), eq(applications.userId, userId))).returning();
-        return { response: await readView(tx, userId, saved), unused: files.unused };
+        return readView(tx, userId, saved);
       });
-      await cleanup(userId, result.unused);
-      return result.response;
+      await cleanup(userId);
+      return result;
     },
 
     async submit(userId: string, input: ApplicationWrite) {
@@ -272,7 +286,7 @@ export function createApplicationService(
             voucherNo, applicationId: row.id, userId, amount: feeTotal, feePerPost: config.feePerPost,
             posts, bankSnapshot: payment.bank, issuedAt: now, dueDate: dueDate.toISOString().slice(0, 10),
           }).returning();
-          return { voucher, unused: files.unused };
+          return voucher;
         });
       } catch (error) {
         if (constraintName(error) === 'applications_submitted_cnic_idx') {
@@ -280,8 +294,8 @@ export function createApplicationService(
         }
         throw error;
       }
-      await cleanup(userId, result.unused);
-      return result.voucher;
+      await cleanup(userId);
+      return result;
     },
 
     async updateSubmitted(userId: string, input: ApplicationWrite) {
@@ -300,7 +314,7 @@ export function createApplicationService(
         const files = await replaceFiles(tx, userId, row, values);
         const current = withDocuments(files.data, files.canonical);
         const changedPaths = diffValuePaths(previous, current);
-        if (!changedPaths.length) return { response: await readView(tx, userId, row), unused: [] };
+        if (!changedPaths.length) return readView(tx, userId, row);
         const snapshot = (values: Record<string, unknown>) =>
           Object.fromEntries(changedPaths.map((path) => [path, valueAtPath(values, path) ?? null]));
         const [saved] = await tx.update(applications).set({
@@ -309,10 +323,10 @@ export function createApplicationService(
         await tx.insert(applicationEdits).values({
           applicationId: row.id, userId, changedPaths, before: snapshot(previous), after: snapshot(current),
         });
-        return { response: await readView(tx, userId, saved), unused: files.unused };
+        return readView(tx, userId, saved);
       });
-      await cleanup(userId, result.unused);
-      return result.response;
+      await cleanup(userId);
+      return result;
     },
   };
 }

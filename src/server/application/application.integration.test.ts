@@ -2,11 +2,11 @@ import { randomInt, randomUUID } from 'node:crypto';
 import { eq } from 'drizzle-orm';
 import { afterAll, expect, it, vi } from 'vitest';
 import { requireDatabaseUrl } from '@/lib/env';
-import { applicationFixture, config } from '@/features/application/__tests__/fixtures';
+import { applicationFixture, config, fileRef } from '@/features/application/__tests__/fixtures';
 import { submittedPatch } from '@/features/application/local-backup/editable';
 import type { DraftValues } from '@/features/application/schema/draft';
 import { createDatabase, type Transaction } from '../db/connection';
-import { applications, applicationDocuments, applicationEdits, users } from '../db/schema';
+import { applications, applicationDocuments, applicationEdits, pendingAssetDeletions, users } from '../db/schema';
 import { RouteError } from '../auth/errors';
 import { signUpload, type AssetStorage } from '../cloudinary';
 import { splitDocuments, withDocuments } from './documents';
@@ -66,6 +66,34 @@ function fakeStorage() {
     signUpload: vi.fn<AssetStorage['signUpload']>(signUpload),
   };
 }
+
+it('keeps a saved photo until the replacement succeeds and retries failed Cloudinary deletion', async () => {
+  await isolated(async (tx) => {
+    const owner = await createUser(tx);
+    const storage = fakeStorage();
+    const service = createApplicationService(tx, storage, config, () => settings);
+    const oldPhoto = { ...fileRef('old'), publicId: `basip/${owner}/old-photo` };
+    const newPhoto = { ...fileRef('new'), publicId: `basip/${owner}/new-photo` };
+
+    await service.saveDraft(owner, { version: null, values: { personal: { photo: oldPhoto } } });
+    await expect(service.saveDraft(owner, { version: null, values: { personal: { photo: newPhoto } } }))
+      .rejects.toMatchObject({ code: 'VERSION_CONFLICT' });
+    expect(storage.deleteAsset).not.toHaveBeenCalled();
+
+    storage.deleteAsset.mockRejectedValueOnce(new Error('Temporary storage failure'));
+    const saved = await service.saveDraft(owner, { version: 1, values: { personal: { photo: newPhoto } } });
+    expect(saved.documents.map(({ file }) => file.publicId)).toEqual([newPhoto.publicId]);
+    expect(storage.deleteAsset).toHaveBeenCalledWith(expect.objectContaining({
+      publicId: oldPhoto.publicId, resourceType: 'image', deliveryType: 'authenticated',
+    }));
+    const queued = () => tx.select().from(pendingAssetDeletions).where(eq(pendingAssetDeletions.userId, owner));
+    expect(await queued()).toMatchObject([{ publicId: oldPhoto.publicId }]);
+
+    await service.retryAssetDeletions(owner);
+    expect(await queued()).toEqual([]);
+    expect(storage.deleteAsset).toHaveBeenCalledTimes(2);
+  });
+});
 
 it('creates and versions a draft, restricts ownership, rejects unknown fields and returns the current version', async () => {
   await isolated(async (tx) => {

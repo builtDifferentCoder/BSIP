@@ -68,6 +68,17 @@ export const applicationDocuments = pgTable('application_documents', {
   unique('application_documents_field_position_unique').on(row.applicationId, row.fieldPath, row.position),
 ]);
 
+export const pendingAssetDeletions = pgTable('pending_asset_deletions', {
+  id: uuid('id').defaultRandom().primaryKey(),
+  userId: uuid('user_id').notNull().references(() => users.id, { onDelete: 'cascade' }),
+  publicId: text('public_id').notNull(),
+  resourceType: text('resource_type').notNull(),
+  deliveryType: text('delivery_type').notNull(),
+  createdAt: createdAt(),
+}, (row) => [
+  unique('pending_asset_deletions_asset_unique').on(row.userId, row.publicId, row.resourceType, row.deliveryType),
+]);
+
 export type BankSnapshot = {
   bankName: string;
   accountTitle: string;

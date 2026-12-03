@@ -15,7 +15,7 @@ export function databaseContract(connect: () => Promise<SqlSession>) {
     afterAll(async () => { await session?.close(); });
     beforeEach(async () => {
       await query('BEGIN');
-      await query('TRUNCATE application_edits, application_documents, vouchers, applications, login_attempts, users');
+      await query('TRUNCATE application_edits, application_documents, pending_asset_deletions, vouchers, applications, login_attempts, users');
     });
     afterEach(async () => { if (session) await query('ROLLBACK'); });
 

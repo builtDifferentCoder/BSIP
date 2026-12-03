@@ -1,3 +1,4 @@
+import { after } from 'next/server';
 import { withRoute } from '@/server/auth/with-route';
 import { applicationWriteSchema } from '@/server/application/request';
 import { applicationService } from '@/server/application/service';
@@ -5,7 +6,10 @@ import { applicationService } from '@/server/application/service';
 export const runtime = 'nodejs';
 
 export const GET = withRoute(async ({ user }) => {
-  return Response.json(await (await applicationService()).getMine(user.id));
+  const service = await applicationService();
+  const response = await service.getMine(user.id);
+  after(() => service.retryAssetDeletions(user.id));
+  return Response.json(response);
 }, { auth: 'user' });
 
 export const PATCH = withRoute(async ({ user, input }) => {
