@@ -22,7 +22,7 @@ function record(value: unknown): value is Record<string, unknown> {
     (Object.getPrototypeOf(value) === Object.prototype || Object.getPrototypeOf(value) === null);
 }
 
-function atPath(value: unknown, path: string) {
+export function valueAtPath(value: unknown, path: string) {
   return path.split('.').reduce<unknown>((parent, part) => {
     if (Array.isArray(parent)) return parent[Number(part)];
     return record(parent) && Object.hasOwn(parent, part) ? parent[part] : undefined;
@@ -42,7 +42,7 @@ function compare(before: unknown, after: unknown, path: string, changed: string[
   if (record(before) && record(after)) {
     for (const key of new Set([...Object.keys(before), ...Object.keys(after)])) {
       compare(Object.hasOwn(before, key) ? before[key] : undefined,
-        Object.hasOwn(after, key) ? after[key] : undefined, `${path}.${key}`, changed);
+        Object.hasOwn(after, key) ? after[key] : undefined, path ? `${path}.${key}` : key, changed);
     }
     return;
   }
@@ -51,6 +51,12 @@ function compare(before: unknown, after: unknown, path: string, changed: string[
 
 export function diffLockedPaths(before: unknown, after: unknown): string[] {
   const changed: string[] = [];
-  for (const path of lockedFieldPaths) compare(atPath(before, path), atPath(after, path), path, changed);
+  for (const path of lockedFieldPaths) compare(valueAtPath(before, path), valueAtPath(after, path), path, changed);
+  return changed;
+}
+
+export function diffValuePaths(before: Record<string, unknown>, after: Record<string, unknown>) {
+  const changed: string[] = [];
+  compare(before, after, '', changed);
   return changed;
 }

@@ -25,6 +25,7 @@
     "@hookform/resolvers": "^7.0.10",
     "@neondatabase/serverless": "^1.2.2",
     "bcryptjs": "^3.0.3",
+    "cloudinary": "^2.11.0",
     "drizzle-orm": "^0.45.4",
     "jose": "^6.2.19",
     "next": "16.5.0",

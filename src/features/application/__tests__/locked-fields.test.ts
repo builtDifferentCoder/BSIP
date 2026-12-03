@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest';
-import { diffLockedPaths, isLockedPath, lockedFieldPaths } from '../locked-fields';
+import { diffLockedPaths, diffValuePaths, isLockedPath, lockedFieldPaths } from '../locked-fields';
 import { applicationFixture, fileRef } from './fixtures';
 
 it('recognizes exact and nested locks, including the first academic row only', () => {
@@ -40,4 +40,11 @@ it('finds addition, removal and array length changes while comparing plain recor
     { technical: { pcaa: { valid: true, number: 'A1' } } })).toEqual(['technical.pcaa.number']);
   expect(diffLockedPaths({ personal: { photo: { format: 'png', bytes: 2 } } },
     { personal: { photo: { format: 'png' } } })).toEqual(['personal.photo.bytes']);
+});
+
+it('reports editable value changes for the submitted audit log', () => {
+  expect(diffValuePaths(
+    { personal: { mobile: '03021234567' }, experience: [], testCenter: 'Lahore' },
+    { personal: { mobile: '03021234568' }, experience: [{ years: 1 }], testCenter: 'Lahore', address: 'Street 1' },
+  )).toEqual(['personal.mobile', 'experience', 'address']);
 });

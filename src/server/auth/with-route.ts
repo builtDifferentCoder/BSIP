@@ -7,13 +7,15 @@ import { requireRole, requireUser } from './session';
 
 type Access = 'public' | 'user' | 'admin';
 
-function errorResponse(status: number, error: AuthError, headers?: HeadersInit) {
-  return Response.json({ error }, { status, headers: { 'Cache-Control': 'no-store', ...Object.fromEntries(new Headers(headers)) } });
+function errorResponse(status: number, error: AuthError, headers?: HeadersInit, current?: unknown) {
+  return Response.json({ error, current }, { status, headers: { 'Cache-Control': 'no-store', ...Object.fromEntries(new Headers(headers)) } });
 }
 
-export function withRoute<T = undefined>(
-  handler: (context: { request: Request; input: T; user: SessionUser | null }) => Promise<Response>,
-  options: { auth: Access; mutating?: boolean; schema?: z.ZodType<T> },
+type RouteUser<A extends Access> = A extends 'public' ? null : SessionUser;
+
+export function withRoute<T = undefined, A extends Access = Access>(
+  handler: (context: { request: Request; input: T; user: RouteUser<A> }) => Promise<Response>,
+  options: { auth: A; mutating?: boolean; schema?: z.ZodType<T> },
 ) {
   return async function route(request: Request) {
     try {
@@ -38,12 +40,13 @@ export function withRoute<T = undefined>(
         input = parsed.data;
       } else input = undefined as T;
 
-      const response = await handler({ request, input, user });
+      const response = await handler({ request, input, user: user as RouteUser<A> });
       response.headers.set('Cache-Control', 'no-store');
       return response;
     } catch (error) {
       if (error instanceof RouteError) {
-        return errorResponse(error.status, { code: error.code, message: error.message }, error.headers);
+        return errorResponse(error.status, { code: error.code, message: error.message, fields: error.details?.fields },
+          error.headers, error.details?.current);
       }
       return errorResponse(500, { code: 'INTERNAL_ERROR', message: 'The request could not be completed. Try again.' });
     }

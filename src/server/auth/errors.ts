@@ -6,6 +6,7 @@ export class RouteError extends Error {
     readonly code: string,
     message: string,
     readonly headers?: HeadersInit,
+    readonly details?: { fields?: { path: string; message: string }[]; current?: unknown },
   ) {
     super(message);
   }

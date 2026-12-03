@@ -6,6 +6,8 @@ The example’s BANK_* values are fictional DEMO details. They are for rendering
 
 Database commands load the local settings. `pnpm db:migrate` uses `DATABASE_URL_UNPOOLED`. `pnpm db:test:migrate` and `pnpm test:db` use `DATABASE_URL_TEST` and check that it differs from the configured dev database. Test cleanup truncates the six BASIP tables inside a transaction that rolls back after each case. `pnpm db:seed` hashes the configured admin password and targets `DATABASE_URL`.
 
+During development, set `BASIP_ALLOW_SHARED_TEST_DATABASE=true` in the command's environment to run the test migration or suite on the shared development branch. The test transactions roll back their changes. A migration applies schema changes to the shared branch.
+
 Candidate authentication requires `JWT_SECRET` and `DATABASE_URL`. Admin seed credentials are only required by `pnpm db:seed`. `pnpm test:auth` uses Chrome and the configured development database. It reuses a running local server when available and cleans up only the temporary candidate accounts it creates. Set `BASIP_AUTH_TEST_PORT` to change its default local port (3000).
 
 ## Public configuration

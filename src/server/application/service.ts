@@ -1,0 +1,323 @@
+import 'server-only';
+import { and, eq, inArray, sql } from 'drizzle-orm';
+import type { z } from 'zod';
+import type { ApplicationConfig } from '@/features/application/config';
+import { diffLockedPaths, diffValuePaths, isLockedPath, valueAtPath } from '@/features/application/locked-fields';
+import { checkEligibility } from '@/features/application/logic/eligibility';
+import { draftSchema, type DraftValues } from '@/features/application/schema/draft';
+import type { FileRef } from '@/features/application/schema/file-ref';
+import { deriveApplicationTotals, normalizeForPosts } from '@/features/application/schema/normalize';
+import { submitSchema } from '@/features/application/schema/submit';
+import * as cloudinary from '../cloudinary';
+import { RouteError } from '../auth/errors';
+import type { Database, Transaction } from '../db/connection';
+import { applications, applicationDocuments, applicationEdits, vouchers, users, type Application } from '../db/schema';
+import { documentSlot, splitDocuments, toFileRef, withDocuments, type DocumentSlot } from './documents';
+import { fileField, uploadFormat } from './file-fields';
+import { applicationSettings, voucherSettings, type VoucherSettings } from './settings';
+
+type Executor = Database | Transaction;
+export type ApplicationWrite = { values: Record<string, unknown>; version?: number | null };
+type Storage = cloudinary.AssetStorage;
+
+function invalidFields(issues: z.ZodIssue[]) {
+  return new RouteError(422, 'VALIDATION_ERROR', 'Check the highlighted fields.', undefined,
+    { fields: issues.map(({ path, message }) => ({ path: path.join('.'), message })) });
+}
+
+function lockError(paths: string[]) {
+  return new RouteError(403, 'LOCKED_FIELD', 'These fields cannot be changed after submission.', undefined, {
+    fields: paths.map((path) => ({ path, message: 'This field is locked after submission.' })),
+  });
+}
+
+function records(value: unknown): Record<string, unknown> {
+  return value && typeof value === 'object' && !Array.isArray(value) ? value as Record<string, unknown> : {};
+}
+
+function mergePatch(previous: Record<string, unknown>, patch: Record<string, unknown>): Record<string, unknown> {
+  return { ...previous, ...Object.fromEntries(Object.entries(patch).map(([key, value]) => {
+    const prior = Object.hasOwn(previous, key) ? previous[key] : undefined;
+    return [key, value && typeof value === 'object' && !Array.isArray(value) &&
+      prior && typeof prior === 'object' && !Array.isArray(prior)
+      ? mergePatch(records(prior), records(value)) : value];
+  })) };
+}
+
+function withoutClientFees(values: Record<string, unknown>) {
+  return Object.fromEntries(Object.entries(values).filter(([key]) => key !== 'feeTotal' && key !== 'feePerPost'));
+}
+
+/** The reference identity is locked. Provider metadata and expiring URLs are server-owned. */
+function comparableLocks(values: Record<string, unknown>) {
+  function compact(value: unknown) {
+    return records(value).publicId !== undefined ? { publicId: records(value).publicId } : value;
+  }
+
+  function compactFields(value: unknown, fields: string[]) {
+    if (!value || typeof value !== 'object' || Array.isArray(value)) return value;
+    return { ...records(value), ...Object.fromEntries(fields.filter((field) => Object.hasOwn(value, field))
+      .map((field) => [field, compact(records(value)[field])])) };
+  }
+
+  const copy = { ...values };
+  if ('personal' in copy) copy.personal = compactFields(copy.personal, ['photo', 'cnicFront', 'cnicBack', 'domicileScan']);
+  if ('driving' in copy) copy.driving = compactFields(copy.driving, ['front', 'back']);
+  if (copy.technical && typeof copy.technical === 'object' && !Array.isArray(copy.technical)) {
+    const technical = records(compactFields(copy.technical, ['certificate']));
+    if ('pcaa' in technical) technical.pcaa = compactFields(technical.pcaa, ['photo', 'validUptoPhoto']);
+    copy.technical = technical;
+  }
+  if (Array.isArray(copy.academics)) {
+    copy.academics = copy.academics.map((row, index) => {
+      if (index !== 0 || !row || typeof row !== 'object' || Array.isArray(row)) return row;
+      const first = records(compactFields(row, ['certificate']));
+      delete first.percentage;
+      return first;
+    });
+  }
+  return copy;
+}
+
+function constraintName(error: unknown): string | undefined {
+  if (typeof error !== 'object' || error === null) return undefined;
+  if ('constraint' in error && typeof error.constraint === 'string') return error.constraint;
+  return error instanceof Error && error.cause !== error ? constraintName(error.cause) : undefined;
+}
+
+export function createApplicationService(
+  database: Executor, storage: Storage, config: ApplicationConfig,
+  getVoucherSettings: () => VoucherSettings,
+) {
+  const draft = draftSchema(config);
+  const submit = submitSchema(config);
+
+  function parse(values: Record<string, unknown>, complete: boolean) {
+    const result = (complete ? submit : draft).safeParse(withoutClientFees(values));
+    if (!result.success) throw invalidFields(result.error.issues);
+    return normalizeForPosts(result.data);
+  }
+
+  async function lockOwner(tx: Transaction, userId: string) {
+    const [owner] = await tx.select({ id: users.id }).from(users).where(eq(users.id, userId)).for('update');
+    if (!owner) throw new RouteError(401, 'UNAUTHENTICATED', 'Log in to continue.');
+  }
+
+  async function mine(tx: Transaction, userId: string, lock: 'update' | 'share') {
+    const [row] = await tx.select().from(applications).where(eq(applications.userId, userId)).for(lock);
+    return row;
+  }
+
+  async function previousFiles(tx: Transaction, row: Application) {
+    return (await tx.select().from(applicationDocuments).where(eq(applicationDocuments.applicationId, row.id)))
+      .map((document) => ({ id: document.id, fieldPath: document.fieldPath, position: document.position, file: toFileRef(document) }));
+  }
+
+  async function readView(tx: Transaction, userId: string, row: Application | undefined) {
+    if (!row) return { application: null, documents: [], voucher: null };
+    const files = await previousFiles(tx, row);
+    const [voucher] = await tx.select().from(vouchers)
+      .where(and(eq(vouchers.applicationId, row.id), eq(vouchers.userId, userId)));
+    const data = withDocuments(row.data, files);
+    const totals = deriveApplicationTotals(draft.parse(data), { ...config, feePerPost: row.feePerPost ?? config.feePerPost });
+    const documents = files.map(({ fieldPath, position, file }) => ({
+      fieldPath, position, file: { ...file, secureUrl: storage.signedUrl(file) },
+    }));
+    return { application: { ...row, data: withDocuments(row.data, documents), totals }, documents, voucher: voucher ?? null };
+  }
+
+  async function checkVersion(tx: Transaction, userId: string, current: Application | undefined, version: number | null | undefined) {
+    if (version === undefined || (current ? current.version === version : version === null || version === 0)) return;
+    throw new RouteError(409, 'VERSION_CONFLICT', 'Your application changed. Review the latest saved version.',
+      undefined, { current: await readView(tx, userId, current) });
+  }
+
+  async function replaceFiles(tx: Transaction, userId: string, row: Application, values: DraftValues) {
+    const { data, documents } = splitDocuments(values);
+    const previous = await previousFiles(tx, row);
+    const bySlot = new Map(previous.map((document) => [documentSlot(document), document]));
+    const verifiedIds = new Set<string>();
+    const canonical: DocumentSlot[] = [];
+    const insert: (typeof applicationDocuments.$inferInsert)[] = [];
+
+    for (const proposed of documents) {
+      if (verifiedIds.has(proposed.file.publicId)) {
+        throw new RouteError(422, 'INVALID_FILE', 'Use a separate upload for each file slot.', undefined,
+          { fields: [{ path: proposed.fieldPath, message: 'Upload a separate file for this slot.' }] });
+      }
+      verifiedIds.add(proposed.file.publicId);
+      const key = documentSlot(proposed);
+      const same = bySlot.get(key);
+      if (same?.file.publicId === proposed.file.publicId) {
+        bySlot.delete(key);
+        canonical.push(same);
+        continue;
+      }
+      const file = await storage.verifyAsset(proposed.file.publicId, userId, proposed.fieldPath, proposed.file);
+      canonical.push({ ...proposed, file });
+      insert.push({
+        applicationId: row.id, fieldPath: proposed.fieldPath, position: proposed.position,
+        cloudinaryPublicId: file.publicId, secureUrl: file.secureUrl, resourceType: file.resourceType,
+        deliveryType: 'authenticated', format: file.format, bytes: file.bytes, originalFilename: file.originalFilename,
+      });
+    }
+    const removed = [...bySlot.values()];
+    if (removed.length) {
+      await tx.delete(applicationDocuments).where(and(eq(applicationDocuments.applicationId, row.id),
+        inArray(applicationDocuments.id, removed.map(({ id }) => id))));
+    }
+    if (insert.length) await tx.insert(applicationDocuments).values(insert);
+    return { data, canonical, unused: removed.filter(({ file }) => !verifiedIds.has(file.publicId)).map(({ file }) => file) };
+  }
+
+  async function cleanup(userId: string, unused: FileRef[]) {
+    if (!unused.length) return;
+    try {
+      await database.transaction(async (tx) => {
+        await lockOwner(tx, userId);
+        const current = await mine(tx, userId, 'update');
+        if (!current) return;
+        const live = await previousFiles(tx, current);
+        const referenced = new Set(live.map(({ file }) => file.publicId));
+        await Promise.allSettled(unused.filter(({ publicId }) => !referenced.has(publicId))
+          .map((file) => storage.deleteAsset(file)));
+      });
+    } catch {
+      // A cleanup fault must not reverse a successful save or lose the replacement file.
+    }
+  }
+
+  async function draftRow(tx: Transaction, userId: string) {
+    const [row] = await tx.insert(applications).values({ userId }).returning();
+    return row;
+  }
+
+  return {
+    async getMine(userId: string) {
+      return database.transaction(async (tx) => readView(tx, userId, await mine(tx, userId, 'share')));
+    },
+
+    async issueUpload(userId: string, input: { fieldPath: string; fileName: string; fileType: string; bytes: number }) {
+      const field = fileField(input.fieldPath);
+      if (!field) throw new RouteError(422, 'INVALID_FILE_FIELD', 'Choose an upload field from the application.');
+      const format = uploadFormat(input.fileName, input.fileType);
+      const allowedFormats = config.allowedUploadTypes.map((value) => value === '.jpeg' ? 'jpg' : value.slice(1));
+      if (input.bytes > config.maxUploadBytes || !allowedFormats.includes(format) || (field.photo && format === 'pdf')) {
+        throw new RouteError(422, 'INVALID_FILE', 'Choose a supported file within the upload limit.');
+      }
+      return database.transaction(async (tx) => {
+        const row = await mine(tx, userId, 'share');
+        if (field.kind === 'receipt') {
+          const [voucher] = row ? await tx.select({ status: vouchers.status }).from(vouchers)
+            .where(and(eq(vouchers.applicationId, row.id), eq(vouchers.userId, userId))).for('share') : [];
+          if (voucher?.status !== 'pending') throw new RouteError(409, 'RECEIPT_UNAVAILABLE', 'A pending voucher is required to upload a receipt.');
+        } else if (row?.status === 'submitted' && isLockedPath(input.fieldPath)) throw lockError([input.fieldPath]);
+        return storage.signUpload({ userId, fieldPath: input.fieldPath, kind: field.kind, isImage: format !== 'pdf' });
+      });
+    },
+
+    async saveDraft(userId: string, input: ApplicationWrite) {
+      const result = await database.transaction(async (tx) => {
+        await lockOwner(tx, userId);
+        const current = await mine(tx, userId, 'update');
+        if (current?.status === 'submitted') throw new RouteError(409, 'SUBMITTED', 'This application has already been submitted.');
+        await checkVersion(tx, userId, current, input.version);
+        const values = parse(input.values, false);
+        const row = current ?? await draftRow(tx, userId);
+        const files = await replaceFiles(tx, userId, row, values);
+        const [saved] = await tx.update(applications).set({
+          data: files.data, version: current ? current.version + 1 : row.version, lastSavedAt: new Date(),
+        }).where(and(eq(applications.id, row.id), eq(applications.userId, userId))).returning();
+        return { response: await readView(tx, userId, saved), unused: files.unused };
+      });
+      await cleanup(userId, result.unused);
+      return result.response;
+    },
+
+    async submit(userId: string, input: ApplicationWrite) {
+      let result;
+      try {
+        result = await database.transaction(async (tx) => {
+          await lockOwner(tx, userId);
+          const current = await mine(tx, userId, 'update');
+          if (current?.status === 'submitted') {
+            throw new RouteError(409, 'ALREADY_SUBMITTED', 'This application has already been submitted.');
+          }
+          await checkVersion(tx, userId, current, input.version);
+          const values = parse(input.values, true);
+          const payment = getVoucherSettings();
+          const row = current ?? await draftRow(tx, userId);
+          const files = await replaceFiles(tx, userId, row, values);
+          const authoritative = draft.parse(withDocuments(files.data, files.canonical));
+          const eligibility = checkEligibility(authoritative, config);
+          if (eligibility.status === 'incomplete' || eligibility.status === 'not_eligible') {
+            throw new RouteError(422, 'NOT_ELIGIBLE', 'Complete the eligibility requirements before submitting.', undefined,
+              { fields: [...eligibility.incomplete, ...eligibility.fails] });
+          }
+          const { personal, posts } = authoritative;
+          if (!personal || !posts) throw new Error('Submission validation did not produce a complete application.');
+          const { feeTotal } = deriveApplicationTotals(authoritative, config);
+          const now = new Date();
+          const dueDate = new Date(config.today + 'T00:00:00Z');
+          dueDate.setUTCDate(dueDate.getUTCDate() + payment.validDays);
+          await tx.update(applications).set({
+            status: 'submitted', version: row.version + 1, data: files.data,
+            fullName: personal.fullName, fatherName: personal.fatherName, dateOfBirth: personal.dateOfBirth,
+            cnic: personal.cnic, gender: personal.gender, domicile: personal.domicile, posts,
+            feePerPost: config.feePerPost, feeTotal, lastSavedAt: now, submittedAt: now, declarationAcceptedAt: now,
+          }).where(and(eq(applications.id, row.id), eq(applications.userId, userId)));
+          const sequence = await tx.execute<{ value: string }>(sql`SELECT nextval('voucher_no_seq')::text AS value`);
+          const voucherNo = payment.prefix + config.today.slice(0, 4) + '-' + sequence.rows[0].value.padStart(6, '0');
+          const [voucher] = await tx.insert(vouchers).values({
+            voucherNo, applicationId: row.id, userId, amount: feeTotal, feePerPost: config.feePerPost,
+            posts, bankSnapshot: payment.bank, issuedAt: now, dueDate: dueDate.toISOString().slice(0, 10),
+          }).returning();
+          return { voucher, unused: files.unused };
+        });
+      } catch (error) {
+        if (constraintName(error) === 'applications_submitted_cnic_idx') {
+          throw new RouteError(409, 'CNIC_ALREADY_SUBMITTED', 'An application has already been submitted with this CNIC.');
+        }
+        throw error;
+      }
+      await cleanup(userId, result.unused);
+      return result.voucher;
+    },
+
+    async updateSubmitted(userId: string, input: ApplicationWrite) {
+      const result = await database.transaction(async (tx) => {
+        await lockOwner(tx, userId);
+        const row = await mine(tx, userId, 'update');
+        if (row?.status !== 'submitted') throw new RouteError(409, 'NOT_SUBMITTED', 'Submit the application before updating it.');
+        await checkVersion(tx, userId, row, input.version);
+        const previous = withDocuments(row.data, await previousFiles(tx, row));
+        const merged = mergePatch(previous, withoutClientFees(input.values));
+        const parsed = draft.safeParse(merged);
+        const prospective = parsed.success ? normalizeForPosts(parsed.data) : merged;
+        const locked = diffLockedPaths(comparableLocks(previous), comparableLocks(prospective));
+        if (locked.length) throw lockError(locked);
+        const values = parse(merged, true);
+        const files = await replaceFiles(tx, userId, row, values);
+        const current = withDocuments(files.data, files.canonical);
+        const changedPaths = diffValuePaths(previous, current);
+        if (!changedPaths.length) return { response: await readView(tx, userId, row), unused: [] };
+        const snapshot = (values: Record<string, unknown>) =>
+          Object.fromEntries(changedPaths.map((path) => [path, valueAtPath(values, path) ?? null]));
+        const [saved] = await tx.update(applications).set({
+          data: files.data, version: row.version + 1, lastSavedAt: new Date(),
+        }).where(and(eq(applications.id, row.id), eq(applications.userId, userId))).returning();
+        await tx.insert(applicationEdits).values({
+          applicationId: row.id, userId, changedPaths, before: snapshot(previous), after: snapshot(current),
+        });
+        return { response: await readView(tx, userId, saved), unused: files.unused };
+      });
+      await cleanup(userId, result.unused);
+      return result.response;
+    },
+  };
+}
+
+export async function applicationService() {
+  const { db } = await import('../db/client');
+  return createApplicationService(db, cloudinary, applicationSettings(), voucherSettings);
+}

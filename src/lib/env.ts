@@ -113,7 +113,8 @@ export function requireDatabaseUrl(key: keyof ReturnType<typeof loadDatabaseEnv>
       const parsed = new URL(value);
       return parsed.hostname.toLowerCase().replace(/-pooler(?=\.)/, '');
     };
-    if ([settings.DATABASE_URL, settings.DATABASE_URL_UNPOOLED].some((other) => other && target(other) === target(url))) {
+    if (process.env.BASIP_ALLOW_SHARED_TEST_DATABASE !== 'true' &&
+        [settings.DATABASE_URL, settings.DATABASE_URL_UNPOOLED].some((other) => other && target(other) === target(url))) {
       throw new Error('DATABASE_URL_TEST must point to a separate test branch.');
     }
   }
@@ -124,6 +125,43 @@ export function cacheDatabaseInDevelopment() {
   return process.env.NODE_ENV === 'development';
 }
 
+export function loadCloudinaryEnv() {
+  return readEnv(z.object({
+    CLOUDINARY_CLOUD_NAME: text,
+    CLOUDINARY_API_KEY: text,
+    CLOUDINARY_API_SECRET: text,
+    CLOUDINARY_UPLOAD_FOLDER: text.regex(/^[A-Za-z0-9_-]+(?:\/[A-Za-z0-9_-]+)*$/).default('basip'),
+    CLOUDINARY_SIGNED_URL_TTL_SECONDS: integer.positive().default(600),
+    NEXT_PUBLIC_IMAGE_MAX_PX_PHOTO: integer.positive().default(800),
+    NEXT_PUBLIC_IMAGE_MAX_PX_DOC: integer.positive().default(2000),
+  }), {
+    CLOUDINARY_CLOUD_NAME: process.env.CLOUDINARY_CLOUD_NAME || undefined,
+    CLOUDINARY_API_KEY: process.env.CLOUDINARY_API_KEY || undefined,
+    CLOUDINARY_API_SECRET: process.env.CLOUDINARY_API_SECRET || undefined,
+    CLOUDINARY_UPLOAD_FOLDER: process.env.CLOUDINARY_UPLOAD_FOLDER || undefined,
+    CLOUDINARY_SIGNED_URL_TTL_SECONDS: process.env.CLOUDINARY_SIGNED_URL_TTL_SECONDS || undefined,
+    NEXT_PUBLIC_IMAGE_MAX_PX_PHOTO: process.env.NEXT_PUBLIC_IMAGE_MAX_PX_PHOTO || undefined,
+    NEXT_PUBLIC_IMAGE_MAX_PX_DOC: process.env.NEXT_PUBLIC_IMAGE_MAX_PX_DOC || undefined,
+  }, 'Cloudinary');
+}
+
+export function loadVoucherEnv() {
+  return readEnv(z.object({
+    VOUCHER_PREFIX: text.default('BASIP-VCH-'),
+    VOUCHER_VALID_DAYS: integer.positive().default(14),
+    BANK_NAME: text, BANK_ACCOUNT_TITLE: text, BANK_ACCOUNT_NUMBER: text,
+    BANK_IBAN: text, BANK_BRANCH: text, BANK_BRANCH_CODE: text,
+  }), {
+    VOUCHER_PREFIX: process.env.VOUCHER_PREFIX || undefined,
+    VOUCHER_VALID_DAYS: process.env.VOUCHER_VALID_DAYS || undefined,
+    BANK_NAME: process.env.BANK_NAME || undefined,
+    BANK_ACCOUNT_TITLE: process.env.BANK_ACCOUNT_TITLE || undefined,
+    BANK_ACCOUNT_NUMBER: process.env.BANK_ACCOUNT_NUMBER || undefined,
+    BANK_IBAN: process.env.BANK_IBAN || undefined,
+    BANK_BRANCH: process.env.BANK_BRANCH || undefined,
+    BANK_BRANCH_CODE: process.env.BANK_BRANCH_CODE || undefined,
+  }, 'voucher');
+}
 export function authCookieName() {
   return readEnv(z.object({ AUTH_COOKIE_NAME: text.regex(/^[A-Za-z0-9_-]+$/).default('basip_session') }), {
     AUTH_COOKIE_NAME: process.env.AUTH_COOKIE_NAME || undefined,

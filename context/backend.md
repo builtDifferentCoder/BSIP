@@ -66,6 +66,8 @@ Use shared Zod schemas for JSON inputs. Errors have the shape `{ error: { code, 
 | `GET /api/vouchers/me/pdf` | Stream the owned voucher PDF as a private download from the Node runtime. |
 | `POST /api/vouchers/me/receipt` | Verify the owned pending voucher and receipt, then transition to `unverified`. |
 
+Application write requests send `{ values, version }`. Draft saves require `version`, with `null` for the first save. Submit and post-submit edits accept an optional version. GET, draft saves and post-submit edits return `{ application, documents, voucher }`. A stale write includes the latest view in the error's `current` property. Submitted applications hold file references in the documents table, and read responses place freshly signed references back into the form values.
+
 ## F. Authentication and security
 
 - Issue the JWT only in an httpOnly cookie with Secure in production, SameSite=Lax and Path=/, using the configured name and lifetime. Keep the JWT out of browser storage and response bodies. Load the current user and role from the DB during session validation.
@@ -78,6 +80,8 @@ Use shared Zod schemas for JSON inputs. Errors have the shape `{ error: { code, 
 ## G. Direct uploads
 
 The browser obtains signed Cloudinary parameters for the specific field path. It uploads directly to Cloudinary with progress, then sends a `FileRef` containing the returned public ID and metadata. The application API receives references and verifies them before saving, which keeps file bodies outside Vercel's request limit. Check path, file type and byte size before signing and again before persisting. After a successful DB commit, delete draft Cloudinary assets that were replaced or made irrelevant by a changed post selection. Locked files stay intact.
+
+Request a signature with `{ fieldPath, fileName, fileType, bytes }`. Send all fields from the returned `uploadParams` verbatim with the file, `signature` and `apiKey` (as `api_key`) to the Cloudinary upload endpoint for the returned `cloudName` and `resourceType`.
 
 ## H. Local backup and sessions
 
