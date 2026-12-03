@@ -44,3 +44,7 @@ const existingTestCenters = [
 ] as const;
 
 export const testCenters: readonly string[] = publicEnv.NEXT_PUBLIC_TEST_CENTRES ?? existingTestCenters;
+
+export function testCentreChoices(saved?: string) {
+  return saved && !testCenters.includes(saved) ? [...testCenters, saved] : testCenters;
+}

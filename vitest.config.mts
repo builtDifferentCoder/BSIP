@@ -4,7 +4,7 @@ import { fileURLToPath } from 'node:url';
 export default defineConfig({
   resolve: { alias: { '@': fileURLToPath(new URL('./src', import.meta.url)) } },
   test: {
-    exclude: [...configDefaults.exclude, '**/*.integration.test.ts', 'tests/**'],
+    exclude: [...configDefaults.exclude, '**/*.integration.test.ts', 'tests/**', '.tool-cache/**'],
     coverage: {
       provider: 'v8',
       include: [

@@ -21,7 +21,9 @@
     "test:db": "tsx scripts/test-db.ts",
     "test:auth": "playwright test auth.spec.ts",
     "test:apply": "playwright test application.spec.ts",
-    "test:voucher": "playwright test voucher.spec.ts"
+    "test:voucher": "playwright test voucher.spec.ts",
+    "test:admin": "playwright test tests/admin",
+    "test:admin:load": "node --conditions=react-server --import tsx scripts/seed-load.ts"
   },
   "dependencies": {
     "@hookform/resolvers": "^7.0.10",
@@ -43,6 +45,7 @@
     "zod": "^4.3.0"
   },
   "devDependencies": {
+    "@axe-core/playwright": "^4.14.1",
     "@electric-sql/pglite": "^0.6.1",
     "@next/env": "16.5.0",
     "@playwright/test": "^1.65.2",

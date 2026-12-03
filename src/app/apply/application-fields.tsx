@@ -13,7 +13,7 @@ import { experienceRequired, licenceCategoriesFor, qualificationOptionsFor, tota
 import { blockedPostLicence } from '@/features/application/post-licences';
 import type { DraftValues } from '@/features/application/schema/draft';
 import type { FileRef } from '@/features/application/schema/file-ref';
-import { testCenters } from '@/features/application/test-centers';
+import { testCentreChoices } from '@/features/application/test-centers';
 import type { ApplicationUI, CardSave } from './application-form';
 
 type Path = FieldPath<DraftValues>;
@@ -227,7 +227,7 @@ export function DocumentsCard({ app, save }: CardSave) {
 
 export function TestCenterCard({ app }: { app: ApplicationUI }) {
   return <ApplicationCard step={5} title="Test Centers">
-    <SelectField app={app} path="testCenter" label="Preferred test centre" choices={testCenters}
+    <SelectField app={app} path="testCenter" label="Preferred test centre" choices={testCentreChoices(app.values.testCenter)}
       placeholder="— Select a test center —" required />
   </ApplicationCard>;
 }

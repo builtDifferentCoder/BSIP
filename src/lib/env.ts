@@ -337,3 +337,7 @@ export function loadAppTimezone() {
     }, 'Use an IANA time zone such as Asia/Karachi.'),
   }), { APP_TIMEZONE: process.env.APP_TIMEZONE || undefined }, 'application time zone').APP_TIMEZONE;
 }
+
+export function adminIsolatedFixturesEnabled() {
+  return process.env.BASIP_ADMIN_E2E_ISOLATED === 'true' && !isProductionDeployment() && !secureAuthCookie();
+}

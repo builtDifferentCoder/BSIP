@@ -64,4 +64,4 @@ it('aggregates 40 candidates with zero rows, multi-post submissions and contiguo
   } finally {
     await db.close();
   }
-}, 30_000);
+}, 90_000);

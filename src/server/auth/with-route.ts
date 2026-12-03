@@ -21,11 +21,11 @@ export function withRoute<T = undefined, A extends Access = Access>(
 ) {
   return async function route(request: Request) {
     try {
-      const user = options.auth === 'admin' ? await requireAdmin()
-        : options.auth === 'user' ? await requireUser() : null;
+      const admin = options.auth === 'admin' ? await requireAdmin() : null;
       if (options.mutating && request.headers.get('origin') !== new URL(publicEnv.NEXT_PUBLIC_APP_URL).origin) {
         throw new RouteError(403, 'INVALID_ORIGIN', 'This request must come from the BASIP portal.');
       }
+      const user = options.auth === 'user' ? await requireUser() : admin;
       let input: T;
       if (options.schema) {
         let json: unknown;

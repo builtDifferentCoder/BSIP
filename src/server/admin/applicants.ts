@@ -1,7 +1,8 @@
 import 'server-only';
-import { and, asc, desc, eq, ilike, or, sql } from 'drizzle-orm';
+import { and, asc, desc, eq, ilike, isNull, or, sql, type SQL } from 'drizzle-orm';
 import { escapeSearch, receiptChecks, type ApplicantQuery } from '@/features/admin/applicants';
 import { postFor, postKeys, type PostKey } from '@/features/application/data/posts';
+import { loadCloudinaryEnv } from '@/lib/env';
 import { valueAtPath } from '@/features/application/locked-fields';
 import { auditLog } from '../admin-auth/audit';
 import { toFileRef } from '../application/documents';
@@ -12,7 +13,7 @@ import type { Database, Transaction } from '../db/connection';
 import { admins, applications, applicationDocuments, applicationEdits, users, vouchers, type Voucher } from '../db/schema';
 import { buildVoucherView, type VoucherCandidate } from '../voucher/build';
 import { receiptDetails } from '../voucher/service';
-import { applicantStatus } from './applicant-status';
+import { applicantStatus, overallApplicantStatus } from './applicant-status';
 
 const ownedVoucher = and(eq(vouchers.applicationId, applications.id), eq(vouchers.userId, users.id));
 const fullName = sql<string>`coalesce(${applications.fullName}, nullif(${applications.data}#>>'{personal,fullName}', ''), ${users.fullName})`;
@@ -29,8 +30,27 @@ function labelledPosts(keys: PostKey[] | null) {
   return (keys ?? []).filter((key) => validPosts.has(key)).map((key) => ({ key, label: postFor(key).label }));
 }
 
-export function applicantListQuery(db: Database | Transaction, query: ApplicantQuery) {
+function tabCondition(status: ApplicantQuery['status']) {
+  if (status === 'all') return undefined;
+  if (status === 'not_submitted') return sql`${applications.status} IS DISTINCT FROM 'submitted'`;
+  const voucherStatus = eq(vouchers.status, status);
+  return and(eq(applications.status, 'submitted'),
+    status === 'pending' ? or(voucherStatus, isNull(vouchers.id)) : voucherStatus);
+}
+
+function tabCounts(status: SQL | SQL.Aliased) {
+  return {
+    all: sql`count(*)`.mapWith(Number).as('all_count'),
+    not_submitted: sql`count(*) FILTER (WHERE ${status} = 'not_submitted')`.mapWith(Number).as('draft_count'),
+    pending: sql`count(*) FILTER (WHERE ${status} = 'pending')`.mapWith(Number).as('pending_count'),
+    unverified: sql`count(*) FILTER (WHERE ${status} = 'unverified')`.mapWith(Number).as('unverified_count'),
+    verified: sql`count(*) FILTER (WHERE ${status} = 'verified')`.mapWith(Number).as('verified_count'),
+  };
+}
+
+export function applicantListQuery(db: Pick<Database, '$with' | 'select' | 'with'>, query: ApplicantQuery) {
   const search = query.q ? escapeSearch(query.q) : undefined;
+  const hasFilters = Boolean(search || query.post || query.centre || query.province);
   const base = db.$with('matching_applicants').as(db.select({
     userId: sql<string>`${users.id}`.as('applicant_user_id'), email: users.email, registeredAt: users.createdAt,
     fullName: fullName.as('applicant_full_name'), cnic: cnic.as('cnic'), posts: posts.as('applicant_posts'),
@@ -45,18 +65,21 @@ export function applicantListQuery(db: Database | Transaction, query: ApplicantQ
       query.post ? sql`${posts} @> ARRAY[${query.post}]::text[]` : undefined,
       query.centre ? eq(testCentre, query.centre) : undefined,
       query.province ? eq(province, query.province) : undefined,
+      hasFilters ? undefined : tabCondition(query.status),
     )));
-  const counts = db.$with('applicant_counts').as(db.select({
-    all: sql`count(*)`.mapWith(Number).as('all_count'),
-    not_submitted: sql`count(*) FILTER (WHERE ${base.voucherStatus} = 'not_submitted')`.mapWith(Number).as('draft_count'),
-    pending: sql`count(*) FILTER (WHERE ${base.voucherStatus} = 'pending')`.mapWith(Number).as('pending_count'),
-    unverified: sql`count(*) FILTER (WHERE ${base.voucherStatus} = 'unverified')`.mapWith(Number).as('unverified_count'),
-    verified: sql`count(*) FILTER (WHERE ${base.voucherStatus} = 'verified')`.mapWith(Number).as('verified_count'),
-  }).from(base));
+  const countQuery = hasFilters ? db.select(tabCounts(base.voucherStatus)).from(base)
+    : db.select({
+      all: sql`registered`.mapWith(Number).as('all_count'),
+      not_submitted: sql`registered - submitted`.mapWith(Number).as('draft_count'),
+      pending: sql`submitted - unverified - verified`.mapWith(Number).as('pending_count'),
+      unverified: sql`unverified`.mapWith(Number).as('unverified_count'),
+      verified: sql`verified`.mapWith(Number).as('verified_count'),
+    }).from(sql`(${overallApplicantStatus}) AS overall_counts`);
+  const counts = db.$with('applicant_counts').as(countQuery);
   const sort = query.sort === 'oldest_receipt' ? asc(base.receiptSubmittedAt)
     : query.sort === 'name' ? asc(base.fullName) : desc(base.registeredAt);
   const page = db.$with('applicant_page').as(db.select().from(base)
-    .where(query.status === 'all' ? undefined : eq(base.voucherStatus, query.status))
+    .where(hasFilters && query.status !== 'all' ? eq(base.voucherStatus, query.status) : undefined)
     .orderBy(sort, asc(base.userId)).limit(query.pageSize).offset((query.page - 1) * query.pageSize));
 
   const tiles = query.view === 'tiles';
@@ -82,8 +105,12 @@ export function applicantListQuery(db: Database | Transaction, query: ApplicantQ
     .orderBy(pageSort, asc(page.userId));
 }
 
+function staffSignedUrl(file: Parameters<typeof cloudinary.signedUrl>[0]) {
+  return cloudinary.signedUrl(file, Math.min(600, loadCloudinaryEnv().CLOUDINARY_SIGNED_URL_TTL_SECONDS));
+}
+
 function verification(voucher: Voucher, candidate: VoucherCandidate, verifiedByName: string | null) {
-  const receipt = receiptDetails(voucher, cloudinary);
+  const receipt = receiptDetails(voucher, { signedUrl: staffSignedUrl });
   return {
     id: voucher.id, view: buildVoucherView(voucher, candidate), amount: voucher.amount,
     verifiedAt: voucher.verifiedAt?.toISOString() ?? null, verifiedByName,
@@ -148,7 +175,7 @@ export async function applicantDetails(db: Database | Transaction, userId: strin
       } : null,
       documents: documents.map((document) => ({
         path: document.fieldPath, position: document.position, format: document.format,
-        filename: document.originalFilename, url: cloudinary.signedUrl(toFileRef(document)),
+        filename: document.originalFilename, url: staffSignedUrl(toFileRef(document)),
       })),
       edits: edits.map((edit) => ({
         id: edit.id, changedPaths: edit.changedPaths, before: edit.before, after: edit.after,

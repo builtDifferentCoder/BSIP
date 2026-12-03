@@ -10,6 +10,7 @@
 | [env.md](env.md) | Public and server-only configuration, with examples and phase requirements |
 | [open-questions.md](open-questions.md) | Conflicts in the sample and temporary implementation defaults |
 | [decisions.md](decisions.md) | Accepted architectural decisions and their rationale |
+| [Admin review](review-admin.md) | Staff workflow, security, query performance and accessibility verification |
 | [Reference sample](reference/BASIP_Online_Application_Form_SAMPLE_v10.html) | Client-approved v10 form, with markup, lookup data and behaviour |
 
 | Task | Read next |

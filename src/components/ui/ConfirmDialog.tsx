@@ -16,7 +16,7 @@ export function ConfirmDialog({ busy, error, close, save, discard, confirmation 
     {error && <div className="result no" role="alert">{error}</div>}
     {/* The dialog opens in response to an explicit click. */}
     <button type="button" className={confirmation ? 'btn btn-approve' : 'btn btn-navy'} autoFocus={!confirmation} disabled={busy} onClick={save}>
-      {busy ? 'Saving…' : 'Save and log out'}
+      {busy ? 'Saving…' : confirmation?.button ?? 'Save and log out'}
     </button>
     {discard && <button type="button" className="btn btn-outline" disabled={busy} onClick={discard}>Log out without saving</button>}
     <button type="button" className="confirm-cancel" autoFocus={Boolean(confirmation)} disabled={busy} onClick={close}>Cancel</button>

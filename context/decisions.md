@@ -39,3 +39,4 @@ These decisions are accepted for the indicated phase. Record any new dependency 
 | 033 | Separate admin session cookie | Staff and candidate sessions use independent keys, audiences and account lookups. |
 | 034 | Recharts | Render responsive, keyboard-accessible bar and line charts with one theme and exact-value HTML tables. |
 | 035 | PGlite as test tooling | Exercise migrations and administrative SQL in isolated PostgreSQL without a shared Neon database. |
+| 036 | Axe Playwright integration | Run the admin accessibility checks against the rendered Chrome pages and open dialogs. |

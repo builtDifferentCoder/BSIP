@@ -7,8 +7,7 @@ import { applicantStatuses, statusColors } from '@/features/admin/status-colors'
 import type { StatsQuery } from '@/features/admin/stats';
 import { loadAppTimezone } from '@/lib/env';
 import type { Database, Transaction } from '../db/connection';
-import { applications, users, vouchers } from '../db/schema';
-import { applicantStatus } from './applicant-status';
+import { overallApplicantStatus } from './applicant-status';
 
 type Count = { label: string; count: number };
 export type StatsAggregate = {
@@ -29,26 +28,21 @@ export function statsStatement(query: StatsQuery, timezone: string, now: Date) {
     : sql`today - ${daysBefore}::integer`;
   const interval = query.granularity === 'day' ? sql`interval '1 day'` : sql`interval '1 week'`;
   return sql`
-    WITH status_counts AS (
-      SELECT ${applicantStatus} AS label, count(*)::int AS count
-      FROM ${users}
-      LEFT JOIN ${applications} ON applications.user_id = users.id
-      LEFT JOIN ${vouchers} ON vouchers.application_id = applications.id AND vouchers.user_id = users.id
-      GROUP BY 1
+    WITH status_summary AS (
+      ${overallApplicantStatus}
     ), submitted AS (
       SELECT test_centre, province, district, posts FROM applications WHERE status = 'submitted'
-    ), centre_counts AS (
-      SELECT test_centre AS label, count(*)::int AS count FROM submitted WHERE test_centre IS NOT NULL GROUP BY 1
+    ), location_counts AS (
+      SELECT province, district, test_centre, grouping(province, district, test_centre) AS grouping_id, count(*)::int AS count
+      FROM submitted GROUP BY GROUPING SETS ((province), (province, district), (test_centre))
     ), post_counts AS (
       SELECT selections.post AS label, count(*)::int AS count FROM submitted
       CROSS JOIN LATERAL (SELECT DISTINCT post FROM unnest(submitted.posts) AS selected(post)) AS selections
       GROUP BY 1
-    ), province_counts AS (
-      SELECT province AS label, count(*)::int AS count FROM submitted WHERE province IS NOT NULL GROUP BY 1
     ), district_counts AS (
-      SELECT province, district, count(*)::int AS count FROM submitted
-      WHERE nullif(btrim(district), '') IS NOT NULL AND province IS NOT NULL
-      GROUP BY 1, 2 ORDER BY count DESC, province, district LIMIT 10
+      SELECT province, district, count FROM location_counts
+      WHERE grouping_id = 1 AND nullif(btrim(district), '') IS NOT NULL AND province IS NOT NULL
+      ORDER BY count DESC, province, district LIMIT 10
     ), local_today AS (
       SELECT timezone(${timezone}, ${instant}::timestamptz)::date AS today
     ), bounds AS (
@@ -68,13 +62,17 @@ export function statsStatement(query: StatsQuery, timezone: string, now: Date) {
       LEFT JOIN registrations ON registrations.bucket = series.bucket
     )
     SELECT
-      coalesce((SELECT jsonb_object_agg(label, count) FROM status_counts), '{}'::jsonb) AS statuses,
-      (SELECT count(*)::int FROM submitted) AS submitted,
-      coalesce((SELECT jsonb_object_agg(label, count) FROM centre_counts), '{}'::jsonb) AS centres,
+      jsonb_build_object('not_submitted', registered - submitted, 'pending', submitted - unverified - verified,
+        'unverified', unverified, 'verified', verified) AS statuses,
+      submitted::int AS submitted,
+      coalesce((SELECT jsonb_object_agg(test_centre, count) FROM location_counts
+        WHERE grouping_id = 6 AND test_centre IS NOT NULL), '{}'::jsonb) AS centres,
       coalesce((SELECT jsonb_object_agg(label, count) FROM post_counts), '{}'::jsonb) AS posts,
-      coalesce((SELECT jsonb_object_agg(label, count) FROM province_counts), '{}'::jsonb) AS provinces,
+      coalesce((SELECT jsonb_object_agg(province, count) FROM location_counts
+        WHERE grouping_id = 3 AND province IS NOT NULL), '{}'::jsonb) AS provinces,
       coalesce((SELECT jsonb_agg(to_jsonb(district_counts) ORDER BY count DESC, province, district) FROM district_counts), '[]'::jsonb) AS districts,
       coalesce((SELECT jsonb_agg(to_jsonb(registration_series) ORDER BY label) FROM registration_series), '[]'::jsonb) AS registrations
+    FROM status_summary
   `;
 }
 

@@ -48,7 +48,7 @@ function ReceiptViewer({ receipt }: { receipt: Receipt }) {
       <div className="admin-controls">
         <Button onClick={() => setScale((value) => Math.min(value + 0.25, 4))} disabled={scale >= 4}>Zoom in</Button>
         <Button onClick={() => setScale((value) => Math.max(value - 0.25, 0.5))} disabled={scale <= 0.5}>Zoom out</Button>
-        <Button onClick={() => setAngle((value) => (value + 90) % 360)}>Rotate 90?</Button>
+        <Button onClick={() => setAngle((value) => (value + 90) % 360)}>Rotate 90°</Button>
         <a href={receipt.viewUrl} target="_blank" rel="noreferrer">Open original</a>
       </div>
       <div className="receipt-scroll">
@@ -85,9 +85,9 @@ export function VoucherVerificationPanel({ verification }: { verification: Verif
     {receipt && <section className="notebox">
       <strong>Check against voucher</strong>
       <ul className="receipt-checks">
-        <li>{receipt.checks.amountMatches ? '?' : '?'} Amount paid {formatMoney(receipt.paidAmount)} ? Voucher {view.total}</li>
-        <li>{receipt.checks.dateMatches ? '?' : '?'} Paid on or after the voucher issue date</li>
-        <li>{receipt.checks.uniqueReference ? '?' : '?'} Transaction reference used only once</li>
+        <li>{receipt.checks.amountMatches ? '✓' : '✗'} Amount paid covers voucher total ({formatMoney(receipt.paidAmount)} of {view.total})</li>
+        <li>{receipt.checks.dateMatches ? '✓' : '✗'} Paid on or after the voucher issue date</li>
+        <li>{receipt.checks.uniqueReference ? '✓' : '✗'} Transaction reference used only once</li>
         <li>Receipt uploaded {receipt.checks.elapsedDays} {receipt.checks.elapsedDays === 1 ? 'day' : 'days'} ago</li>
       </ul>
       <p className="muted">Confirm the bank account number, amount and voucher ID against the uploaded receipt before approving.</p>

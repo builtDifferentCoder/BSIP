@@ -3,5 +3,5 @@ const timestamp = new Intl.DateTimeFormat('en-PK', {
 });
 
 export function adminDate(value: string | null | undefined) {
-  return value ? timestamp.format(new Date(value)) : '?';
+  return value ? timestamp.format(new Date(value)) : '—';
 }

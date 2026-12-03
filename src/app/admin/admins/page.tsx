@@ -13,8 +13,8 @@ export default async function AdminsPage() {
         <thead><tr>{['Name', 'Email', 'Created by', 'Created at', 'Last login'].map((label) => <th scope="col" key={label}>{label}</th>)}</tr></thead>
         <tbody>{admins.map((admin) => <tr key={admin.id}>
           <td>{admin.fullName}{admin.isSuper && ' (Super Admin)'}</td><td>{admin.email}</td>
-          <td>{admin.createdBy ?? '?'}</td><td>{admin.createdAt.toLocaleDateString('en-PK')}</td>
-          <td>{admin.lastLoginAt?.toLocaleString('en-PK') ?? '?'}</td>
+          <td>{admin.createdBy ?? '—'}</td><td>{admin.createdAt.toLocaleDateString('en-PK')}</td>
+          <td>{admin.lastLoginAt?.toLocaleString('en-PK') ?? '—'}</td>
         </tr>)}</tbody>
       </table></div>
     </Card>

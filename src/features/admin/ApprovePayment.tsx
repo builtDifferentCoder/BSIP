@@ -35,7 +35,7 @@ export function ApprovePayment({ name, payment, close, onApproved, onConflict }:
   return <ConfirmDialog busy={busy} error={error} close={close} save={() => void approve()}
     confirmation={{
       title: 'Approve payment for ' + name + '?',
-      description: 'Voucher ' + payment.view.voucherNo + ' ? ' + payment.view.total + '. The application will be marked verified.',
+      description: 'Voucher ' + payment.view.voucherNo + ' · ' + payment.view.total + '. The application will be marked verified.',
       button: 'Approve',
     }} />;
 }

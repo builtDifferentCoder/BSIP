@@ -37,7 +37,7 @@ export function CountBars({ data, title }: { data: Datum[]; title: string }) {
         <CartesianGrid horizontal={false} stroke={chartTheme.grid} />
         <XAxis type="number" allowDecimals={false} tick={tick} tickLine={axisLine} axisLine={axisLine} />
         <YAxis type="category" dataKey="label" tick={tick} tickLine={false} axisLine={axisLine} width={128} interval={0}
-          tickFormatter={(value: string) => value.length > 21 ? value.slice(0, 20) + '?' : value} />
+          tickFormatter={(value: string) => value.length > 21 ? value.slice(0, 20) + '…' : value} />
         <Tooltip cursor={false} />
         <Bar dataKey="count" name="Applicants" shape={draw} activeBar={draw} minPointSize={2}
           isAnimationActive={false} animationDuration={chartTheme.animationMs}

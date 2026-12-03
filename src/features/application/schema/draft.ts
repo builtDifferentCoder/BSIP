@@ -10,7 +10,7 @@ import {
   hasPostLicenceConflict, licenceMismatchMessages, qualificationOptionsFor,
   qualificationValues, technicalChoices, visibleBlocks,
 } from '../logic/derive';
-import { testCenters } from '../test-centers';
+import { testCentreChoices } from '../test-centers';
 import { trainingDateError } from '../training-duration';
 import { cnicFormat, entry, isoDate, mobileFormat, optionalEntry, optionalNumber } from './common';
 import { fileRefSchema } from './file-ref';
@@ -25,7 +25,7 @@ const marks = optionalNumber(z.number().int().min(0).max(1_000_000));
 const company = entry(160);
 const shortText = entry(80);
 
-export function draftSchema(config: ApplicationConfig) {
+export function draftSchema(config: ApplicationConfig, savedTestCentre?: string) {
   const file = fileRefSchema(config).optional();
   const year = optionalNumber(z.number().int().min(1980).max(config.recruitmentYear));
   const certificate = { certificate: file };
@@ -97,7 +97,7 @@ export function draftSchema(config: ApplicationConfig) {
       degrees: z.array(fileRefSchema(config)).max(100).optional(),
       experience: z.array(fileRefSchema(config)).max(100).optional(),
     }).optional(),
-    testCenter: optionalEntry(z.enum(testCenters)),
+    testCenter: optionalEntry(z.enum(testCentreChoices(savedTestCentre))),
     declarationAccepted: z.boolean().optional(),
   }).superRefine((values, ctx) => {
     const issue = (path: Array<string | number>, message: string) => ctx.addIssue({ code: 'custom', path, message });

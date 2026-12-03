@@ -168,3 +168,11 @@ describe('authentication and receipt payloads', () => {
     expect(termsFor(2190, 'Rs.')[18]).toContain('Rs. 2,190 per post');
   });
 });
+
+it('allows a retired test centre only when retaining the saved value', () => {
+  const retired = 'Retired test centre';
+  const values = { ...applicationFixture('driver'), testCenter: retired };
+  expect(draftSchema(config).safeParse(values).success).toBe(false);
+  expect(draftSchema(config, retired).safeParse(values).success).toBe(true);
+  expect(submitSchema(config, { testCentre: retired }).safeParse(values).success).toBe(true);
+});

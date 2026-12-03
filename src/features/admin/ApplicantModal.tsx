@@ -37,15 +37,15 @@ const sectionLabels = {
 
 const fileLabels: Record<string, string> = {
   'personal.photo': 'Passport-size photograph',
-  'personal.cnicFront': 'CNIC ? front',
-  'personal.cnicBack': 'CNIC ? back',
+  'personal.cnicFront': 'CNIC — front',
+  'personal.cnicBack': 'CNIC — back',
   'personal.domicileScan': 'Domicile scan',
   'academics.certificate': 'Educational degree / certificate',
   'technical.certificate': 'Technical qualification certificate',
   'technical.pcaa.photo': 'Licence photograph',
   'technical.pcaa.validUptoPhoto': 'Valid-upto photograph',
-  'driving.front': 'Driving licence ? front side',
-  'driving.back': 'Driving licence ? back side',
+  'driving.front': 'Driving licence — front side',
+  'driving.back': 'Driving licence — back side',
   'documents.degrees': 'Academic degrees / result cards',
   'documents.experience': 'Experience certificate',
 };
@@ -58,22 +58,22 @@ function labelFor(path: string) {
 }
 
 function DisplayValue({ value }: { value: unknown }) {
-  if (value == null || value === '') return '?';
+  if (value == null || value === '') return '—';
   if (typeof value === 'boolean') return value ? 'Yes' : 'No';
   if (typeof value === 'string' || typeof value === 'number') return String(value);
   if (Array.isArray(value)) {
-    if (!value.length) return '?';
+    if (!value.length) return '—';
     return <ol>{value.map((entry, index) => <li key={index}><DisplayValue value={entry} /></li>)}</ol>;
   }
   if (typeof value === 'object') {
     if ('originalFilename' in value && typeof value.originalFilename === 'string') return value.originalFilename;
     const entries = Object.entries(value);
-    if (!entries.length) return '?';
+    if (!entries.length) return '—';
     return <dl className="admin-detail-values">{entries.map(([key, child]) => <div key={key}>
       <dt>{labelFor(key)}</dt><dd><DisplayValue value={child} /></dd>
     </div>)}</dl>;
   }
-  return '?';
+  return '—';
 }
 
 function ApplicantSections({ detail }: { detail: ApplicantDetail }) {
@@ -105,9 +105,9 @@ function ApplicantSections({ detail }: { detail: ApplicantDetail }) {
       <Card>
         <h2>2. Posts Applied For</h2>
         <dl className="admin-detail-values">
-          <div><dt>Posts applied for</dt><dd>{selected.map((key) => posts[key].label).join(', ') || '?'}</dd></div>
+          <div><dt>Posts applied for</dt><dd>{selected.map((key) => posts[key].label).join(', ') || '—'}</dd></div>
           <div><dt>Preferred test centre</dt><dd><DisplayValue value={data.testCenter} /></dd></div>
-          <div><dt>Total application fee</dt><dd>{detail.application?.fee != null ? formatMoney(detail.application.fee) : '?'}</dd></div>
+          <div><dt>Total application fee</dt><dd>{detail.application?.fee != null ? formatMoney(detail.application.fee) : '—'}</dd></div>
         </dl>
       </Card>
       <Card>
@@ -120,7 +120,7 @@ function ApplicantSections({ detail }: { detail: ApplicantDetail }) {
       </Card>
       <Card>
         <h2>4. Documents</h2>
-        {!detail.documents.length && <p>?</p>}
+        {!detail.documents.length && <p>—</p>}
         <div className="admin-document-grid">{detail.documents.map((file) => <figure key={file.path + ':' + file.position}>
           <figcaption>{labelFor(file.path)}{file.position > 0 && ' (' + (file.position + 1) + ')'}</figcaption>
           <a href={file.url} target="_blank" rel="noreferrer"
@@ -172,12 +172,12 @@ export function ApplicantModal({ id, onClose, onUpdate }: { id: string; onClose:
   return <ModalDialog className="card applicant-dialog" titleId={title} onClose={onClose}>
     <div className="admin-dialog-header">
       <h2 id={title}>{detail?.displayName ?? 'Applicant details'}</h2>
-      <button type="button" className="btn btn-outline" aria-label="Close application" onClick={onClose}>?</button>
+      <button type="button" className="btn btn-outline" aria-label="Close application" onClick={onClose}>×</button>
     </div>
     {error && <Result tone="no">{error}</Result>}
-    {!detail && !error && <p role="status">Loading applicant?</p>}
+    {!detail && !error && <p role="status">Loading applicant…</p>}
     {detail && <>
-      <p>CNIC {detail.cnic ?? '?'} ? Voucher {payment?.view.voucherNo ?? '?'} {status && <StatusBadge status={status} />}</p>
+      <p>CNIC {detail.cnic ?? '—'} · Voucher {payment?.view.voucherNo ?? '—'} {status && <StatusBadge status={status} />}</p>
       <ApplicantSections detail={detail} />
       <Card>
         <h2>Voucher &amp; Payment</h2>

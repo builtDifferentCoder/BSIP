@@ -100,8 +100,13 @@ export function createApplicationService(
   const draft = draftSchema(config);
   const submit = submitSchema(config);
 
-  function parse(values: Record<string, unknown>, complete: boolean) {
-    const result = (complete ? submit : draft).safeParse(withoutClientFees(values));
+  function savedTestCentre(data: Record<string, unknown>) {
+    return typeof data.testCenter === 'string' ? data.testCenter : undefined;
+  }
+
+  function parse(values: Record<string, unknown>, complete: boolean, submitted?: Application) {
+    const schema = submitted ? submitSchema(config, { testCentre: savedTestCentre(submitted.data) }) : complete ? submit : draft;
+    const result = schema.safeParse(withoutClientFees(values));
     if (!result.success) throw invalidFields(result.error.issues);
     return normalizeForPosts(result.data);
   }
@@ -128,7 +133,7 @@ export function createApplicationService(
     const [voucher] = await tx.select().from(vouchers)
       .where(and(eq(vouchers.applicationId, row.id), eq(vouchers.userId, userId)));
     const data = withDocuments(row.data, files);
-    const totals = deriveApplicationTotals(draft.parse(data), { ...config, feePerPost: row.feePerPost ?? config.feePerPost });
+    const totals = deriveApplicationTotals(draftSchema(config, savedTestCentre(row.data)).parse(data), { ...config, feePerPost: row.feePerPost ?? config.feePerPost });
     const documents = files.map(({ fieldPath, position, file }) => ({
       fieldPath, position, file: { ...file, secureUrl: storage.signedUrl(file) },
     }));
@@ -315,11 +320,11 @@ export function createApplicationService(
         await checkVersion(tx, userId, row, input.version);
         const previous = withDocuments(row.data, await previousFiles(tx, row));
         const merged = mergePatch(previous, withoutClientFees(input.values));
-        const parsed = draft.safeParse(merged);
+        const parsed = draftSchema(config, savedTestCentre(row.data)).safeParse(merged);
         const prospective = parsed.success ? normalizeForPosts(parsed.data) : merged;
         const locked = diffLockedPaths(comparableLocks(previous), comparableLocks(prospective));
         if (locked.length) throw lockError(locked);
-        const values = parse(merged, true);
+        const values = parse(merged, true, row);
         const files = await replaceFiles(tx, userId, row, values);
         const current = withDocuments(files.data, files.canonical);
         const changedPaths = diffValuePaths(previous, current);

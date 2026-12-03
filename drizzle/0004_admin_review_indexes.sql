@@ -1,0 +1,2 @@
+CREATE INDEX "users_registration_page_idx" ON "users" USING btree ("created_at" DESC NULLS LAST,"id");--> statement-breakpoint
+CREATE INDEX "vouchers_status_receipt_idx" ON "vouchers" USING btree ("status","receipt_submitted_at","user_id");

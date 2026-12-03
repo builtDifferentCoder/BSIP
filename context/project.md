@@ -9,7 +9,7 @@ The Bureau of Aircraft Safety and Investigation Pakistan (BASIP) is recruiting f
 
 ## Admin flow
 
-Sign in ? dashboard statistics ? filter applicants ? open a record and its evidence ? approve an uploaded receipt. The candidate dashboard then shows ?Payment verified?.
+Sign in → dashboard statistics → filter applicants → open a record and its evidence → approve an uploaded receipt. The candidate dashboard then shows “Payment verified”.
 
 ## Candidate flow
 

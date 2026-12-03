@@ -28,9 +28,9 @@ export function RefreshStats({ updatedAt, timezone }: { updatedAt: string; timez
 
   return <>
     <div className="admin-controls">
-      <span className="muted">Last updated <time dateTime={updatedAt}>{time}</time> ?</span>
+      <span className="muted">Last updated <time dateTime={updatedAt}>{time}</time> ·</span>
       <button className="btn btn-outline" type="button" disabled={pending} onClick={() => void refresh()}>
-        {pending ? 'Refreshing?' : 'Refresh'}
+        {pending ? 'Refreshing…' : 'Refresh'}
       </button>
     </div>
     {error && <Result tone="no">{error}</Result>}

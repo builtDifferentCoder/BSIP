@@ -22,6 +22,7 @@ export const users = pgTable('users', {
   updatedAt: updatedAt(),
 }, (row) => [
   index('users_created_at_idx').on(row.createdAt),
+  index('users_registration_page_idx').on(row.createdAt.desc(), row.id),
   check('users_email_normalized', sql`${row.email} = lower(btrim(${row.email})) AND ${row.email} <> ''`),
 ]);
 
@@ -158,6 +159,7 @@ export const vouchers = pgTable('vouchers', {
 }, (row) => [
   uniqueIndex('vouchers_transaction_ref_idx').on(row.transactionRef).where(sql`${row.transactionRef} IS NOT NULL`),
   index('vouchers_status_idx').on(row.status),
+  index('vouchers_status_receipt_idx').on(row.status, row.receiptSubmittedAt, row.userId),
   index('vouchers_user_id_idx').on(row.userId),
 ]);
 

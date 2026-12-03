@@ -91,14 +91,16 @@ export function focusApplicationField(path: string) {
 
 export function useApplication(userId: string, config: ApplicationConfig) {
   const router = useRouter();
-  const draft = useMemo(() => draftSchema(config), [config]);
+  const [view, setView] = useState<ApplicationView>(blank);
+  const submitted = view.application?.status === 'submitted';
+  const savedCentre = submitted ? view.application?.data.testCenter : undefined;
+  const draft = useMemo(() => draftSchema(config, savedCentre), [config, savedCentre]);
   const submit = useMemo(() => submitSchema(config), [config]);
   const form = useForm<DraftValues>({
     resolver: zodResolver(draft as z.ZodType<DraftValues, DraftValues>), mode: 'onChange', defaultValues: {},
   });
   const { reset, getValues, setValue, setError, clearErrors, control } = form;
   const values = useWatch({ control });
-  const [view, setView] = useState<ApplicationView>(blank);
   const [ready, setReady] = useState(false);
   const [online, setOnline] = useState(true);
   const [reconnected, setReconnected] = useState(false);
@@ -130,7 +132,6 @@ export function useApplication(userId: string, config: ApplicationConfig) {
   const fileWrites = useRef(new Map<UploadPath, Promise<void>>());
   const controllers = useRef(new Map<UploadPath, AbortController>());
   const uploads = useRef<Partial<Record<UploadPath, FileRef[]>>>({});
-  const submitted = view.application?.status === 'submitted';
 
   const currentSnapshot = useCallback(() => {
     const value = getValues();
@@ -432,7 +433,8 @@ export function useApplication(userId: string, config: ApplicationConfig) {
         });
       }));
       const current = withoutInactivePostFields(withUploads(input, uploads.current), true);
-      const parsed = (mode === 'submit' ? submit : draft).safeParse(current);
+      const schema = mode === 'submit' ? submit : submitted ? draftSchema(config, input.testCenter) : draft;
+      const parsed = schema.safeParse(current);
       if (!parsed.success) {
         applyErrors(parsed.error.issues.map(({ path, message }) => ({ path: path.join('.'), message })), !inDialog);
         throw new Error('Check the highlighted fields.');

@@ -72,9 +72,9 @@ function ApplicantsTable({ data, onOpen }: { data: ApplicantList; onOpen: (id: s
       onKeyDown={(event) => { if (event.target === event.currentTarget && event.key === 'Enter') onOpen(row.userId); }}>
       <td>{(data.page - 1) * data.pageSize + index + 1}</td>
       <td><button type="button" className="applicant-name" onClick={(event) => { event.stopPropagation(); onOpen(row.userId); }}>{row.fullName}</button></td>
-      <td>{row.cnic ?? '?'}</td><td>{row.posts.map((post) => post.label).join(', ') || '?'}</td>
-      <td>{row.testCentre ?? '?'}</td><td>{row.province ?? '?'}</td><td>{row.voucherNo ?? '?'}</td>
-      <td>{row.amount == null ? '?' : formatMoney(row.amount)}</td><td><StatusBadge status={row.voucherStatus} /></td>
+      <td>{row.cnic ?? '—'}</td><td>{row.posts.map((post) => post.label).join(', ') || '—'}</td>
+      <td>{row.testCentre ?? '—'}</td><td>{row.province ?? '—'}</td><td>{row.voucherNo ?? '—'}</td>
+      <td>{row.amount == null ? '—' : formatMoney(row.amount)}</td><td><StatusBadge status={row.voucherStatus} /></td>
       <td>{adminDate(row.submittedAt)}</td>
     </tr>)}</tbody>
   </table></div>;
@@ -144,7 +144,7 @@ export function ApplicantsPage({ data, query, id, invalidFilter }: {
     <div className="admin-controls" aria-label="Applicant pagination" role="group">
       <button type="button" className="btn btn-outline" disabled={query.page <= 1}
         onClick={() => navigate({ page: String(query.page - 1) })}>Previous</button>
-      <span>Page {data.page} of {data.pages} ? {data.total} applicants</span>
+      <span>Page {data.page} of {data.pages} · {data.total} applicants</span>
       <button type="button" className="btn btn-outline" disabled={query.page >= data.pages}
         onClick={() => navigate({ page: String(query.page + 1) })}>Next</button>
     </div>

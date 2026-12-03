@@ -280,4 +280,4 @@ Insert `Networking` and `Hardware speciality` after `Other Software` when IT Ass
 18. The competent authority's decision is final.
 19. On this online form, one application covers all posts ticked in Step 2; the fee is Rs. 1,500 per post ticked. A separate application with a separate fee is required for any post not ticked here.
 
-The selection is configured through `NEXT_PUBLIC_TEST_CENTRES` and locks upon submission.
+The selection is configured through `NEXT_PUBLIC_TEST_CENTRES` and locks upon submission. A previously submitted selection remains visible and valid for that application after it leaves the configured list.

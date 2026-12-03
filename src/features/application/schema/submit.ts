@@ -3,10 +3,11 @@ import type { ApplicationConfig } from '../config';
 import { checkEligibility } from '../logic/eligibility';
 import { draftSchema, type DraftValues } from './draft';
 
-export function submitSchema(config: ApplicationConfig) {
-  return draftSchema(config).pipe(z.custom<DraftValues>().superRefine((values, ctx) => {
+export function submitSchema(config: ApplicationConfig, submitted?: { testCentre?: string }) {
+  return draftSchema(config, submitted?.testCentre).pipe(z.custom<DraftValues>().superRefine((values, ctx) => {
     const eligibility = checkEligibility(values, config);
     for (const item of [...eligibility.incomplete, ...eligibility.fails]) {
+      if (submitted && !submitted.testCentre && item.path === 'testCenter') continue;
       const path = item.path.split('.').map((part) => /^\d+$/.test(part) ? Number(part) : part);
       ctx.addIssue({ code: 'custom', path, message: item.message });
     }
