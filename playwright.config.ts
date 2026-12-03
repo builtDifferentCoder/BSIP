@@ -9,7 +9,7 @@ const port = authTestPort();
 const baseURL = `http://localhost:${port}`;
 
 export default defineConfig({
-  testDir: './tests/auth',
+  testDir: './tests',
   workers: 1,
   timeout: 120_000,
   use: { baseURL, channel: 'chrome' },

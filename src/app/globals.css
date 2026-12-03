@@ -141,3 +141,8 @@ a.btn { font-family: Arial; text-align: center; text-decoration: none; }
 .header-logout { background: none; border: 0; padding: 0 0 0 6px; color: var(--sample-gold); font: inherit; cursor: pointer; }
 .header-logout:hover { text-decoration: underline; }
 .checkline > label { display: inline; margin: 0; font: inherit; }
+.confirm-dialog { width: calc(100% - 24px); max-width: 420px; margin: auto; border: 0; color: inherit; font-size: 14px; }
+.confirm-dialog::backdrop { background: rgba(0,0,0,.45); }
+.btn-outline { color: var(--sample-navy); background: var(--sample-white); border: 1px solid var(--sample-navy); }
+.confirm-cancel { display: block; margin: 12px auto 0; padding: 0; border: 0; background: none; color: var(--sample-navy); text-decoration: underline; cursor: pointer; }
+.post-chk-row > label { min-width: 0; font-weight: 400; cursor: pointer; }

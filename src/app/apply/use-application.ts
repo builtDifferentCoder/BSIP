@@ -1,0 +1,525 @@
+'use client';
+
+import { zodResolver } from '@hookform/resolvers/zod';
+import { useRouter } from 'next/navigation';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useForm, useWatch, type FieldPath } from 'react-hook-form';
+import type { z } from 'zod';
+import { ApplicationRequestError, requestJson, type ApplicationView, type FormFieldError } from '@/features/application/client-api';
+import type { ApplicationConfig } from '@/features/application/config';
+import { isLockedPath, valueAtPath } from '@/features/application/locked-fields';
+import { checkEligibility, type EligibilityResult } from '@/features/application/logic/eligibility';
+import { editableValues, restoreEditable } from '@/features/application/local-backup/editable';
+import { prepareOfflinePage } from '@/features/application/local-backup/offline';
+import {
+  clearBackup, clearSavedFiles, clearSavedValues, readBackup, readFiles, writeBackup, writeFiles, type PendingFiles,
+} from '@/features/application/local-backup/storage';
+import { draftSchema, type DraftValues } from '@/features/application/schema/draft';
+import { fileRefShape, type FileRef } from '@/features/application/schema/file-ref';
+import { submitSchema } from '@/features/application/schema/submit';
+import { logout, registerLogoutCleanup, registerLogoutGuard } from '@/features/auth/logout';
+import { uploadDocument } from '@/features/uploads/client';
+import { prepareDocument } from '@/features/uploads/compress';
+import { publicEnv } from '@/lib/env';
+
+type UploadPath = 'personal.photo' | 'personal.cnicFront' | 'personal.cnicBack' | 'personal.domicileScan' |
+  'documents.degrees' | 'documents.experience';
+type FileStatus = { text: string; error?: boolean };
+const filePaths: readonly UploadPath[] = [
+  'personal.photo', 'personal.cnicFront', 'personal.cnicBack', 'personal.domicileScan',
+  'documents.degrees', 'documents.experience',
+];
+const multiple = (path: string) => path.startsWith('documents.');
+const blank: ApplicationView = { application: null };
+
+function snapshotKey(values: DraftValues) {
+  function compact(key: string, value: unknown): unknown {
+    if (value === '' || (key === 'declarationAccepted' && value === false)) return undefined;
+    if (Array.isArray(value)) return value.map((item) => compact('', item));
+    if (value && typeof value === 'object' && !Array.isArray(value)) {
+      const entries = Object.entries(value).sort(([left], [right]) => left.localeCompare(right));
+      const present = entries.map(([name, entry]) => [name, compact(name, entry)] as const)
+        .filter(([, entry]) => entry !== undefined);
+      return present.length || !key ? Object.fromEntries(present) : undefined;
+    }
+    return value;
+  }
+  return JSON.stringify(compact('', values));
+}
+
+function withUploads(formValues: DraftValues, uploaded: Partial<Record<UploadPath, FileRef[]>>) {
+  const values = structuredClone(formValues);
+  for (const path of filePaths) {
+    const files = uploaded[path];
+    if (!files?.length) continue;
+    if (path === 'documents.degrees' || path === 'documents.experience') {
+      const key = path === 'documents.degrees' ? 'degrees' : 'experience';
+      values.documents = { ...values.documents, [key]: [...(values.documents?.[key] ?? []), ...files] };
+    } else {
+      values.personal = { ...values.personal, [path.slice('personal.'.length)]: files[0] };
+    }
+  }
+  return values;
+}
+
+function fileError(file: File, path: UploadPath, config: ApplicationConfig) {
+  const extension = file.name.match(/\.[^.]+$/)?.[0].toLowerCase();
+  const mime: Record<string, string> = { '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.png': 'image/png', '.pdf': 'application/pdf' };
+  if (!extension || !config.allowedUploadTypes.includes(extension) || mime[extension] !== file.type ||
+      (path === 'personal.photo' && extension === '.pdf')) {
+    return 'Choose an accepted file type.';
+  }
+  if (!file.size || file.size > config.maxUploadBytes) {
+    return 'Each file must be within ' + publicEnv.NEXT_PUBLIC_MAX_UPLOAD_MB + ' MB.';
+  }
+  return '';
+}
+
+export function focusApplicationField(path: string) {
+  const file = filePaths.find((candidate) => path.startsWith(candidate + '.'));
+  const field = document.getElementById(file ?? path) ?? document.getElementById(path.replace(/\.\d+(?:\..*)?$/, '')) ??
+    document.getElementById('post-specific');
+  const target = field instanceof HTMLSelectElement && field.disabled && path === 'personal.address.district'
+    ? document.getElementById('personal.address.province') : field;
+  target?.scrollIntoView({ block: 'center' });
+  target?.focus({ preventScroll: true });
+}
+
+export function useApplication(userId: string, config: ApplicationConfig) {
+  const router = useRouter();
+  const draft = useMemo(() => draftSchema(config), [config]);
+  const submit = useMemo(() => submitSchema(config), [config]);
+  const form = useForm<DraftValues>({
+    resolver: zodResolver(draft as z.ZodType<DraftValues, DraftValues>), mode: 'onChange', defaultValues: {},
+  });
+  const { reset, getValues, setValue, setError, clearErrors, control } = form;
+  const values = useWatch({ control });
+  const [view, setView] = useState<ApplicationView>(blank);
+  const [ready, setReady] = useState(false);
+  const [online, setOnline] = useState(true);
+  const [reconnected, setReconnected] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [expired, setExpired] = useState(false);
+  const [restored, setRestored] = useState(false);
+  const [error, setMessage] = useState('');
+  const [conflict, setConflict] = useState<ApplicationView>();
+  const [eligibility, setEligibility] = useState<EligibilityResult>();
+  const [pending, setPending] = useState<PendingFiles>({});
+  const [statuses, setStatuses] = useState<Partial<Record<UploadPath, FileStatus>>>({});
+  const [dialog, setDialog] = useState<HTMLElement>();
+  const [dialogError, setDialogError] = useState('');
+  const [dialogBusy, setDialogBusy] = useState(false);
+  const server = useRef<ApplicationView>(blank);
+  const serverLoaded = useRef(false);
+  const activeVersion = useRef<number | null>(null);
+  const submittedRef = useRef(false);
+  const loaded = useRef(false);
+  const stopped = useRef(false);
+  const operation = useRef(false);
+  const requestController = useRef<AbortController | null>(null);
+  const lastBackup = useRef('');
+  const lastWrittenAt = useRef<number | undefined>(undefined);
+  const hasUnbackedFiles = useRef(new Set<UploadPath>());
+  const fileState = useRef<PendingFiles>({});
+  const prepareTasks = useRef(new Map<UploadPath, Promise<void>>());
+  const uploadTasks = useRef(new Map<UploadPath, Promise<FileRef[]>>());
+  const fileWrites = useRef(new Map<UploadPath, Promise<void>>());
+  const controllers = useRef(new Map<UploadPath, AbortController>());
+  const uploads = useRef<Partial<Record<UploadPath, FileRef[]>>>({});
+  const submitted = view.application?.status === 'submitted';
+
+  const currentSnapshot = useCallback(() => {
+    const value = getValues();
+    return submittedRef.current ? editableValues(value) : value;
+  }, [getValues]);
+
+  const preciseDirty = useCallback(() => {
+    const saved = server.current.application?.data ?? {};
+    const baseline = submittedRef.current ? editableValues(saved) : saved;
+    return snapshotKey(currentSnapshot()) !== snapshotKey(baseline) ||
+      Object.values(fileState.current).some((files) => files.length) || prepareTasks.current.size > 0;
+  }, [currentSnapshot]);
+
+  const flush = useCallback(() => {
+    if (stopped.current || !loaded.current) return;
+    try {
+      if (!preciseDirty()) {
+        clearSavedValues(userId, lastWrittenAt.current);
+        lastWrittenAt.current = undefined;
+        lastBackup.current = '';
+        return;
+      }
+      const snapshot = currentSnapshot();
+      const encoded = snapshotKey(snapshot);
+      if (lastBackup.current === encoded) return;
+      const updatedAt = Date.now();
+      writeBackup({ userId, values: snapshot, updatedAt, serverVersion: activeVersion.current,
+        submitted: submittedRef.current });
+      lastBackup.current = encoded;
+      lastWrittenAt.current = updatedAt;
+    } catch {
+      setMessage('Could not keep a backup on this device. Save before closing this page.');
+    }
+  }, [currentSnapshot, preciseDirty, userId]);
+
+  const setFileStatus = useCallback((path: UploadPath, status: FileStatus) => {
+    setStatuses((previous) => ({ ...previous, [path]: status }));
+  }, []);
+
+  const invalidate = useCallback(() => {
+    setEligibility(undefined);
+    if (!submittedRef.current && getValues('declarationAccepted')) setValue('declarationAccepted', false);
+  }, [getValues, setValue]);
+
+  const adopt = useCallback((next: ApplicationView) => {
+    server.current = next;
+    serverLoaded.current = true;
+    activeVersion.current = next.application?.version ?? null;
+    submittedRef.current = next.application?.status === 'submitted';
+    setView(next);
+    reset(next.application?.data ?? {});
+  }, [reset]);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    const activeFiles = controllers.current;
+    stopped.current = false;
+    async function load() {
+      setOnline(navigator.onLine);
+      const [remote, blobs] = await Promise.allSettled([
+        navigator.onLine ? requestJson<ApplicationView>('/api/application', 'GET', undefined, controller.signal) :
+          Promise.reject(new Error('Offline')),
+        readFiles(userId),
+      ]);
+      if (controller.signal.aborted || stopped.current) return;
+      const backup = readBackup(userId);
+      if (remote.status === 'fulfilled') adopt(remote.value);
+      else if (remote.reason instanceof ApplicationRequestError && remote.reason.status === 401) setExpired(true);
+      else if (navigator.onLine) setMessage('Could not load the saved application. Reload the page to try again.');
+      if (blobs.status === 'rejected') setMessage('Could not open file backups on this device.');
+      const saved = server.current.application;
+      const savedAt = saved?.lastSavedAt ? Date.parse(saved.lastSavedAt) : 0;
+      const localFiles = Object.fromEntries(Object.entries(blobs.status === 'fulfilled' ? blobs.value : {})
+        .filter(([path, files]) => files.length && (!(submittedRef.current || backup?.submitted) || !isLockedPath(path))));
+      if (backup && backup.updatedAt > savedAt && (!submittedRef.current || backup.submitted)) {
+        activeVersion.current = backup.serverVersion;
+        if (backup.submitted && remote.status === 'rejected') {
+          submittedRef.current = true;
+          setView({ application: { data: {}, status: 'submitted', version: backup.serverVersion ?? 0, lastSavedAt: null } });
+        }
+        const restoredValues = submittedRef.current ? restoreEditable(saved?.data ?? {}, backup.values) : backup.values;
+        reset(restoredValues);
+        lastBackup.current = snapshotKey(backup.values);
+        lastWrittenAt.current = backup.updatedAt;
+        setRestored(true);
+      }
+      if (Object.keys(localFiles).length) {
+        fileState.current = localFiles;
+        setPending(localFiles);
+        setRestored(true);
+      }
+      loaded.current = true;
+      setReady(true);
+      void prepareOfflinePage().catch(() => {});
+    }
+    void load();
+    return () => {
+      controller.abort();
+      for (const task of activeFiles.values()) task.abort();
+    };
+  }, [adopt, reset, userId]);
+
+  useEffect(() => {
+    const timer = window.setTimeout(flush, publicEnv.NEXT_PUBLIC_LOCAL_BACKUP_DEBOUNCE_MS);
+    return () => window.clearTimeout(timer);
+  }, [flush, pending, values]);
+
+  useEffect(() => {
+    function connectivity() {
+      const connected = navigator.onLine;
+      setOnline(connected);
+      setReconnected(connected);
+      if (connected) void prepareOfflinePage().catch(() => {});
+      else flush();
+    }
+    function hide() { if (document.visibilityState === 'hidden') flush(); }
+    function beforeUnload(event: BeforeUnloadEvent) {
+      if (!stopped.current && preciseDirty() &&
+          (hasUnbackedFiles.current.size || snapshotKey(currentSnapshot()) !== lastBackup.current)) {
+        event.preventDefault();
+        event.returnValue = '';
+      }
+    }
+    window.addEventListener('online', connectivity);
+    window.addEventListener('offline', connectivity);
+    window.addEventListener('pagehide', flush);
+    window.addEventListener('beforeunload', beforeUnload);
+    document.addEventListener('visibilitychange', hide);
+    return () => {
+      window.removeEventListener('online', connectivity);
+      window.removeEventListener('offline', connectivity);
+      window.removeEventListener('pagehide', flush);
+      window.removeEventListener('beforeunload', beforeUnload);
+      document.removeEventListener('visibilitychange', hide);
+    };
+  }, [currentSnapshot, flush, preciseDirty]);
+
+  function showError(cause: unknown, focus = true) {
+    if (cause instanceof ApplicationRequestError) {
+      if (cause.status === 401) {
+        flush();
+        setExpired(true);
+      }
+      if (cause.code === 'VERSION_CONFLICT' && cause.current) setConflict(cause.current);
+      applyErrors(cause.fields, focus);
+    }
+    return cause instanceof Error ? cause.message : 'The request could not be completed. Try again.';
+  }
+
+  function applyErrors(errors: FormFieldError[], focus: boolean) {
+    for (const { path, message } of errors) {
+      const field = filePaths.find((file) => path.startsWith(file + '.')) ?? path;
+      setError(field as FieldPath<DraftValues>, { type: 'server', message });
+    }
+    if (focus && errors.length) requestAnimationFrame(() => focusApplicationField(errors[0].path));
+  }
+
+  function upload(path: UploadPath, signal: AbortSignal): Promise<FileRef[]> {
+    if (uploads.current[path]) return Promise.resolve(uploads.current[path]);
+    const inflight = uploadTasks.current.get(path);
+    if (inflight) return inflight;
+    setFileStatus(path, { text: 'Uploading 0%' });
+    const task = (async () => {
+      const refs: FileRef[] = [];
+      for (const file of fileState.current[path] ?? []) {
+        refs.push(await uploadDocument(path, file, (percent) => {
+          if (!signal.aborted) setFileStatus(path, { text: 'Uploading ' + percent + '%' });
+        }, signal));
+      }
+      signal.throwIfAborted();
+      uploads.current[path] = refs;
+      setFileStatus(path, { text: 'Uploaded. Save to keep your changes.' });
+      return refs;
+    })().finally(() => {
+      if (uploadTasks.current.get(path) === task) uploadTasks.current.delete(path);
+    });
+    uploadTasks.current.set(path, task);
+    return task;
+  }
+
+  function pick(path: UploadPath, selection: File[]) {
+    if (!selection.length || operation.current || (submitted && isLockedPath(path))) return;
+    const reason = selection.map((file) => fileError(file, path, config)).find(Boolean);
+    if (reason) { setFileStatus(path, { text: reason, error: true }); return; }
+    const count = (multiple(path) ? ((valueAtPath(getValues(), path) as FileRef[] | undefined)?.length ?? 0) +
+      (fileState.current[path]?.length ?? 0) : 0) + selection.length;
+    if (count > 100) { setFileStatus(path, { text: 'Choose at most 100 files for this field.', error: true }); return; }
+    controllers.current.get(path)?.abort();
+    uploadTasks.current.delete(path);
+    const controller = new AbortController();
+    controllers.current.set(path, controller);
+    const { signal } = controller;
+    const filesBefore = fileState.current[path] ?? [];
+    clearErrors(path);
+    invalidate();
+    hasUnbackedFiles.current.add(path);
+    setFileStatus(path, { text: selection.some((file) => file.type !== 'application/pdf') ? 'Compressing…' : '' });
+    const task = (async () => {
+      const prepared: File[] = [];
+      for (const file of selection) {
+        const compressed = await prepareDocument(file, {
+          maxEdge: path === 'personal.photo' ? publicEnv.NEXT_PUBLIC_IMAGE_MAX_PX_PHOTO : publicEnv.NEXT_PUBLIC_IMAGE_MAX_PX_DOC,
+          targetKB: publicEnv.NEXT_PUBLIC_IMAGE_TARGET_KB,
+        }, signal);
+        if (compressed.size > config.maxUploadBytes) throw new Error('The prepared file is over the upload limit.');
+        prepared.push(compressed);
+      }
+      signal.throwIfAborted();
+      delete uploads.current[path];
+      const files = multiple(path) ? [...filesBefore, ...prepared] : prepared;
+      fileState.current = { ...fileState.current, [path]: files };
+      setPending(fileState.current);
+      setFileStatus(path, { text: '' });
+      const writing = (fileWrites.current.get(path) ?? Promise.resolve()).catch(() => {})
+        .then(() => writeFiles(userId, path, files));
+      fileWrites.current.set(path, writing);
+      await writing;
+      if (!signal.aborted) hasUnbackedFiles.current.delete(path);
+      flush();
+    })();
+    prepareTasks.current.set(path, task);
+    void task.then(async () => {
+      if (navigator.onLine && !signal.aborted && !operation.current) await upload(path, signal);
+    }).catch((cause: unknown) => {
+      if (!signal.aborted) setFileStatus(path, { text: showError(cause, false), error: true });
+    }).finally(() => {
+      if (prepareTasks.current.get(path) === task) prepareTasks.current.delete(path);
+    });
+  }
+
+  async function clearLocal(all = true) {
+    await Promise.allSettled(fileWrites.current.values());
+    if (all) await clearBackup(userId).catch(() => {});
+    else {
+      clearSavedValues(userId, lastWrittenAt.current);
+      await clearSavedFiles(userId, fileState.current).catch(() => {});
+    }
+    fileState.current = {};
+    uploads.current = {};
+    fileWrites.current.clear();
+    hasUnbackedFiles.current.clear();
+    lastBackup.current = '';
+    lastWrittenAt.current = undefined;
+    setPending({});
+    setStatuses({});
+    setRestored(false);
+  }
+
+  async function persist(mode: 'save' | 'submit', version = activeVersion.current, inDialog = false) {
+    if (operation.current) throw new Error('Wait for the current save to finish.');
+    if (!navigator.onLine) {
+      flush();
+      throw new Error('Could not save — you appear to be offline. Your changes are still on this device.');
+    }
+    operation.current = true;
+    const controller = new AbortController();
+    requestController.current = controller;
+    setBusy(true);
+    setMessage('');
+    if (!inDialog) clearErrors();
+    try {
+      await Promise.all(prepareTasks.current.values());
+      const pendingPaths = filePaths.filter((path) => fileState.current[path]?.length && (!submitted || !isLockedPath(path)));
+      await Promise.all(pendingPaths.map((path) => {
+        const controller = controllers.current.get(path) ?? new AbortController();
+        controllers.current.set(path, controller);
+        return upload(path, controller.signal).catch((cause: unknown) => {
+          setFileStatus(path, { text: showError(cause, !inDialog), error: true });
+          throw cause;
+        });
+      }));
+      const current = withUploads(getValues(), uploads.current);
+      const parsed = (mode === 'submit' ? submit : draft).safeParse(current);
+      if (!parsed.success) {
+        applyErrors(parsed.error.issues.map(({ path, message }) => ({ path: path.join('.'), message })), !inDialog);
+        throw new Error('Check the highlighted fields.');
+      }
+      const body = { values: submitted ? editableValues(current) : parsed.data, version };
+      if (mode === 'submit') {
+        await requestJson('/api/application/submit', 'POST', body, controller.signal);
+        stopped.current = true;
+        await clearLocal();
+        router.push('/voucher');
+      } else {
+        const saved = await requestJson<ApplicationView>(submitted ? '/api/application' : '/api/application/draft',
+          submitted ? 'PATCH' : 'PUT', body, controller.signal);
+        adopt(saved);
+        await clearLocal(false);
+        setConflict(undefined);
+        setReconnected(false);
+      }
+    } catch (cause) {
+      flush();
+      throw new Error(showError(cause, !inDialog));
+    } finally {
+      operation.current = false;
+      requestController.current = null;
+      setBusy(false);
+    }
+  }
+
+  async function discardLocal(next?: ApplicationView) {
+    if (!next && !serverLoaded.current) {
+      try { next = await requestJson<ApplicationView>('/api/application'); }
+      catch (cause) { setMessage(showError(cause)); return; }
+    }
+    for (const controller of controllers.current.values()) controller.abort();
+    stopped.current = true;
+    await Promise.allSettled(prepareTasks.current.values());
+    await clearLocal();
+    adopt(next ?? server.current);
+    invalidate();
+    setConflict(undefined);
+    setMessage('');
+    stopped.current = false;
+  }
+
+  function check() {
+    clearErrors();
+    const eligibleFiles = Object.fromEntries(filePaths.flatMap((path) => {
+      const files = fileState.current[path];
+      if (!files?.length) return [];
+      return [[path, files.map((file) => fileRefShape.parse({
+        publicId: 'pending', secureUrl: 'https://pending.invalid', bytes: file.size, originalFilename: file.name,
+        format: file.type === 'application/pdf' ? 'pdf' : 'jpg', resourceType: 'image',
+      }))]];
+    }));
+    const complete = withUploads(getValues(), eligibleFiles);
+    const draftResult = draft.safeParse(complete);
+    const submitResult = submit.safeParse({ ...complete, declarationAccepted: true });
+    const result = checkEligibility(draftResult.success ? draftResult.data : complete, config);
+    const issues = (draftResult.success ? [] : draftResult.error.issues).map(({ path, message }) => ({ path: path.join('.'), message }));
+    if (issues.length) {
+      applyErrors(issues, false);
+      const messages = result.status === 'not_eligible' ? result.fails : result.incomplete;
+      messages.push(...issues.filter((issue) => !messages.some((item) => item.path === issue.path)));
+      if (result.status !== 'not_eligible') result.status = 'incomplete';
+    } else if (!submitResult.success && result.status.startsWith('eligible')) {
+      result.incomplete.push(...submitResult.error.issues.map(({ path, message }) => ({ path: path.join('.'), message })));
+      result.status = 'incomplete';
+    }
+    setEligibility(result);
+  }
+
+  useEffect(() => registerLogoutGuard((trigger) => {
+    if (!operation.current && (submittedRef.current || !preciseDirty())) return false;
+    setDialogError('');
+    setDialog(trigger);
+    return true;
+  }), [preciseDirty]);
+
+  useEffect(() => registerLogoutCleanup(async () => {
+    stopped.current = true;
+    loaded.current = false;
+    requestController.current?.abort();
+    for (const controller of controllers.current.values()) controller.abort();
+    await Promise.allSettled(prepareTasks.current.values());
+    await Promise.allSettled(fileWrites.current.values());
+    reset({});
+    setPending({});
+  }), [reset]);
+
+  function closeDialog() {
+    const trigger = dialog;
+    setDialog(undefined);
+    requestAnimationFrame(() => trigger?.focus());
+  }
+
+  async function logOutFromDialog(save: boolean) {
+    setDialogBusy(true);
+    setDialogError('');
+    try {
+      if (save) await persist('save', activeVersion.current, true);
+      await logout();
+    } catch (cause) {
+      setDialogError(cause instanceof Error ? cause.message : 'Could not log out. Try again.');
+    } finally {
+      setDialogBusy(false);
+    }
+  }
+
+  const savedTime = view.application?.lastSavedAt;
+  const status = busy ? 'Saving…' : !online ? 'You are offline — changes are kept on this device' :
+    reconnected ? 'You are back online — tap Save to store your changes' :
+    savedTime && !preciseDirty() ? 'Saved at ' + new Intl.DateTimeFormat('en-PK', {
+      hour: 'numeric', minute: '2-digit', hour12: true, timeZone: 'Asia/Karachi',
+    }).format(new Date(savedTime)).toUpperCase() : 'Not saved yet — your changes are kept on this device';
+
+  return {
+    form, values, ready, busy, submitted, expired, restored, error, conflict, eligibility, pending, statuses, dialog,
+    dialogError, dialogBusy, status, invalidate, pick, check, closeDialog, logOutFromDialog,
+    save: (version?: number | null) => void persist('save', version).catch((cause: Error) => setMessage(cause.message)),
+    submit: () => void persist('submit').catch((cause: Error) => setMessage(cause.message)),
+    discardLocal,
+  };
+}

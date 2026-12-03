@@ -2,7 +2,7 @@ import { configDefaults, defineConfig } from 'vitest/config';
 
 export default defineConfig({
   test: {
-    exclude: [...configDefaults.exclude, '**/*.integration.test.ts', 'tests/auth/**'],
+    exclude: [...configDefaults.exclude, '**/*.integration.test.ts', 'tests/**'],
     coverage: {
       provider: 'v8',
       include: [

@@ -89,6 +89,8 @@ Store unsaved form values with `updatedAt` and the server version in localStorag
 
 Explicit logout wipes all app keys and files, cached session info and in-memory form state across open tabs. If there are unsaved changes, offer “Save and log out”, “Log out without saving” and “Cancel”. A failed save leaves the dialog open and keeps the local backup. [Project flow](project.md#logout-and-expiry) defines the user-facing behavior.
 
+After an online visit to `/apply`, a service worker retains the page shell and its static assets for offline reloads. Application API responses and uploaded documents are excluded from the worker cache. Logout clears the shell cache and the application backups.
+
 ## I. Server verification
 
 The shared domain lives under `src/features/application/`. Browser and server construct `draftSchema(config)`, `submitSchema(config)` and `receiptSchema(config)` from trusted settings and explicit ISO calendar dates. Drafts omit unanswered fields. The browser keeps picked files separately as `LocalFile` values until Cloudinary returns a `FileRef`. Run `normalizeForPosts` on parsed values for a clean write payload. Use `deriveApplicationTotals` for age, aggregate experience and fee, which the write schemas do not accept from the browser. Row percentages and date-based experience are recomputed at normalization.

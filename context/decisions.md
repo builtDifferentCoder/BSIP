@@ -33,3 +33,4 @@ These decisions are accepted for the indicated phase. Record any new dependency 
 | 027 | React Hook Form and its Zod resolver | Reuse the authentication schemas for browser validation and map server errors to the matching fields. |
 | 028 | Playwright | Verify protected navigation, sign-up and logout in a real browser. |
 | 029 | Cloudinary Node SDK | Sign authenticated uploads and viewing links and verify file metadata with the Cloudinary Admin API. |
+| 030 | browser-image-compression and idb-keyval | Convert images locally in a browser worker and retain pending files across reloads using IndexedDB. |

@@ -11,7 +11,6 @@ const resourceSchema = z.object({
   public_id: z.string(), secure_url: z.url({ protocol: /^https$/ }),
   format: z.string().optional(), bytes: z.number().int().positive(),
   resource_type: z.enum(['image', 'raw']), type: z.literal('authenticated'),
-  original_filename: z.string().optional(),
 });
 
 function cloudSettings() {
@@ -76,14 +75,14 @@ export async function verifyAsset(publicId: string, userId: string, path: string
   }
   const parsed = resourceSchema.safeParse(resource);
   if (!parsed.success || parsed.data.public_id !== publicId || parsed.data.resource_type !== hint.resourceType) throw invalid();
-  const { bytes, secure_url, original_filename, resource_type } = parsed.data;
+  const { bytes, secure_url, resource_type } = parsed.data;
   const policy = fieldPolicy(path);
   const format = parsed.data.format ?? (resource_type === 'raw' && publicId.endsWith('.pdf') ? 'pdf' : undefined);
   if (resource_type === 'raw' && format !== 'pdf') throw invalid();
   const canonical = fileRefSchema({
     maxUploadBytes: policy.maxBytes, allowedUploadTypes: policy.allowedFormats,
   }).safeParse({ publicId, secureUrl: secure_url, format, bytes,
-    originalFilename: original_filename || hint.originalFilename, resourceType: resource_type });
+    originalFilename: hint.originalFilename, resourceType: resource_type });
   if (!canonical.success) throw invalid();
   return canonical.data;
 }
