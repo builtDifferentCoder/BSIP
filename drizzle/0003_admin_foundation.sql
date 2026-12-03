@@ -46,7 +46,7 @@ FROM users WHERE role = 'admin';
 --> statement-breakpoint
 -- Legacy admin accounts could have used the candidate form. Stop atomically if
 -- a staff identity owns candidate data that requires an explicit migration.
-DO $
+DO $$
 BEGIN
   IF EXISTS (
     SELECT 1 FROM users u WHERE u.role = 'admin' AND (
@@ -58,7 +58,7 @@ BEGIN
     RAISE EXCEPTION 'A legacy admin owns candidate records. Reassign those records before migrating staff.';
   END IF;
 END;
-$;
+$$;
 --> statement-breakpoint
 DELETE FROM users WHERE role = 'admin';
 --> statement-breakpoint
@@ -71,7 +71,7 @@ SET test_centre = data->>'testCenter',
 WHERE status = 'submitted';
 --> statement-breakpoint
 CREATE OR REPLACE FUNCTION "prevent_locked_application_update"() RETURNS trigger
-LANGUAGE plpgsql AS $
+LANGUAGE plpgsql AS $$
 BEGIN
   IF OLD.status = 'submitted' AND
     ROW(NEW.id, NEW.user_id, NEW.status, NEW.full_name, NEW.father_name,
@@ -86,11 +86,11 @@ BEGIN
   END IF;
   RETURN NEW;
 END;
-$;
+$$;
 
 --> statement-breakpoint
 CREATE OR REPLACE FUNCTION "enforce_voucher_lifecycle"() RETURNS trigger
-LANGUAGE plpgsql AS $
+LANGUAGE plpgsql AS $$
 BEGIN
   IF TG_OP = 'INSERT' THEN
     IF NEW.status <> 'pending' OR num_nonnulls(
@@ -145,7 +145,7 @@ BEGIN
 
   RETURN NEW;
 END;
-$;
+$$;
 --> statement-breakpoint
 CREATE TRIGGER admins_set_updated_at BEFORE UPDATE ON admins
 FOR EACH ROW EXECUTE FUNCTION set_updated_at();

@@ -30,6 +30,20 @@ function isDuplicateReference(error: unknown): boolean {
   return error instanceof Error && error.cause !== error && isDuplicateReference(error.cause);
 }
 
+export function receiptDetails(voucher: Voucher, storage: Pick<ReceiptStorage, 'signedUrl'>) {
+  const { receiptPublicId, receiptFormat, receiptUrl, transactionRef, paidAmount, paidOn, paymentChannel, receiptSubmittedAt } = voucher;
+  if (!receiptPublicId || !receiptFormat || !receiptUrl || !transactionRef || paidAmount === null ||
+      !paidOn || !paymentChannel || !receiptSubmittedAt) return null;
+  const format = fileRefShape.shape.format.parse(receiptFormat);
+  const delivery = /\/(raw|image)\/authenticated\//.exec(new URL(receiptUrl).pathname)?.[1];
+  const resourceType = delivery === 'raw' || (!delivery && format === 'pdf' && receiptPublicId.endsWith('.pdf')) ? 'raw' : 'image';
+  return {
+    transactionRef, paidAmount, paidOn, paymentChannel, receiptSubmittedAt, format, resourceType,
+    viewUrl: storage.signedUrl({ publicId: receiptPublicId, format, resourceType }),
+  };
+}
+
+
 export function createVoucherService(db: Database | Transaction, storage: ReceiptStorage, clock = () => new Date()) {
   async function getOwned(userId: string) {
     const [row] = await db.select({
@@ -41,18 +55,6 @@ export function createVoucherService(db: Database | Transaction, storage: Receip
     return row;
   }
 
-  function receiptDetails(voucher: Voucher) {
-    const { receiptPublicId, receiptFormat, receiptUrl, transactionRef, paidAmount, paidOn, paymentChannel, receiptSubmittedAt } = voucher;
-    if (!receiptPublicId || !receiptFormat || !receiptUrl || !transactionRef || paidAmount === null ||
-        !paidOn || !paymentChannel || !receiptSubmittedAt) return null;
-    const format = fileRefShape.shape.format.parse(receiptFormat);
-    const delivery = /\/(raw|image)\/authenticated\//.exec(new URL(receiptUrl).pathname)?.[1];
-    const resourceType = delivery === 'raw' || (!delivery && format === 'pdf' && receiptPublicId.endsWith('.pdf')) ? 'raw' : 'image';
-    return {
-      transactionRef, paidAmount, paidOn, paymentChannel, receiptSubmittedAt,
-      viewUrl: storage.signedUrl({ publicId: receiptPublicId, format, resourceType }),
-    };
-  }
 
   return {
     async getMine(userId: string, includeReceipt = true) {
@@ -64,7 +66,7 @@ export function createVoucherService(db: Database | Transaction, storage: Receip
       return {
         view,
         receiptConfig: voucherReceiptConfig(row.voucher, now),
-        receipt: includeReceipt ? receiptDetails(row.voucher) : null,
+        receipt: includeReceipt ? receiptDetails(row.voucher, storage) : null,
       };
     },
 

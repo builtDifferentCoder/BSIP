@@ -10,9 +10,9 @@ export function VoucherDetails({ fields }: { fields: VoucherField[] }) {
   </dl>;
 }
 
-export function VoucherPreview({ view }: { view: VoucherView }) {
+export function VoucherPreview({ view, compact = false }: { view: VoucherView; compact?: boolean }) {
   const columns = voucherPostColumns(view.posts);
-  return <div className="paybox voucher-preview">
+  return <div className={compact ? "paybox voucher-preview voucher-compact" : "paybox voucher-preview"}>
     <div className="voucher-heading">
       <strong>{view.agency}</strong>
       <div>{view.organisation}</div>
@@ -32,7 +32,9 @@ export function VoucherPreview({ view }: { view: VoucherView }) {
     <p className="muted">{view.amountInWords}</p>
     <h3>{voucherCopy.deposit}</h3>
     <VoucherDetails fields={view.bank} />
-    <h3>{voucherCopy.instructions}</h3>
-    {view.instructions.map((line) => <p key={line} className="hint">{line}</p>)}
+    {!compact && <>
+      <h3>{voucherCopy.instructions}</h3>
+      {view.instructions.map((line) => <p key={line} className="hint">{line}</p>)}
+    </>}
   </div>;
 }

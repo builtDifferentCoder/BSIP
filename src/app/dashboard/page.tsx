@@ -1,6 +1,6 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
-import { buttonClass, Card } from '@/components/ui';
+import { buttonClass, Card, Result } from '@/components/ui';
 import { formatMoney } from '@/config/site';
 import { voucherStatuses } from '@/features/voucher/presentation';
 import { requirePageUser } from '@/server/auth/session';
@@ -31,7 +31,7 @@ export default async function Dashboard() {
       <h2>Payment Voucher</h2>
       <div className="voucher">Voucher ID {voucher.number}</div>
       <p><b>Amount</b> {formatMoney(voucher.amount)}</p>
-      <p><b>Status</b> {voucherStatuses[voucher.status].label}</p>
+      <Result tone={voucherStatuses[voucher.status].tone}>{voucherStatuses[voucher.status].message}</Result>
       <Link href="/voucher" className={buttonClass()}>View voucher</Link>
       {voucher.status === 'pending' && <Link href="/voucher#payment-receipt" className={buttonClass('gold')}>Upload receipt</Link>}
     </Card>}

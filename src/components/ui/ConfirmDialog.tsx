@@ -1,34 +1,24 @@
 'use client';
 
-import { useEffect, useRef } from 'react';
+import { useId, type ReactNode } from 'react';
+import { ModalDialog } from './ModalDialog';
 
-export function ConfirmDialog({ busy, error, close, save, discard }: {
-  busy: boolean; error: string; close: () => void; save: () => void; discard: () => void;
+export function ConfirmDialog({ busy, error, close, save, discard, confirmation }: {
+  busy: boolean; error: string; close: () => void; save: () => void; discard?: () => void;
+  confirmation?: { title: string; description: ReactNode; button: string };
 }) {
-  const dialog = useRef<HTMLDialogElement>(null);
-  useEffect(() => {
-    const element = dialog.current;
-    element?.showModal();
-    return () => element?.close();
-  }, []);
-
-  return <dialog ref={dialog} className="card confirm-dialog"
-    aria-labelledby="logout-title" aria-describedby="logout-description"
-    onCancel={(event) => { event.preventDefault(); if (!busy) close(); }}
-    onClick={(event) => {
-      if (event.target !== event.currentTarget || busy) return;
-      const box = event.currentTarget.getBoundingClientRect();
-      if (event.clientX < box.left || event.clientX > box.right ||
-          event.clientY < box.top || event.clientY > box.bottom) close();
-    }}>
-    <h2 id="logout-title">Save your changes?</h2>
-    <p id="logout-description">You have changes that are not saved. If you log out without saving, these changes will be deleted from this device.</p>
+  const titleId = useId();
+  const descriptionId = useId();
+  return <ModalDialog className="card confirm-dialog" titleId={titleId} descriptionId={descriptionId} onClose={close} busy={busy}>
+    <h2 id={titleId}>{confirmation?.title ?? 'Save your changes?'}</h2>
+    <p id={descriptionId}>{confirmation?.description ??
+      'You have changes that are not saved. If you log out without saving, these changes will be deleted from this device.'}</p>
     {error && <div className="result no" role="alert">{error}</div>}
     {/* The dialog opens in response to an explicit click. */}
-    <button type="button" className="btn btn-navy" autoFocus disabled={busy} onClick={save}>
+    <button type="button" className={confirmation ? 'btn btn-approve' : 'btn btn-navy'} autoFocus={!confirmation} disabled={busy} onClick={save}>
       {busy ? 'Saving…' : 'Save and log out'}
     </button>
-    <button type="button" className="btn btn-outline" disabled={busy} onClick={discard}>Log out without saving</button>
-    <button type="button" className="confirm-cancel" disabled={busy} onClick={close}>Cancel</button>
-  </dialog>;
+    {discard && <button type="button" className="btn btn-outline" disabled={busy} onClick={discard}>Log out without saving</button>}
+    <button type="button" className="confirm-cancel" autoFocus={Boolean(confirmation)} disabled={busy} onClick={close}>Cancel</button>
+  </ModalDialog>;
 }

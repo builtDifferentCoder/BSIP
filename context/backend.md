@@ -127,3 +127,9 @@ Copy existing staff identities from users before moving the verifier foreign key
 | POST /api/admin/account/password | Change the current admin password and refresh the session. |
 
 Only admin login is public. The cookie is HTTP-only, SameSite=Strict, Secure in production and scoped to /. The JWT requires the basip-admin audience and admin kind. Each protected request checks the staff record and password revision. Password changes invalidate previous tokens. The seeded default password triggers a warning on every protected page.
+
+### Applicant review
+
+The applicant API uses parameterized joined pagination with matching status counts in one statement. The filters narrow both the rows and tab counts. The unverified tab defaults to ten receipt verification tiles, oldest receipt first. Reviewers can open a read-only application and see only newly signed document and receipt URLs. The full details endpoint audits the view.
+
+Approval is a conditional unverified-to-verified update with verifier and timestamp, audited in the same transaction. Already verified or pending vouchers return 409. The admin PDF uses the candidate voucher view and renderer. New receipt PDFs request an eager first-page JPEG. The staff-only preview endpoint streams that image from Cloudinary. Older PDFs without a derived image use their expiring original link.

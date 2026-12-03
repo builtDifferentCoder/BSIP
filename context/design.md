@@ -92,3 +92,5 @@ Reuse the sample header, cards, tables, buttons and result boxes. Admin pages ca
 ## Charts
 
 Use the sample navy with gold hover, neutral grid lines and an exact-value table under every chart. Status charts and badges share the same four status colors.
+
+The applicant list uses sample tables, status badges, and buttons. Verification tiles and the detail dialog share the issued voucher, receipt viewer and payment checks. The dialog restores focus to its opener.

@@ -40,9 +40,10 @@ export function signUpload(input: { userId: string; fieldPath: string; kind: 're
   const publicId = folder + '/' + fileSlug(input.fieldPath) + '-' + randomUUID();
   const maxEdge = policy.photo ? settings.NEXT_PUBLIC_IMAGE_MAX_PX_PHOTO : settings.NEXT_PUBLIC_IMAGE_MAX_PX_DOC;
   const transformation = input.isImage ? `c_limit,w_${maxEdge},h_${maxEdge},q_auto:good` : undefined;
+  const eager = input.kind === 'receipt' && !input.isImage ? 'pg_1/jpg' : undefined;
   const uploadParams = {
     timestamp, public_id: publicId, type: 'authenticated' as const, overwrite: false,
-    allowed_formats: policy.allowedFormats.join(','), ...(transformation && { transformation }),
+    allowed_formats: policy.allowedFormats.join(','), ...(transformation && { transformation }), ...(eager && { eager }),
   };
 
   return {
@@ -92,6 +93,13 @@ export function signedUrl(file: Pick<FileRef, 'publicId' | 'format' | 'resourceT
   cloudSettings();
   return cloudinary.utils.private_download_url(file.publicId, file.resourceType === 'raw' ? '' : file.format, {
     resource_type: file.resourceType, type: 'authenticated', expires_at: Math.floor(Date.now() / 1000) + ttl,
+  });
+}
+
+export function receiptPageImage(publicId: string) {
+  cloudSettings();
+  return cloudinary.url(publicId, {
+    resource_type: 'image', type: 'authenticated', sign_url: true, format: 'jpg', page: 1,
   });
 }
 

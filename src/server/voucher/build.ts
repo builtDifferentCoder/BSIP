@@ -33,7 +33,10 @@ function field(label: string, value: string | null) {
   return { label, value: value?.trim().replace(/\s+/g, ' ') || '' };
 }
 
-export function buildVoucherView(voucher: Voucher, candidate: VoucherCandidate, generatedAt = new Date()) {
+type VoucherSnapshot = Pick<Voucher, 'bankSnapshot' | 'amount' | 'voucherNo' | 'status' |
+  'issuedAt' | 'dueDate' | 'posts' | 'feePerPost'>;
+
+export function buildVoucherView(voucher: VoucherSnapshot, candidate: VoucherCandidate, generatedAt = new Date()) {
   const bank = voucher.bankSnapshot;
   const total = formatMoney(voucher.amount);
   return {
