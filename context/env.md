@@ -14,7 +14,7 @@ Candidate authentication requires `JWT_SECRET` and `DATABASE_URL`. Admin seed cr
 
 | Variable | Visibility | Example | Controls |
 |---|---|---|---|
-| `NEXT_PUBLIC_APP_URL` | Public | `http://localhost:3000` | Portal origin |
+| `NEXT_PUBLIC_APP_URL` | Public | `http://localhost:3000` | Portal origin. On Vercel production, an unset or loopback URL falls back to Vercel’s project production domain. |
 | `NEXT_PUBLIC_APP_NAME` | Public | `Online Application Form` | Portal title |
 | `NEXT_PUBLIC_AGENCY_NAME` | Public | `Explore Talent Testing & Exam Agency (ETTA)` | Agency display name |
 | `NEXT_PUBLIC_AGENCY_ADDRESS` | Public | `Gulbela Stop, Main Charsadda Road, Peshawar` | Footer address |

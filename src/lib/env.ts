@@ -5,13 +5,14 @@ const integer = z.coerce.number().int();
 const boolean = z.stringbool({ truthy: ['true', '1'], falsy: ['false', '0'] });
 const csv = text.transform((value) => [...new Set(value.split(',').map((item) => item.trim().toLowerCase()))]);
 const postgresUrl = z.url({ protocol: /^postgres(ql)?$/ });
+const localAppUrl = 'http://localhost:3000';
 
 function blankAsUndefined<T extends z.ZodType>(schema: T) {
   return z.preprocess((value) => value === '' ? undefined : value, schema);
 }
 
 export const publicEnvSchema = z.object({
-  NEXT_PUBLIC_APP_URL: z.url({ protocol: /^https?$/ }).default('http://localhost:3000'),
+  NEXT_PUBLIC_APP_URL: z.url({ protocol: /^https?$/ }).default(localAppUrl),
   NEXT_PUBLIC_APP_NAME: text.default('Online Application Form'),
   NEXT_PUBLIC_AGENCY_NAME: text.default('Explore Talent Testing & Exam Agency (ETTA)'),
   NEXT_PUBLIC_AGENCY_ADDRESS: text.default('Gulbela Stop, Main Charsadda Road, Peshawar'),
@@ -62,9 +63,21 @@ function readEnv<T extends z.ZodType>(schema: T, values: Record<string, string |
   return result.data;
 }
 
+function configuredAppUrl() {
+  const configured = process.env.NEXT_PUBLIC_APP_URL;
+  const environment = process.env.NEXT_PUBLIC_VERCEL_ENV ?? process.env.VERCEL_ENV;
+  const productionDomain = process.env.NEXT_PUBLIC_VERCEL_PROJECT_PRODUCTION_URL ?? process.env.VERCEL_PROJECT_PRODUCTION_URL;
+  if (environment !== 'production' || !productionDomain) return configured;
+
+  const url = configured ?? localAppUrl;
+  if (!URL.canParse(url) || !['localhost', '127.0.0.1', '[::1]'].includes(new URL(url).hostname)) return configured;
+  // Vercel supplies this domain independently of the incoming request.
+  return 'https://' + productionDomain;
+}
+
 // Keep each access explicit so Next.js replaces it in the browser build.
 export const publicEnv = readEnv(publicEnvSchema, {
-  NEXT_PUBLIC_APP_URL: process.env.NEXT_PUBLIC_APP_URL,
+  NEXT_PUBLIC_APP_URL: configuredAppUrl(),
   NEXT_PUBLIC_APP_NAME: process.env.NEXT_PUBLIC_APP_NAME,
   NEXT_PUBLIC_AGENCY_NAME: process.env.NEXT_PUBLIC_AGENCY_NAME,
   NEXT_PUBLIC_AGENCY_ADDRESS: process.env.NEXT_PUBLIC_AGENCY_ADDRESS,

@@ -38,6 +38,27 @@ describe('portal configuration', () => {
     expect(publicEnv.NEXT_PUBLIC_APP_URL).toBe(url);
   });
 
+  it.each([undefined, 'http://localhost:3000'])('uses the Vercel production domain with local config %s', async (url) => {
+    const { publicEnv } = await configuration({
+      NEXT_PUBLIC_APP_URL: url,
+      NEXT_PUBLIC_VERCEL_ENV: 'production',
+      NEXT_PUBLIC_VERCEL_PROJECT_PRODUCTION_URL: 'portal.example.invalid',
+    }).finally(() => vi.unstubAllEnvs());
+    expect(publicEnv.NEXT_PUBLIC_APP_URL).toBe('https://portal.example.invalid');
+  });
+
+  it.each([
+    ['production', 'https://custom.example.invalid'],
+    ['preview', 'http://localhost:3000'],
+  ])('preserves the explicit %s URL unless it is local in production', async (environment, url) => {
+    const { publicEnv } = await configuration({
+      NEXT_PUBLIC_APP_URL: url,
+      NEXT_PUBLIC_VERCEL_ENV: environment,
+      NEXT_PUBLIC_VERCEL_PROJECT_PRODUCTION_URL: 'portal.example.invalid',
+    }).finally(() => vi.unstubAllEnvs());
+    expect(publicEnv.NEXT_PUBLIC_APP_URL).toBe(url);
+  });
+
   it('reports missing private settings when mock mode is off', async () => {
     try {
       const { loadServerEnv } = await configuration({
