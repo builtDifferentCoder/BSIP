@@ -12,11 +12,13 @@ describe('portal configuration', () => {
       NEXT_PUBLIC_AGENCY_NAME: 'EXPLORE TALENT TESTING & EXAM AGENCY (ETTA)',
       NEXT_PUBLIC_FOOTER_CREDIT: 'Developed by ETTA — Explore Talent Testing & Exam Agency (Pvt.) Ltd.',
       NEXT_PUBLIC_VOUCHER_PREFIX: '1BILL-ETTA-',
+      NEXT_PUBLIC_CONTACT_WEBSITE: 'http://WWW.ETTAPK.COM/',
     }).finally(() => vi.unstubAllEnvs());
 
     expect(publicEnv.NEXT_PUBLIC_AGENCY_NAME).toBe('Nobel Training and Assessment Services (NTAS)');
     expect(publicEnv.NEXT_PUBLIC_FOOTER_CREDIT).toBe('Developed by Nobel Training and Assessment Services (NTAS)');
     expect(publicEnv.NEXT_PUBLIC_VOUCHER_PREFIX).toBe('1BILL-NTAS-');
+    expect(publicEnv.NEXT_PUBLIC_CONTACT_WEBSITE).toBe('https://www.ntas.org.pk');
   });
 
   it('coerces flags and numbers and normalises lists', async () => {

@@ -8,6 +8,7 @@ const postgresUrl = z.url({ protocol: /^postgres(ql)?$/ });
 const localAppUrl = 'http://localhost:3000';
 const agencyName = 'Nobel Training and Assessment Services (NTAS)';
 const footerCredit = `Developed by ${agencyName}`;
+const contactWebsite = 'https://www.ntas.org.pk';
 
 function blankAsUndefined<T extends z.ZodType>(schema: T) {
   return z.preprocess((value) => value === '' ? undefined : value, schema);
@@ -28,7 +29,9 @@ export const publicEnvSchema = z.object({
   NEXT_PUBLIC_CLIENT_ORG_NAME: text.default('Bureau of Aircraft Safety and Investigation Pakistan'),
   NEXT_PUBLIC_CLIENT_ORG_SHORT: text.default('BASIP'),
   NEXT_PUBLIC_CONTACT_PHONE: text.default('0302-6425344'),
-  NEXT_PUBLIC_CONTACT_WEBSITE: z.httpUrl().default('https://www.ettapk.com'),
+  NEXT_PUBLIC_CONTACT_WEBSITE: z.httpUrl().transform((url) =>
+    /^(?:www\.)?ettapk\.com\.?$/i.test(new URL(url).hostname) ? contactWebsite : url,
+  ).default(contactWebsite),
   NEXT_PUBLIC_RECRUITMENT_YEAR: integer.min(1980).max(9999).default(2026),
   NEXT_PUBLIC_FEE_PER_POST: integer.nonnegative().default(1500),
   NEXT_PUBLIC_CURRENCY_LABEL: text.default('Rs.'),
