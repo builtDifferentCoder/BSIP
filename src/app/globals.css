@@ -212,3 +212,7 @@ a.btn { font-family: Arial; text-align: center; text-decoration: none; }
   .admin-chart-pair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; gap: 16px; margin-top: 8px; }
   .admin-chart-pair .admin-chart-values > .admin-table:first-child .acad { margin-top: 0; }
 }
+
+.btn-reject { background: var(--sample-failure-border); color: white; }
+.receipt-row-actions { min-width: 220px; margin: 0; }
+.receipt-pdf { width: 100%; min-height: 60vh; border: 0; }

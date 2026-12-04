@@ -23,7 +23,7 @@ These decisions are accepted for the indicated phase. Record any new dependency 
 | 017 | UI, API and database locks | The UI explains read-only fields, the API compares locked paths and the database protects extracted fields, document rows and voucher transitions. |
 | 018 | Voucher snapshots | Keep the original posts, fee and bank instructions on issued vouchers so later configuration changes cannot affect them. |
 | 019 | Postgres sequence for voucher numbers | Allocate unique sequential references across concurrent submissions. |
-| 020 | Receipt verification lifecycle | Issue pending vouchers, accept one receipt to become unverified and defer verification to the admin phase. |
+| 020 | Receipt review lifecycle | Issue pending vouchers, accept one receipt and let staff approve or reject it. Audit both decisions and retain the uploaded evidence. |
 | 021 | Per-user local backup | Use localStorage for values and IndexedDB for pending files. Restore after refresh or expiry and wipe on explicit logout. |
 | 022 | Vitest V8 coverage | Measure and enforce the coverage target for shared eligibility, derived values and submitted-field locks. |
 | 023 | Drizzle ORM, Drizzle Kit, Neon serverless, `ws` and `@types/ws` | Generate and apply versioned PostgreSQL migrations and run typed, interactive transactions over the Neon Node.js Pool. |

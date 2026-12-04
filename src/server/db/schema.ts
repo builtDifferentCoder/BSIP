@@ -10,7 +10,7 @@ const updatedAt = () => timestamp('updated_at', { withTimezone: true }).notNull(
 const dateTime = (name: string) => timestamp(name, { withTimezone: true });
 
 export const applicationStatus = pgEnum('application_status', ['draft', 'submitted']);
-export const voucherStatus = pgEnum('voucher_status', ['pending', 'unverified', 'verified']);
+export const voucherStatus = pgEnum('voucher_status', ['pending', 'unverified', 'verified', 'rejected']);
 export const voucherNumberSequence = pgSequence('voucher_no_seq');
 
 export const users = pgTable('users', {

@@ -8,5 +8,5 @@ it('keeps the dashboard and status palette aligned with the sample', () => {
     tickSize: 12, barRadius: 2, animationMs: 0,
   });
   expect(Object.values(statusColors).map(({ color }) => color))
-    .toEqual(['#9AA3B5', '#B58900', '#1F3B73', '#2E7D32']);
+    .toEqual(['#9AA3B5', '#B58900', '#1F3B73', '#2E7D32', '#B3261E']);
 });

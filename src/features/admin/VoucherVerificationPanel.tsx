@@ -1,14 +1,15 @@
 'use client';
 
-import { useId, useState } from 'react';
+import { useEffect, useId, useState } from 'react';
 import { VoucherPreview } from '@/app/voucher/voucher-preview';
 import { Button } from '@/components/ui/button';
 import { ModalDialog } from '@/components/ui/ModalDialog';
+import { Result } from '@/components/ui';
 import { formatMoney } from '@/config/site';
-import type { VerificationView } from '@/server/admin/applicants';
+import type { adminReceipt, VerificationView } from '@/server/admin/applicants';
 import { adminDate } from './format';
 
-type Receipt = NonNullable<VerificationView['receipt']>;
+type Receipt = NonNullable<ReturnType<typeof adminReceipt>>;
 
 function ReceiptImage({ receipt, onError, style }: {
   receipt: Receipt; onError: () => void; style?: React.CSSProperties;
@@ -20,43 +21,67 @@ function ReceiptImage({ receipt, onError, style }: {
 }
 
 function ReceiptViewer({ receipt }: { receipt: Receipt }) {
-  const title = useId();
   const [opened, setOpened] = useState(false);
+  const [failed, setFailed] = useState(false);
+  const hasImage = !failed && Boolean(receipt.previewUrl);
+  return <>
+    {hasImage && <button type="button" className="receipt-open" aria-label="Enlarge receipt" onClick={() => setOpened(true)}>
+      <ReceiptImage receipt={receipt} onError={() => setFailed(true)} />
+    </button>}
+    {!hasImage && <Button onClick={() => setOpened(true)}>View receipt</Button>}
+    {opened && <ReceiptDialog receipt={receipt} close={() => setOpened(false)} />}
+  </>;
+}
+
+function ReceiptDialog({ receipt, error, close }: { receipt?: Receipt; error?: string; close: () => void }) {
+  const title = useId();
   const [failed, setFailed] = useState(false);
   const [scale, setScale] = useState(1);
   const [angle, setAngle] = useState(0);
-  const pdf = receipt.format === 'pdf';
-  const hasImage = !failed && Boolean(receipt.previewUrl);
-  function show() {
-    setScale(1);
-    setAngle(0);
-    setOpened(true);
-  }
-
-  return <>
-    {hasImage && <button type="button" className="receipt-open" aria-label="Enlarge receipt" onClick={show}>
-      <ReceiptImage receipt={receipt} onError={() => setFailed(true)} />
-    </button>}
-    {!hasImage && pdf && <p className="muted">Open the PDF to view the uploaded receipt.</p>}
-    {!hasImage && !pdf && <p className="muted">The preview could not be loaded.</p>}
-    {(pdf || !hasImage) && <a href={receipt.viewUrl} target="_blank" rel="noreferrer">{pdf ? 'View PDF' : 'Open original'}</a>}
-    {opened && <ModalDialog className="card receipt-dialog" titleId={title} onClose={() => setOpened(false)}>
-      <div className="admin-dialog-header">
-        <h2 id={title}>Uploaded receipt</h2>
-        <button type="button" className="btn btn-outline" onClick={() => setOpened(false)}>Close</button>
-      </div>
+  const hasImage = receipt?.previewUrl && !failed;
+  return <ModalDialog className="card receipt-dialog" titleId={title} onClose={close}>
+    <div className="admin-dialog-header">
+      <h2 id={title}>Uploaded receipt</h2>
+      <button type="button" className="btn btn-outline" onClick={close}>Close</button>
+    </div>
+    {error ? <Result tone="no">{error}</Result> : !receipt ? <p role="status">Loading receipt…</p> : <>
       <div className="admin-controls">
-        <Button onClick={() => setScale((value) => Math.min(value + 0.25, 4))} disabled={scale >= 4}>Zoom in</Button>
-        <Button onClick={() => setScale((value) => Math.max(value - 0.25, 0.5))} disabled={scale <= 0.5}>Zoom out</Button>
-        <Button onClick={() => setAngle((value) => (value + 90) % 360)}>Rotate 90°</Button>
+        {hasImage && <>
+          <Button onClick={() => setScale((value) => Math.min(value + 0.25, 4))} disabled={scale >= 4}>Zoom in</Button>
+          <Button onClick={() => setScale((value) => Math.max(value - 0.25, 0.5))} disabled={scale <= 0.5}>Zoom out</Button>
+          <Button onClick={() => setAngle((value) => (value + 90) % 360)}>Rotate 90°</Button>
+        </>}
         <a href={receipt.viewUrl} target="_blank" rel="noreferrer">Open original</a>
       </div>
       <div className="receipt-scroll">
-        {hasImage && <ReceiptImage receipt={receipt} onError={() => setFailed(true)}
-          style={{ transform: 'rotate(' + angle + 'deg)', width: scale * 100 + '%' }} />}
+        {hasImage ? <ReceiptImage receipt={receipt} onError={() => setFailed(true)}
+          style={{ transform: 'rotate(' + angle + 'deg)', width: scale * 100 + '%' }} />
+          : receipt.pdfUrl ? <iframe className="receipt-pdf" title="Uploaded receipt PDF" src={receipt.pdfUrl} />
+          : <p className="muted">The preview could not be loaded. Open the original to view the receipt.</p>}
       </div>
-    </ModalDialog>}
-  </>;
+    </>}
+  </ModalDialog>;
+}
+
+export function ApplicantReceiptDialog({ voucherId, close }: { voucherId: string; close: () => void }) {
+  const [receipt, setReceipt] = useState<Receipt>();
+  const [error, setError] = useState('');
+  useEffect(() => {
+    const controller = new AbortController();
+    async function load() {
+      try {
+        const response = await fetch('/api/admin/vouchers/' + voucherId + '/receipt', { signal: controller.signal });
+        const data: { receipt?: Receipt; error?: { message?: string } } = await response.json();
+        if (!response.ok || !data.receipt) throw new Error(data.error?.message ?? 'Could not load the receipt.');
+        if (!controller.signal.aborted) setReceipt(data.receipt);
+      } catch (cause) {
+        if (!controller.signal.aborted) setError(cause instanceof Error ? cause.message : 'Could not load the receipt.');
+      }
+    }
+    void load();
+    return () => controller.abort();
+  }, [voucherId]);
+  return <ReceiptDialog receipt={receipt} error={error} close={close} />;
 }
 
 export function VoucherVerificationPanel({ verification }: { verification: VerificationView }) {

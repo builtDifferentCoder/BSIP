@@ -21,6 +21,7 @@ test('admin login, dashboard, applicant detail and staff list pass axe', async (
   await page.getByLabel('Email').fill(ADMIN_SEED_EMAIL);
   await page.getByLabel('Password', { exact: true }).fill(ADMIN_SEED_PASSWORD);
   await page.getByRole('button', { name: 'Log in', exact: true }).click();
+  await expect(page).toHaveURL(/\/admin$/, { timeout: 15_000 });
   await expect(page.getByRole('heading', { name: 'Applicants by voucher status' })).toBeVisible();
   await check('Dashboard');
 

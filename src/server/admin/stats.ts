@@ -62,8 +62,8 @@ export function statsStatement(query: StatsQuery, timezone: string, now: Date) {
       LEFT JOIN registrations ON registrations.bucket = series.bucket
     )
     SELECT
-      jsonb_build_object('not_submitted', registered - submitted, 'pending', submitted - unverified - verified,
-        'unverified', unverified, 'verified', verified) AS statuses,
+      jsonb_build_object('not_submitted', registered - submitted, 'pending', submitted - unverified - verified - rejected,
+        'unverified', unverified, 'verified', verified, 'rejected', rejected) AS statuses,
       submitted::int AS submitted,
       coalesce((SELECT jsonb_object_agg(test_centre, count) FROM location_counts
         WHERE grouping_id = 6 AND test_centre IS NOT NULL), '{}'::jsonb) AS centres,

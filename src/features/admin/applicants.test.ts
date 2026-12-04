@@ -2,9 +2,9 @@ import { describe, expect, it } from 'vitest';
 import { applicantQuery, escapeSearch, receiptChecks } from './applicants';
 
 describe('applicant review rules', () => {
-  it('defaults to oldest receipts and ten tiles on Unverified', () => {
-    expect(applicantQuery.parse({ status: 'unverified', pageSize: '100' })).toMatchObject({
-      pageSize: 10, view: 'tiles', sort: 'oldest_receipt',
+  it('keeps Unverified table-only and orders by oldest receipt', () => {
+    expect(applicantQuery.parse({ status: 'unverified', pageSize: '100', view: 'tiles' })).toMatchObject({
+      pageSize: 100, view: 'table', sort: 'oldest_receipt',
     });
     expect(applicantQuery.parse({ status: 'unverified', view: 'table' })).toMatchObject({ pageSize: 25, view: 'table' });
     expect(applicantQuery.safeParse({ pageSize: 101 }).success).toBe(false);

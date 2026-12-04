@@ -9,11 +9,11 @@ The Bureau of Aircraft Safety and Investigation Pakistan (BASIP) is recruiting f
 
 ## Admin flow
 
-Sign in → dashboard statistics → filter applicants → open a record and its evidence → approve an uploaded receipt. The candidate dashboard then shows “Payment verified”.
+Sign in → dashboard statistics → filter applicants → inspect the receipt from the Unverified table → approve or reject it. The candidate dashboard and voucher show the decision.
 
 ## Candidate flow
 
-Sign up or log in → `/apply` → fill the form and optionally Save, with automatic local backup → Check My Eligibility → Declaration & Submit → voucher issued → voucher preview → Download PDF → pay outside the website → upload the transaction receipt → voucher becomes `unverified`. A Phase 2 admin can mark it `verified`.
+Sign up or log in → `/apply` → fill the form and optionally Save, with automatic local backup → Check My Eligibility → Declaration & Submit → voucher issued → voucher preview → Download PDF → pay outside the website → upload the transaction receipt → voucher becomes `unverified`. An admin can mark it `verified` or `rejected`.
 
 Each user can have one application, which can cover several posts. Authentication is required to see the form, including any style-guide preview that renders it, and to save or submit. Drafts are editable in full. After submission, fields listed in [the backend lock contract](backend.md#d-fields-locked-after-submission) are read-only. Other fields can still be updated if the application remains valid and eligible.
 

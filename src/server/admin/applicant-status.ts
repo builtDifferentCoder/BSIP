@@ -14,8 +14,9 @@ export const overallApplicantStatus = sql`
     (SELECT count(*) FROM users) AS registered,
     (SELECT count(*) FROM applications WHERE status = 'submitted') AS submitted,
     count(*) FILTER (WHERE vouchers.status = 'unverified') AS unverified,
-    count(*) FILTER (WHERE vouchers.status = 'verified') AS verified
+    count(*) FILTER (WHERE vouchers.status = 'verified') AS verified,
+    count(*) FILTER (WHERE vouchers.status = 'rejected') AS rejected
   FROM vouchers
   JOIN applications ON applications.id = vouchers.application_id AND applications.user_id = vouchers.user_id
-  WHERE applications.status = 'submitted' AND vouchers.status IN ('unverified', 'verified')
+  WHERE applications.status = 'submitted' AND vouchers.status IN ('unverified', 'verified', 'rejected')
 `;

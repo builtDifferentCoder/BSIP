@@ -25,21 +25,23 @@ test('admin login throttles failed attempts for the same email and IP', async ({
 test.describe('isolated seeded workflow', () => {
   test.skip(!adminIsolatedFixturesEnabled(), 'Requires an isolated candidate and admin fixture database.');
 
-  test('verification tiles show the voucher, receipt checks and the candidate confirmation', async ({ page, playwright, baseURL }) => {
+  test('the Unverified table previews receipts, approves or rejects, and updates the candidate voucher', async ({ page, playwright, baseURL }) => {
     const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMB/Yo53oIAAAAASUVORK5CYII=', 'base64');
     await page.route('https://api.cloudinary.com/**', (route) => route.fulfill({ contentType: 'image/png', body: png }));
     await signIn(page);
     await page.getByRole('link', { name: 'Applicants', exact: true }).click();
     const unverified = page.getByRole('button', { name: /^Unverified \(2\)$/ });
     await unverified.click();
-    await expect(page.getByRole('button', { name: 'Tiles', exact: true })).toHaveAttribute('aria-pressed', 'true');
-    const tile = page.locator('.verification-tile').filter({ has: page.getByRole('heading', { name: 'Ready Candidate' }) });
-    await expect(tile.getByRole('heading', { name: 'Voucher issued' })).toBeVisible();
-    await expect(tile.getByRole('heading', { name: 'Receipt uploaded' })).toBeVisible();
-    await expect(tile.getByText('✓ Amount paid', { exact: false })).toBeVisible();
-    await expect(page.locator('.verification-tile').filter({ hasText: 'Underpaid Candidate' })
-      .getByText('✗ Amount paid', { exact: false })).toBeVisible();
-    await tile.getByRole('button', { name: 'Enlarge receipt' }).click();
+    const ready = page.getByRole('row').filter({ hasText: 'Ready Candidate' });
+    const underpaid = page.getByRole('row').filter({ hasText: 'Underpaid Candidate' });
+    await expect(ready).toBeVisible();
+    await expect(page.getByRole('dialog')).toHaveCount(0);
+    await ready.getByRole('button', { name: 'Ready Candidate' }).click();
+    const details = page.getByRole('dialog', { name: 'Ready Candidate' });
+    await expect(details.getByText('✓ Amount paid covers voucher total', { exact: false })).toBeVisible();
+    const pdfLink = await details.getByRole('link', { name: 'Download voucher PDF' }).getAttribute('href');
+    await details.getByRole('button', { name: 'Close application' }).click();
+    await ready.getByRole('button', { name: 'View receipt' }).click();
     const viewer = page.getByRole('dialog', { name: 'Uploaded receipt' });
     await viewer.getByRole('button', { name: 'Zoom in' }).click();
     await viewer.getByRole('button', { name: 'Rotate 90°' }).click();
@@ -51,21 +53,24 @@ test.describe('isolated seeded workflow', () => {
       expect((await candidate.post('/api/auth/login', {
         headers: { origin: String(baseURL) }, data: { email: 'correct@example.invalid', password: 'CandidatePassword123' },
       })).status()).toBe(200);
-      const pdfLink = await tile.getByRole('link', { name: 'Download voucher PDF' }).getAttribute('href');
       const [staffPdf, userPdf] = await Promise.all([page.request.get(pdfLink!), candidate.get('/api/vouchers/me/pdf')]);
       expect(staffPdf.status()).toBe(200);
       expect(staffPdf.headers()['content-disposition']).toBe(userPdf.headers()['content-disposition']);
       expect(staffPdf.headers()['content-disposition']).toContain('BASIP-TEST-correct');
 
-      await tile.focus();
-      await page.keyboard.press('a');
+      await ready.getByRole('button', { name: 'Approve', exact: true }).click();
       await page.getByRole('dialog', { name: 'Approve payment for Ready Candidate?' }).getByRole('button', { name: 'Approve', exact: true }).click();
-      await expect(tile.getByText('Verified by you just now')).toBeVisible();
-      await expect(tile).toHaveCount(0);
+      await expect(ready).toHaveCount(0);
       await expect(page.getByRole('button', { name: /^Unverified \(1\)$/ })).toBeVisible();
 
       const verifyAgain = await page.request.post(pdfLink!.replace(/\/pdf$/, '/verify'), { headers: { origin: String(baseURL) }, data: {} });
       expect(verifyAgain.status()).toBe(409);
+      await underpaid.getByRole('button', { name: 'Reject', exact: true }).click();
+      await page.getByRole('dialog', { name: 'Reject payment for Underpaid Candidate?' })
+        .getByRole('button', { name: 'Reject', exact: true }).click();
+      await expect(underpaid).toHaveCount(0);
+      await page.getByRole('button', { name: /^Rejected \(1\)$/ }).click();
+      await expect(underpaid.getByText('Rejected', { exact: true })).toBeVisible();
       await page.goto('/login');
       await page.getByLabel('Email').fill('correct@example.invalid');
       await page.locator('input[name="password"]').fill('CandidatePassword123');

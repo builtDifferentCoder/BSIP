@@ -2,7 +2,7 @@
 
 import { useRouter, useSearchParams } from 'next/navigation';
 import { useEffect, useState } from 'react';
-import { Card } from '@/components/ui';
+import { Card, Result } from '@/components/ui';
 import { formatMoney } from '@/config/site';
 import { postFor, postKeys } from '@/features/application/data/posts';
 import { districts } from '@/features/application/data/districts';
@@ -14,9 +14,10 @@ import { ApprovalSuccess, ApprovePayment } from './ApprovePayment';
 import { adminDate } from './format';
 import { applicantStatuses, statusColors } from './status-colors';
 import { StatusBadge } from './StatusBadge';
-import { VoucherVerificationPanel } from './VoucherVerificationPanel';
+import { ApplicantReceiptDialog, VoucherVerificationPanel } from './VoucherVerificationPanel';
 
 type Row = ApplicantList['rows'][number];
+type RowAction = 'receipt' | 'approve' | 'reject';
 type Filters = Record<string, string | null>;
 const statuses = ['all', ...applicantStatuses] as const;
 
@@ -63,8 +64,11 @@ function ApplicantTile({ row, open, onUpdate }: { row: Row; open: () => void; on
   </Card>;
 }
 
-function ApplicantsTable({ data, onOpen }: { data: ApplicantList; onOpen: (id: string) => void }) {
+function ApplicantsTable({ data, showActions, onOpen, onAction }: {
+  data: ApplicantList; showActions: boolean; onOpen: (id: string) => void; onAction: (row: Row, action: RowAction) => void;
+}) {
   const columns = ['#', 'Name', 'CNIC', 'Posts', 'Test centre', 'Province', 'Voucher no.', 'Amount', 'Status', 'Submitted'];
+  if (showActions) columns.push('Actions');
   return <div className="admin-table"><table className="acad">
     <thead><tr>{columns.map((column) => <th key={column} scope="col">{column}</th>)}</tr></thead>
     <tbody>{data.rows.map((row, index) => <tr key={row.userId} tabIndex={0}
@@ -76,6 +80,11 @@ function ApplicantsTable({ data, onOpen }: { data: ApplicantList; onOpen: (id: s
       <td>{row.testCentre ?? '—'}</td><td>{row.province ?? '—'}</td><td>{row.voucherNo ?? '—'}</td>
       <td>{row.amount == null ? '—' : formatMoney(row.amount)}</td><td><StatusBadge status={row.voucherStatus} /></td>
       <td>{adminDate(row.submittedAt)}</td>
+      {showActions && <td>{row.voucherId && row.voucherStatus === 'unverified' && <div className="admin-controls receipt-row-actions">
+        <button type="button" className="btn btn-outline" onClick={(event) => { event.stopPropagation(); onAction(row, 'receipt'); }}>View receipt</button>
+        <button type="button" className="btn btn-approve" onClick={(event) => { event.stopPropagation(); onAction(row, 'approve'); }}>Approve</button>
+        <button type="button" className="btn btn-reject" onClick={(event) => { event.stopPropagation(); onAction(row, 'reject'); }}>Reject</button>
+      </div>}</td>}
     </tr>)}</tbody>
   </table></div>;
 }
@@ -85,6 +94,8 @@ export function ApplicantsPage({ data, query, id, invalidFilter }: {
 }) {
   const router = useRouter();
   const params = useSearchParams();
+  const [rowAction, setRowAction] = useState<{ row: Row; action: RowAction }>();
+  const [result, setResult] = useState('');
   function navigate(changes: Filters, replace = false) {
     const next = new URLSearchParams(params.toString());
     for (const [key, value] of Object.entries(changes)) {
@@ -106,15 +117,15 @@ export function ApplicantsPage({ data, query, id, invalidFilter }: {
         {statuses.map((status) => <button type="button" key={status}
           className={'btn ' + (query.status === status ? 'btn-navy' : 'btn-outline')}
           aria-pressed={query.status === status}
-          onClick={() => navigate({ status: status === 'all' ? null : status, page: null, view: null, sort: null, id: null })}>
+          onClick={() => { setResult(''); navigate({ status: status === 'all' ? null : status, page: null, view: null, sort: null, id: null }); }}>
           {status === 'all' ? 'All' : statusColors[status].label} ({data.counts[status]})
         </button>)}
       </div>
-      <div className="admin-controls applicant-views" aria-label="Applicant view" role="group">
+      {query.status !== 'unverified' && <div className="admin-controls applicant-views" aria-label="Applicant view" role="group">
         {(['tiles', 'table'] as const).map((view) => <button key={view} type="button"
           aria-pressed={query.view === view} className={'btn ' + (query.view === view ? 'btn-navy' : 'btn-outline')}
           onClick={() => choose('view', view)}>{view === 'tiles' ? 'Tiles' : 'Table'}</button>)}
-      </div>
+      </div>}
       <div className="applicant-filters">
         <SearchBox key={query.q ?? ''} initial={query.q ?? ''} onSearch={(q) => navigate({ q, page: null, id: null }, true)} />
         <div><label htmlFor="applicant-post">Post</label>
@@ -137,7 +148,9 @@ export function ApplicantsPage({ data, query, id, invalidFilter }: {
           </select>
         </div>
       </div>
-      {query.view === 'table' && <ApplicantsTable data={data} onOpen={open} />}
+      {result && <Result tone="ok">{result}</Result>}
+      {query.view === 'table' && <ApplicantsTable data={data} showActions={query.status === 'unverified'} onOpen={open}
+        onAction={(row, action) => { setResult(''); setRowAction({ row, action }); }} />}
       {!data.rows.length && <p>No applicants found.</p>}
     </Card>
     {query.view === 'tiles' && data.rows.map((row) => <ApplicantTile key={row.userId} row={row} open={() => open(row.userId)} onUpdate={refresh} />)}
@@ -148,6 +161,15 @@ export function ApplicantsPage({ data, query, id, invalidFilter }: {
       <button type="button" className="btn btn-outline" disabled={query.page >= data.pages}
         onClick={() => navigate({ page: String(query.page + 1) })}>Next</button>
     </div>
+    {rowAction?.row.voucherId && (rowAction.action === 'receipt'
+      ? <ApplicantReceiptDialog voucherId={rowAction.row.voucherId} close={() => setRowAction(undefined)} />
+      : <ApprovePayment name={rowAction.row.fullName} decision={rowAction.action}
+          payment={{ id: rowAction.row.voucherId, view: {
+            voucherNo: rowAction.row.voucherNo ?? '', total: rowAction.row.amount === null ? '—' : formatMoney(rowAction.row.amount),
+          } }} close={() => setRowAction(undefined)} onConflict={refresh} onApproved={() => {
+            setResult(rowAction.action === 'reject' ? 'Receipt rejected.' : 'Payment verified.');
+            refresh();
+          }} />)}
     {id && <ApplicantModal key={id} id={id} onClose={() => navigate({ id: null }, true)} onUpdate={refresh} />}
   </>;
 }

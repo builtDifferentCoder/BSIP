@@ -13,7 +13,7 @@ export const applicantQuery = z.object({
   sort: z.enum(['newest', 'oldest_receipt', 'name']).optional(),
   view: z.enum(['tiles', 'table']).optional(),
 }).transform((input) => {
-  const view = input.view ?? (input.status === 'unverified' ? 'tiles' : 'table');
+  const view = input.status === 'unverified' ? 'table' : input.view ?? 'table';
   return {
     ...input, view, pageSize: view === 'tiles' ? 10 : input.pageSize,
     sort: input.sort ?? (input.status === 'unverified' ? 'oldest_receipt' : 'newest'),

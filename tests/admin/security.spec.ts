@@ -8,6 +8,7 @@ const routes = [
   ['GET', '/api/admin/admins'], ['POST', '/api/admin/admins'], ['POST', '/api/admin/account/password'],
   ['GET', '/api/admin/applicants'], ['GET', '/api/admin/applicants/' + missing],
   ['POST', '/api/admin/vouchers/' + missing + '/verify'], ['GET', '/api/admin/vouchers/' + missing + '/pdf'],
+  ['GET', '/api/admin/vouchers/' + missing + '/receipt'], ['POST', '/api/admin/vouchers/' + missing + '/reject'],
   ['GET', '/api/admin/vouchers/' + missing + '/receipt-preview'], ['GET', '/api/admin/stats'], ['POST', '/api/admin/stats'],
 ] as const;
 

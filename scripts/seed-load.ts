@@ -50,7 +50,7 @@ async function main() {
     const dialect = new PgDialect();
     const statements = [
       ['All applicants', applicantListQuery(queryBuilder, applicantQuery.parse({})).toSQL()],
-      ['Unverified tiles', applicantListQuery(queryBuilder, applicantQuery.parse({ status: 'unverified' })).toSQL()],
+      ['Unverified table', applicantListQuery(queryBuilder, applicantQuery.parse({ status: 'unverified' })).toSQL()],
       ['Search and filters', applicantListQuery(queryBuilder, applicantQuery.parse({ q: 'Candidate 10', post: 'driver', centre: 'Lahore' })).toSQL()],
       ['30-day statistics', dialect.sqlToQuery(statsStatement({ range: '30d', granularity: 'day' }, loadAppTimezone(), new Date()))],
       ['All-time statistics', dialect.sqlToQuery(statsStatement({ range: 'all', granularity: 'week' }, loadAppTimezone(), new Date()))],

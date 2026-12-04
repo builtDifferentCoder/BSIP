@@ -37,6 +37,7 @@ it('aggregates 40 candidates with zero rows, multi-post submissions and contiguo
 
       UPDATE vouchers SET status = 'verified', verified_at = now(), verified_by = (SELECT id FROM admins)
       WHERE split_part(split_part(voucher_no, '-', 2), '@', 1)::int % 4 = 3;
+      UPDATE vouchers SET status = 'rejected' WHERE voucher_no = 'VCH-2@example.invalid';
     `);
     const now = new Date('2030-01-07T19:30:00Z');
     const timezone = 'Asia/Karachi';
@@ -44,8 +45,8 @@ it('aggregates 40 candidates with zero rows, multi-post submissions and contiguo
     const { sql, params } = dialect.sqlToQuery(statsStatement({ range: '7d', granularity: 'day' }, timezone, now));
     const { rows: [aggregate] } = await db.query<StatsAggregate>(sql, params);
     const result = formatStats(aggregate, now, timezone);
-    expect(result.totals).toEqual({ registered: 40, submitted: 30, unverified: 10, verified: 10 });
-    expect(result.statuses.map((row) => row.count)).toEqual([10, 10, 10, 10]);
+    expect(result.totals).toEqual({ registered: 40, submitted: 30, unverified: 9, verified: 10 });
+    expect(result.statuses.map((row) => row.count)).toEqual([10, 10, 9, 10, 1]);
     expect(result.centres).toEqual(expect.arrayContaining([
       { label: 'Lahore', count: 20 }, { label: 'Karachi', count: 10 }, { label: 'Peshawar', count: 0 },
     ]));

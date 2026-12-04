@@ -16,7 +16,7 @@ Set `ADMIN_JWT_SECRET` to a secret of at least 32 characters that differs from `
 
 - `pnpm lint`, `pnpm typecheck`, `pnpm test` and `pnpm build` check the project.
 - `pnpm db:test:migrate` and `pnpm test:db` exercise the isolated Neon test branch.
-- `pnpm test:admin` runs Chrome checks for staff access, the dashboard and accessibility. Use a disposable app database with a seeded staff account and synthetic candidates. The optional workflow checks use `BASIP_ADMIN_E2E_ISOLATED=true` and exercise the `Ready Candidate` and `Underpaid Candidate` unverified receipt fixtures. These checks approve a voucher and change the seeded password.
+- `pnpm test:admin` runs Chrome checks for staff access, the dashboard and accessibility. Use a disposable app database with a seeded staff account and synthetic candidates. The optional workflow checks use `BASIP_ADMIN_E2E_ISOLATED=true` and exercise the `Ready Candidate` and `Underpaid Candidate` unverified receipt fixtures. These checks approve one receipt, reject the other, and change the seeded password.
 - `pnpm test:admin:load` creates 20,000 synthetic applicants in an in-memory PostgreSQL database and reports query execution times.
 
 See the [project context](context/00-README.md) and [admin review](context/review-admin.md).
