@@ -3,8 +3,7 @@ import 'server-only';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { formatMoney, site } from '@/config/site';
-import { blockedPostLicence } from './post-licences';
-import { testCenters } from './test-centers';
+import { testCenters, testCentreLabel } from './test-centers';
 import { trainingDateError, trainingDuration } from './training-duration';
 
 const sample = readFileSync(join(
@@ -69,11 +68,9 @@ export function applicationMarkup() {
   form = replace(form, '<div class="terms">', '<div class="terms" tabindex="0">');
   form = replace(form, '<div id="resultBox"></div>', '<div id="resultBox" aria-live="polite"></div>');
   form = replace(form, '<div id="successBox"></div>', '<div id="successBox" aria-live="polite"></div>');
-  form = replace(form, '<div id="postChecks"></div>',
-    '<div id="postChecks"></div>\n    <div role="status"><div id="postLicenceNote" class="notebox hidden"></div></div>');
   const centerOptions = testCenters.map((center) => {
     const label = escapeHtml(center);
-    return `      <option value="${label}">${label}</option>`;
+    return `      <option value="${label}">${testCentreLabel(center)}</option>`;
   }).join('\n');
   form = replace(form, '<!-- STEP 6 : ELIGIBILITY CHECK -->', `<div class="card">
     <h2><span class="step">5</span> Test Centers</h2>
@@ -94,7 +91,12 @@ ${centerOptions}
   }
   form = replace(form, 'each up to 5 MB', `each up to ${site.maxUploadMb} MB`);
   form = replace(form, 'max="2026"', `max="${site.recruitmentYear}"`);
-  return form;
+  return renamePrimaryButtons(form);
+}
+
+function renamePrimaryButtons(source: string) {
+  return source.replace(/(class="btn )(btn-[a-z]+)"/g, (match, prefix: string, tone: string) =>
+    tone === 'btn-gold' ? match : prefix + 'btn-primary"');
 }
 
 /** Mount the checked-in sample's browser logic on this form only. */
@@ -136,8 +138,8 @@ export function applicationScript() {
   script = replace(script, '<b>Total fee:</b> Rs. ', '<b>Total fee:</b> ');
   script = replace(script, 'age < 18 || age > 25', 'age < config.minimumAge || age > config.maximumAge');
   script = replace(script, 'advertised 18–25 years', 'advertised " + config.minimumAge + "–" + config.maximumAge + " years');
-  script = replace(script, '"1BILL-ETTA-" + String(', 'config.voucherPrefix + String(');
-  script = replace(script, 'and ETTA would download all applications', 'and the agency would download all applications');
+  script = script.replace(/"1BILL-[A-Z]+-"(?= \+ String\()/, 'config.voucherPrefix');
+  script = script.replace(/and [A-Z]+ would download all applications/, 'and the agency would download all applications');
   script = replace(script, '"BASIP-2026-" + String(', 'config.applicationPrefix + String(');
   script = replace(script, 'max="2026"', 'max="\' + config.recruitmentYear + \'"');
   script = replace(script, 'v("qualOther") ? v("qualOther") : "Others — specify"', '$("qualOther").value.trim() || "Others — specify"');
@@ -161,9 +163,9 @@ export function applicationScript() {
   script = replace(script, '    + "<b>District / Domicile:</b> "',
     '    + "<b>Test center:</b> " + esc(selectedTestCenter()) + "<br>"\n    + "<b>District / Domicile:</b> "');
   script = replace(script, 'function checkEligibility() {',
-    'function checkEligibility() {\n  if (rejectPostLicenceConflict()) return;\n  resetEligibility();');
+    'function checkEligibility() {\n  resetEligibility();');
   script = replace(script, 'function onSubmit() {',
-    'function onSubmit() {\n  if (rejectPostLicenceConflict()) return;\n  if (!selectedTestCenter()) { checkEligibility(); return; }');
+    'function onSubmit() {\n  if (!selectedTestCenter()) { checkEligibility(); return; }');
 
   const config = {
     fee: site.feePerPost,
@@ -190,11 +192,10 @@ function money(amount) {
   return config.currency + ' ' + formatNumber.format(amount);
 }
 function htmlMoney(amount) { return esc(money(amount)); }
-const blockedPostLicence = ${blockedPostLicence.toString()};
 const trainingDateError = ${trainingDateError.toString()};
 const trainingDuration = ${trainingDuration.toString()};
 
-${script}
+${renamePrimaryButtons(script)}
 
 function selectedTestCenter() {
   const choice = $("testCenter").value;
@@ -211,35 +212,6 @@ function resetEligibility() {
   $("successBox").textContent = "";
   show($("payCard"), false);
   show($("declCard"), false);
-}
-
-function postLicenceRestriction() {
-  return blockedPostLicence(selectedPosts().map((key) => POSTS[key].licCat));
-}
-
-const postLicenceConflict = 'B1-only and B2-only posts cannot be selected together. Untick all posts from one of those licence categories in Step 2.';
-
-function syncPostLicenceOptions() {
-  const restriction = postLicenceRestriction();
-  const note = $("postLicenceNote");
-  for (const checkbox of root.querySelectorAll('#postChecks .post-chk')) {
-    checkbox.disabled = Boolean(restriction && POSTS[checkbox.value].licCat === restriction);
-    if (checkbox.disabled) checkbox.setAttribute('aria-describedby', note.id);
-    else checkbox.removeAttribute('aria-describedby');
-  }
-
-  show(note, Boolean(restriction));
-  if (restriction === 'conflict') note.textContent = postLicenceConflict;
-  else if (restriction) note.textContent = restriction + '-only posts are unavailable with the current selection. B1/B2 posts are still available.';
-  else note.textContent = '';
-}
-
-function rejectPostLicenceConflict() {
-  if (postLicenceRestriction() !== 'conflict') return false;
-  resetEligibility();
-  syncPostLicenceOptions();
-  $("resultBox").innerHTML = '<div class="result no"><h3>Choose compatible posts</h3><p>' + postLicenceConflict + '</p></div>';
-  return true;
 }
 
 const form = $("appForm");
@@ -276,7 +248,6 @@ function syncTrainingDuration() {
 }
 
 form.addEventListener('change', (event) => {
-  if (event.target.matches('.post-chk')) syncPostLicenceOptions();
   if (!event.target.matches('.post-chk, input[name="techQual"]')) return;
   const qualification = techQualVal();
   const visible = !$("techBlock").classList.contains("hidden") && qualification && qualification !== "None";

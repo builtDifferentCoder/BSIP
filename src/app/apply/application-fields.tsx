@@ -5,16 +5,18 @@ import { useController, type FieldPath } from 'react-hook-form';
 import { FieldMessage, FileField as UploadField, Required } from '@/components/ui/FileField';
 import { formatMoney, site } from '@/config/site';
 import type { ApplicationConfig } from '@/features/application/config';
+import { cities } from '@/features/application/data/cities';
+import { composePermanentAddress } from '@/features/application/logic/address';
 import { districts, provinces } from '@/features/application/data/districts';
 import { postFor, postKeys, type PostKey } from '@/features/application/data/posts';
 import { isLockedPath, valueAtPath } from '@/features/application/locked-fields';
 import { ageParts, ageText } from '@/features/application/logic/age';
-import { experienceRequired, licenceCategoriesFor, qualificationOptionsFor, totalFee } from '@/features/application/logic/derive';
-import { blockedPostLicence } from '@/features/application/post-licences';
+import { totalFee } from '@/features/application/logic/derive';
+import { formatCnic } from '@/features/application/schema/cnic';
 import type { DraftValues } from '@/features/application/schema/draft';
 import type { FileRef } from '@/features/application/schema/file-ref';
-import { testCentreChoices } from '@/features/application/test-centers';
-import type { ApplicationUI, CardSave } from './application-form';
+import { testCentreGroups, testCentreLabel } from '@/features/application/test-centers';
+import type { ApplicationUI } from './application-form';
 
 type Path = FieldPath<DraftValues>;
 type Label = { app: ApplicationUI; path: Path; label: string; required?: boolean };
@@ -45,7 +47,7 @@ function FieldLabel({ path, label, required }: Omit<Label, 'app'>) {
 }
 
 function InputField({ app, path, label, required, ...input }: Label &
-  Pick<InputHTMLAttributes<HTMLInputElement>, 'type' | 'placeholder' | 'autoComplete' | 'inputMode' | 'maxLength' | 'aria-describedby'>) {
+  Pick<InputHTMLAttributes<HTMLInputElement>, 'type' | 'placeholder' | 'autoComplete' | 'inputMode' | 'maxLength' | 'aria-describedby' | 'readOnly' | 'value'>) {
   const { locked, message, disabled } = useField({ app, path });
   return <div>
     <FieldLabel path={path} label={label} required={required} />
@@ -56,8 +58,9 @@ function InputField({ app, path, label, required, ...input }: Label &
   </div>;
 }
 
-function SelectField({ app, path, label, required, choices, placeholder = '— Select —', unavailable, onChange }: Label & {
+function SelectField({ app, path, label, required, choices, placeholder = '— Select —', unavailable, onChange, groups }: Label & {
   choices: readonly (string | { value: string; label: string })[];
+  groups?: typeof testCentreGroups;
   placeholder?: string; unavailable?: boolean; onChange?: () => void;
 }) {
   const { locked, message, disabled } = useField({ app, path });
@@ -72,6 +75,9 @@ function SelectField({ app, path, label, required, choices, placeholder = '— S
       <option value="">{placeholder}</option>
       {choices.map((choice) => typeof choice === 'string' ? <option key={choice}>{choice}</option> :
         <option key={choice.value} value={choice.value}>{choice.label}</option>)}
+      {groups?.map(({ province, choices }) => <optgroup key={province} label={province}>
+        {choices.map(({ id, label }) => <option key={id} value={id}>{label}</option>)}
+      </optgroup>)}
     </select>
     {locked && <Locked />}
     <FieldMessage path={path} message={message} />
@@ -95,13 +101,13 @@ export function FileField({ app, path, label, required, multiple, photo, bare, c
     }} />;
 }
 
-export function PersonalCard({ app, config, save }: CardSave & { config: ApplicationConfig }) {
+export function PersonalCard({ app, accountCnic, config }: { app: ApplicationUI; accountCnic: string; config: ApplicationConfig }) {
   const address = app.values.personal?.address;
   const province = address?.province;
   const age = ageParts(app.values.personal?.dateOfBirth, config);
   return <ApplicationCard step={1} title="Personal Information">
     <InputField app={app} path="personal.fullName" label="Full name" autoComplete="name" required />
-    <FileField app={app} path="personal.photo" label="Passport-size photograph — white background" photo required />
+    <FileField app={app} path="personal.photo" label="Passport-size photograph" photo required />
     <div className="row2">
       <InputField app={app} path="personal.fatherName" label="Father / husband name (as per CNIC)" required />
       <div>
@@ -112,12 +118,13 @@ export function PersonalCard({ app, config, save }: CardSave & { config: Applica
       </div>
     </div>
     <div className="row2">
-      <InputField app={app} path="personal.cnic" label="CNIC number (13 digits, without dashes)"
-        inputMode="numeric" maxLength={13} placeholder="3520212345678" required />
+      <div>
+        <label htmlFor="personal.cnic">CNIC number</label>
+        <input id="personal.cnic" value={formatCnic(accountCnic)} readOnly aria-describedby="account-cnic-note" />
+        <span className="muted" id="account-cnic-note">From your account</span>
+      </div>
       <InputField app={app} path="personal.passportNumber" label="Passport number (optional)" placeholder="e.g. AB1234567" />
     </div>
-    <FileField app={app} path="personal.cnicFront" label="CNIC — front" required />
-    <FileField app={app} path="personal.cnicBack" label="CNIC — back" required />
     <div className="row2">
       <SelectField app={app} path="personal.gender" label="Gender" choices={['Male', 'Female', 'Transgender']} required />
       <InputField app={app} path="personal.mobile" label="Mobile number" type="tel"
@@ -125,19 +132,22 @@ export function PersonalCard({ app, config, save }: CardSave & { config: Applica
     </div>
     <InputField app={app} path="personal.email" label="Email (optional)" type="email" autoComplete="email" />
     <h3>Postal Address</h3>
-    <p className="hint">In the order given in the specification: House No., Street No., Tehsil / Suburb, City, Province, District, Domicile. Province is asked before District so the district list for that province appears automatically.</p>
-    <div className="row2">
-      <InputField app={app} path="personal.address.houseNo" label="House no." required />
-      <InputField app={app} path="personal.address.streetNo" label="Street no." />
-    </div>
-    <div className="row2">
-      <InputField app={app} path="personal.address.tehsil" label="Tehsil / suburb" required />
-      <InputField app={app} path="personal.address.city" label="City" required />
-    </div>
+    <p className="hint">Enter your permanent address, tehsil, province, city, district and domicile, then your temporary address.</p>
+    <InputField app={app} path="personal.address.permanentAddress" label="Permanent address"
+      placeholder="House no., street, area / mohallah" maxLength={200} required />
+    <InputField app={app} path="personal.address.tehsil" label="Tehsil / suburb" required />
     <SelectField app={app} path="personal.address.province" label="Province" choices={provinces} required onChange={() => {
+      app.form.setValue('personal.address.city', '');
+      app.form.setValue('personal.address.cityOther', '');
       app.form.setValue('personal.address.district', '');
       app.form.setValue('personal.address.districtOther', '');
     }} />
+    <SelectField app={app} path="personal.address.city" label="City" unavailable={!province} required
+      placeholder={province ? '— Select city —' : '— Select province first —'}
+      choices={province ? [...cities[province], { value: 'Other', label: 'Other — specify city' }] : []}
+      onChange={() => { if (app.form.getValues('personal.address.city') !== 'Other') app.form.setValue('personal.address.cityOther', ''); }} />
+    {address?.city === 'Other' && <InputField app={app} path="personal.address.cityOther"
+      label="Please specify your city" maxLength={60} required />}
     <div className="row2">
       <div>
         <SelectField app={app} path="personal.address.district" label="District" unavailable={!province} required
@@ -149,29 +159,29 @@ export function PersonalCard({ app, config, save }: CardSave & { config: Applica
       </div>
       <InputField app={app} path="personal.domicile" label="Domicile" required />
     </div>
-    <FileField app={app} path="personal.domicileScan" label="Domicile — scanned picture" required />
-    {save}
+    <label className="checkline">
+      <input type="checkbox" id="personal.address.sameAsPermanent" checked={!!address?.sameAsPermanent}
+        disabled={!app.ready || app.busy} onChange={(event) => {
+          app.form.setValue('personal.address.temporaryAddress', composePermanentAddress(address ?? {}), { shouldDirty: true });
+          app.form.setValue('personal.address.sameAsPermanent', event.target.checked, { shouldDirty: true });
+        }} />
+      Same as permanent address
+    </label>
+    <InputField app={app} path="personal.address.temporaryAddress" label="Temporary / current address" maxLength={300}
+      value={address?.sameAsPermanent ? composePermanentAddress(address) : (address?.temporaryAddress ?? '')}
+      readOnly={!!address?.sameAsPermanent} required />
   </ApplicationCard>;
 }
 
 const technicalPost = (key: PostKey) => ['tech', 'medical', 'hf'].includes(postFor(key).group);
 
-export function PostsCard({ app, feePerPost, save }: CardSave & { feePerPost: number }) {
+export function PostsCard({ app, feePerPost }: { app: ApplicationUI; feePerPost: number }) {
   const selected = app.values.posts ?? [];
-  const blocked = blockedPostLicence(selected.map((key) => postFor(key).licCat));
   const { locked, disabled, message } = useField({ app, path: 'posts' });
   const fee = formatMoney(feePerPost);
   function toggle(key: PostKey, checked: boolean) {
     const next = postKeys.filter((candidate) => candidate === key ? checked : selected.includes(candidate));
-    const relevant = app.form.getValues('relevantQualification');
-    if (relevant && !qualificationOptionsFor(next).some((option) => option.value === relevant)) {
-      app.form.setValue('relevantQualification', '');
-      app.form.setValue('relevantQualificationOther', '');
-    }
-    const licence = app.form.getValues('technical.qualification');
-    if (licence && !licenceCategoriesFor(next).includes(licence)) app.form.setValue('technical.qualification', undefined);
-    app.form.setValue('posts', next.length ? next : undefined, { shouldDirty: true, shouldValidate: true });
-    app.invalidate();
+    void app.changePosts(next);
   }
   function group(technical: boolean) {
     return <>
@@ -180,7 +190,7 @@ export function PostsCard({ app, feePerPost, save }: CardSave & { feePerPost: nu
         const post = postFor(key);
         return <div className="checkline post-chk-row" key={key}>
           <input type="checkbox" className="post-chk" id={key === postKeys[0] ? 'posts' : 'post-' + key}
-            checked={selected.includes(key)} disabled={disabled || (!!blocked && post.licCat === blocked)}
+            checked={selected.includes(key)} disabled={disabled}
             onChange={(event) => toggle(key, event.currentTarget.checked)} />
           <label htmlFor={key === postKeys[0] ? 'posts' : 'post-' + key}>
             <b>{post.label}</b> — {post.seats} {post.seats > 1 ? 'posts' : 'post'} &nbsp;|&nbsp; Fee: <b>{fee}</b>
@@ -198,9 +208,6 @@ export function PostsCard({ app, feePerPost, save }: CardSave & { feePerPost: nu
     {group(false)}
     {locked && <Locked />}
     <FieldMessage path="posts" message={message} />
-    {(blocked === 'B1' || blocked === 'B2') && !locked && <div className="notebox" role="status">
-      {blocked}-only posts are unavailable while a {blocked === 'B1' ? 'B2' : 'B1'}-only post is selected.
-    </div>}
     <div className="notebox"><b>Example:</b> tick any 2 posts and the total fee becomes {formatMoney(2 * feePerPost)}. Tick 3 posts and it is {formatMoney(3 * feePerPost)} — {fee} for every post you tick.</div>
     {!!selected.length && <div className="reqbox">
       <b>Your selected posts ({selected.length}):</b>
@@ -211,23 +218,21 @@ export function PostsCard({ app, feePerPost, save }: CardSave & { feePerPost: nu
       })}</ul>
       <b>Total fee: {formatMoney(totalFee(selected, feePerPost))}</b> — {fee} per post ticked.
     </div>}
-    {save}
+    <TestCentreField app={app} />
   </ApplicationCard>;
 }
 
-export function DocumentsCard({ app, save }: CardSave) {
+export function DocumentsCard({ app }: { app: ApplicationUI }) {
   return <ApplicationCard step={4} title="Supporting Documents">
-    <p className="hint">Attach clear scans / photos (JPG, PNG or PDF, each up to {site.maxUploadMb} MB). The photograph, CNIC front/back and domicile scan are uploaded in Step 1, with the fields they belong to.</p>
-    <FileField app={app} path="documents.degrees" label="Academic degrees / result cards" multiple required />
-    <FileField app={app} path="documents.experience" label="Experience certificate(s)" multiple
-      required={experienceRequired(app.values.posts ?? [])} />
-    {save}
+    <p className="hint">You may attach clear scans or photos of your experience certificates (JPG, PNG or PDF, each up to {site.maxUploadMb} MB).</p>
+    <FileField app={app} path="documents.experience" label="Experience certificate(s) (optional)" multiple />
   </ApplicationCard>;
 }
 
-export function TestCenterCard({ app }: { app: ApplicationUI }) {
-  return <ApplicationCard step={5} title="Test Centers">
-    <SelectField app={app} path="testCenter" label="Preferred test centre" choices={testCentreChoices(app.values.testCenter)}
-      placeholder="— Select a test center —" required />
-  </ApplicationCard>;
+function TestCentreField({ app }: { app: ApplicationUI }) {
+  const saved = app.submitted ? app.values.testCenter : undefined;
+  const legacy = saved && !testCentreGroups.some(({ choices }) => choices.some(({ id }) => id === saved));
+  return <SelectField app={app} path="testCenter" label="Preferred test centre" required
+    placeholder="— Select a test centre —" groups={testCentreGroups}
+    choices={legacy ? [{ value: saved, label: testCentreLabel(saved) }] : []} />;
 }

@@ -51,7 +51,7 @@ it('separates sessions, protects every admin route and audits successful staff a
   vi.stubEnv('CLOUDINARY_API_SECRET', 'local-test-secret');
   const pg = new PGlite();
   database = drizzle(pg);
-  const candidate = { email: 'candidate@example.invalid', password: 'CandidatePass123', fullName: 'Test Candidate' };
+  const candidate = { cnic: '35202-1234567-1', mobile: '03001234567', email: 'candidate@example.invalid', password: 'CandidatePass123', fullName: 'Test Candidate' };
   const voucherId = '00000000-0000-4000-8000-000000000004';
   const voucherPath = '/api/admin/vouchers/' + voucherId;
   const adminRoutes: Array<[string, (request: Request) => Promise<Response>, object?]> = [
@@ -76,6 +76,11 @@ it('separates sessions, protects every admin route and audits successful staff a
     expect((await candidateMe(request('/api/auth/me'))).status).toBe(200);
     await noStaffAccess();
     const candidateToken = jar.get(authCookieName())!;
+    const candidateDuplicate = await signUp(request('/api/auth/signup', {
+      ...candidate, email: 'another@example.invalid', confirmPassword: candidate.password,
+    }));
+    expect(candidateDuplicate.status).toBe(409);
+    await expect(candidateDuplicate.json()).resolves.toMatchObject({ error: { code: 'CNIC_IN_USE' } });
     jar.set(adminCookieName(), candidateToken);
     await noStaffAccess();
     jar.clear();
@@ -94,6 +99,11 @@ it('separates sessions, protects every admin route and audits successful staff a
     expect((await createStaff(request('/api/admin/admins', newAdmin))).status).toBe(201);
     expect((await createStaff(request('/api/admin/admins', newAdmin))).status).toBe(409);
     expect((await createStaff(request('/api/admin/admins', { ...newAdmin, email: candidate.email }))).status).toBe(409);
+
+    for (const q of ['3520212345671', '35202-1234567-1']) {
+      const result = await list(request('/api/admin/applicants?' + new URLSearchParams({ q })));
+      await expect(result.json()).resolves.toMatchObject({ total: 1, rows: [{ userId: user.id }] });
+    }
 
     const { rows: [app] } = await pg.query<{ id: string }>(
       "INSERT INTO applications (user_id,status,posts,test_centre,province) VALUES ($1,'submitted',ARRAY['driver'],'Lahore','Punjab') RETURNING id", [user.id],
@@ -129,7 +139,7 @@ it('separates sessions, protects every admin route and audits successful staff a
 
     const { rows: [second] } = await pg.query<{ id: string }>(`
       WITH new_user AS (
-        INSERT INTO users (email, full_name, password_hash) VALUES ('rejected@example.invalid', 'Rejected Candidate', 'fixture') RETURNING id
+        INSERT INTO users (email, cnic, full_name, password_hash) VALUES ('rejected@example.invalid', '3520212345672', 'Rejected Candidate', 'fixture') RETURNING id
       ), new_app AS (
         INSERT INTO applications (user_id, status, posts, test_centre)
         SELECT id, 'submitted', ARRAY['driver'], 'Lahore' FROM new_user RETURNING id, user_id

@@ -43,6 +43,41 @@
       "when": 1796319191723,
       "tag": "0005_reject_voucher_receipt",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1796319191724,
+      "tag": "0006_remove_identity_document_locks",
+      "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "7",
+      "when": 1796319191725,
+      "tag": "0007_lock_technical_licences",
+      "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "7",
+      "when": 1796319191726,
+      "tag": "0008_remove_academic_document_locks",
+      "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "7",
+      "when": 1796407530930,
+      "tag": "0009_candidate_cnic",
+      "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "7",
+      "when": 1796407787650,
+      "tag": "0010_candidate_mobile",
+      "breakpoints": true
     }
   ]
 }

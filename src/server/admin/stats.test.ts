@@ -12,13 +12,13 @@ it('aggregates 40 candidates with zero rows, multi-post submissions and contiguo
     await migrateTemporaryPostgres(db);
     await db.exec(`
       INSERT INTO admins (email, full_name, password_hash) VALUES ('reviewer@example.invalid', 'Reviewer', 'fixture');
-      INSERT INTO users (email, full_name, password_hash, created_at)
-      SELECT 'stats-' || n || '@example.invalid', 'Candidate ' || n, 'fixture',
+      INSERT INTO users (email, full_name, password_hash, cnic, created_at)
+      SELECT 'stats-' || n || '@example.invalid', 'Candidate ' || n, 'fixture', '35202' || lpad(n::text, 8, '0'),
         CASE WHEN n <= 20 THEN '2030-01-06 18:30Z'::timestamptz ELSE '2030-01-06 19:30Z'::timestamptz END
       FROM generate_series(1, 40) AS series(n);
 
       INSERT INTO applications (user_id, status, test_centre, province, district, posts, submitted_at)
-      SELECT u.id, 'submitted', CASE WHEN n % 2 = 1 THEN 'Lahore' ELSE 'Karachi' END,
+      SELECT u.id, 'submitted', CASE WHEN n % 2 = 1 THEN 'lahore' ELSE 'karachi-central' END,
         CASE WHEN n % 2 = 1 THEN 'Punjab' ELSE 'Sindh' END,
         CASE WHEN n % 2 = 1 THEN 'Lahore' ELSE 'Karachi' END,
         CASE WHEN n % 2 = 1 THEN ARRAY['driver', 'tech-supt'] ELSE ARRAY['driver'] END, u.created_at
@@ -48,8 +48,14 @@ it('aggregates 40 candidates with zero rows, multi-post submissions and contiguo
     expect(result.totals).toEqual({ registered: 40, submitted: 30, unverified: 9, verified: 10 });
     expect(result.statuses.map((row) => row.count)).toEqual([10, 10, 9, 10, 1]);
     expect(result.centres).toEqual(expect.arrayContaining([
-      { label: 'Lahore', count: 20 }, { label: 'Karachi', count: 10 }, { label: 'Peshawar', count: 0 },
+      expect.objectContaining({ label: 'Lahore', count: 20 }),
+      expect.objectContaining({ label: 'Karachi (Karachi Central)', count: 10 }),
+      expect.objectContaining({ label: 'Islamabad', count: 0 }),
     ]));
+    expect(result.centres.slice(0, 2).map(({ id }) => id)).toEqual(['lahore', 'karachi-central']);
+    expect(result.centreProvinces).toEqual([
+      { label: 'Islamabad (ICT)', count: 0 }, { label: 'Punjab', count: 20 }, { label: 'Sindh', count: 10 },
+    ]);
     expect(result.posts).toHaveLength(18);
     expect(result.posts.slice(0, 2)).toMatchObject([{ key: 'driver', count: 30 }, { key: 'tech-supt', count: 20 }]);
     expect(result.posts.slice(2).every((row) => row.count === 0)).toBe(true);

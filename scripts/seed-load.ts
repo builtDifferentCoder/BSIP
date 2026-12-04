@@ -15,8 +15,8 @@ async function main() {
     await migrateTemporaryPostgres(db);
     await db.exec(`
       INSERT INTO admins(email, full_name, password_hash) VALUES ('load-admin@example.invalid', 'Load admin', 'fixture');
-      INSERT INTO users (email, full_name, password_hash, created_at)
-      SELECT 'load-' || n || '@example.invalid', 'Candidate ' || n, 'fixture',
+      INSERT INTO users (email, full_name, password_hash, cnic, created_at)
+      SELECT 'load-' || n || '@example.invalid', 'Candidate ' || n, 'fixture', '35202' || lpad(n::text, 8, '0'),
         now() - (n % 365) * interval '1 day'
       FROM generate_series(1, 20000) AS fixture(n);
 

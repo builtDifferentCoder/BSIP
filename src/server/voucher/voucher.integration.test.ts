@@ -23,13 +23,15 @@ async function isolated(test: (tx: Transaction) => Promise<void>) {
 }
 
 async function owner(tx: Transaction, submitted = true) {
+  const cnic = '35202' + randomInt(10_000_000, 100_000_000);
   const [user] = await tx.insert(users).values({
+    cnic,
     email: 'voucher-test-' + randomUUID() + '@example.invalid', fullName: 'Voucher Fixture', passwordHash: 'fixture',
   }).returning();
   if (!submitted) return user.id;
   const [application] = await tx.insert(applications).values({
     userId: user.id, status: 'submitted', fullName: 'Voucher Fixture', fatherName: 'Fixture Parent',
-    cnic: '99999' + randomInt(10000000, 99999999), submittedAt: clock(),
+    cnic, submittedAt: clock(),
     data: { personal: { mobile: '03001234567' } },
   }).returning();
   const { bankSnapshot, posts, amount, feePerPost, issuedAt, dueDate } = voucherFixture();

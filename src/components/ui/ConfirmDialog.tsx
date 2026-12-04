@@ -15,7 +15,7 @@ export function ConfirmDialog({ busy, error, close, save, discard, confirmation 
       'You have changes that are not saved. If you log out without saving, these changes will be deleted from this device.'}</p>
     {error && <div className="result no" role="alert">{error}</div>}
     {/* The dialog opens in response to an explicit click. */}
-    <button type="button" className={confirmation ? 'btn btn-' + (confirmation.tone ?? 'approve') : 'btn btn-navy'} autoFocus={!confirmation} disabled={busy} onClick={save}>
+    <button type="button" className={confirmation ? 'btn btn-' + (confirmation.tone ?? 'approve') : 'btn btn-primary'} autoFocus={!confirmation} disabled={busy} onClick={save}>
       {busy ? 'Saving…' : confirmation?.button ?? 'Save and log out'}
     </button>
     {discard && <button type="button" className="btn btn-outline" disabled={busy} onClick={discard}>Log out without saving</button>}

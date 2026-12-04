@@ -1,32 +1,42 @@
 import 'server-only';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { Document, Page, StyleSheet, Text, View, renderToBuffer } from '@react-pdf/renderer';
 import { voucherCopy, voucherPostColumns } from '@/features/voucher/presentation';
 import type { VoucherField, VoucherView } from './build';
 
-const navy = '#1F3B73';
+// The PDF renderer needs concrete colors because it runs outside the browser.
+const theme = readFileSync(join(process.cwd(), 'src/app/globals.css'), 'utf8');
+function themeColor(token: string) {
+  const color = theme.match(new RegExp(`^\\s*--${token}:\\s*(#[0-9a-f]+)\\s*;`, 'im'))?.[1];
+  if (!color) throw new Error('Missing PDF theme color: ' + token);
+  return color;
+}
+const green = themeColor('brand-green');
+const paper = themeColor('surface');
 const styles = StyleSheet.create({
-  page: { fontFamily: 'Helvetica', fontSize: 8, color: '#000000', padding: 24, minHeight: 841.89, maxHeight: 841.89 },
+  page: { fontFamily: 'Helvetica', fontSize: 8, color: themeColor('print-ink'), padding: 24, minHeight: 841.89, maxHeight: 841.89 },
   copy: { height: 385, flexShrink: 0 },
   denseCopy: { fontSize: 7 },
   copyLabelRow: { height: 10, flexShrink: 0, alignItems: 'flex-end' },
-  copyLabel: { fontSize: 8, fontWeight: 700, color: navy },
-  heading: { textAlign: 'center', color: navy, borderBottomWidth: 1, borderBottomColor: navy, paddingBottom: 3 },
+  copyLabel: { fontSize: 8, fontWeight: 700, color: green },
+  heading: { textAlign: 'center', color: green, borderBottomWidth: 1, borderBottomColor: green, paddingBottom: 3 },
   agency: { fontWeight: 700, fontSize: 10 },
-  title: { fontWeight: 700, fontSize: 12, marginTop: 3 },
+  title: { backgroundColor: green, color: paper, fontWeight: 700, fontSize: 12, marginTop: 3 },
   voucher: { fontFamily: 'Courier', fontWeight: 700, fontSize: 13, textAlign: 'center', marginTop: 3, marginBottom: 3 },
   grid: { flexDirection: 'row', flexWrap: 'wrap' },
   cell: { width: '33.333%', paddingRight: 5, paddingBottom: 1 },
-  label: { fontWeight: 700, color: navy },
-  section: { fontSize: 9, fontWeight: 700, color: navy, borderBottomWidth: 0.6, borderBottomColor: navy, marginTop: 2, paddingBottom: 1, marginBottom: 1 },
+  label: { fontWeight: 700, color: green },
+  section: { fontSize: 9, fontWeight: 700, color: green, borderBottomWidth: 0.6, borderBottomColor: green, marginTop: 2, paddingBottom: 1, marginBottom: 1 },
   tableColumns: { flexDirection: 'row', justifyContent: 'space-between' },
   tableHalf: { width: '49%', fontSize: 7 },
-  row: { flexDirection: 'row', borderBottomWidth: 0.4, borderBottomColor: navy },
-  tableHead: { backgroundColor: navy, color: '#ffffff', fontWeight: 700 },
+  row: { flexDirection: 'row', borderBottomWidth: 0.4, borderBottomColor: green },
+  tableHead: { backgroundColor: green, color: paper, fontWeight: 700 },
   post: { width: '83%', paddingHorizontal: 3, paddingVertical: 0.8 },
   fee: { width: '17%', paddingHorizontal: 3, paddingVertical: 0.8, textAlign: 'right' },
   total: { fontWeight: 700, marginTop: 2 },
-  cut: { borderTopWidth: 0.8, borderTopColor: navy, borderTopStyle: 'dashed', marginBottom: 8 },
-  footer: { position: 'absolute', bottom: 18, left: 24, right: 24, borderTopWidth: 0.6, borderTopColor: navy, paddingTop: 3, fontSize: 7 },
+  cut: { borderTopWidth: 0.8, borderTopColor: themeColor('sample-file-border'), borderTopStyle: 'dashed', marginBottom: 8 },
+  footer: { position: 'absolute', bottom: 18, left: 24, right: 24, borderTopWidth: 0.6, borderTopColor: green, paddingTop: 3, fontSize: 7 },
 });
 
 const breakLongName = (word: string) => word.match(/.{1,24}/gu) ?? [word];

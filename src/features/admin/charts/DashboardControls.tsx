@@ -48,7 +48,7 @@ export function RegistrationControls({ query }: { query: StatsQuery }) {
     <div className="admin-controls" role="group" aria-label="Registration range">
       {([['7d', '7 days'], ['30d', '30 days'], ['all', 'All']] as const).map(([range, label]) => (
         <button key={range} type="button" aria-pressed={query.range === range}
-          className={'btn ' + (query.range === range ? 'btn-navy' : 'btn-outline')} onClick={() => update(range)}>
+          className={'btn ' + (query.range === range ? 'btn-primary' : 'btn-outline')} onClick={() => update(range)}>
           {label}
         </button>
       ))}
@@ -56,7 +56,7 @@ export function RegistrationControls({ query }: { query: StatsQuery }) {
     <div className="admin-controls" role="group" aria-label="Registration granularity">
       {([['day', 'Day'], ['week', 'Week']] as const).map(([value, label]) => (
         <button key={value} type="button" aria-pressed={query.granularity === value}
-          className={'btn ' + (query.granularity === value ? 'btn-navy' : 'btn-outline')} onClick={() => update(query.range, value)}>
+          className={'btn ' + (query.granularity === value ? 'btn-primary' : 'btn-outline')} onClick={() => update(query.range, value)}>
           {label}
         </button>
       ))}

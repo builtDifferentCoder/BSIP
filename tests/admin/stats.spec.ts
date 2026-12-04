@@ -1,12 +1,14 @@
 import { expect, test } from '@playwright/test';
 import { loadAdminSeedEnv } from '../../src/lib/env';
 
-test('the dashboard shows five charts and status bars open the filtered list', async ({ page }) => {
+test('the dashboard shows five charts and status bars open the filtered list', async ({ page, baseURL }) => {
   const { ADMIN_SEED_EMAIL, ADMIN_SEED_PASSWORD } = loadAdminSeedEnv();
-  await page.goto('/admin/login');
-  await page.getByLabel('Email').fill(ADMIN_SEED_EMAIL);
-  await page.getByLabel('Password', { exact: true }).fill(ADMIN_SEED_PASSWORD);
-  await page.getByRole('button', { name: 'Log in', exact: true }).click();
+  const login = await page.request.post('/api/admin/auth/login', {
+    headers: { Origin: baseURL ?? '' },
+    data: { email: ADMIN_SEED_EMAIL, password: ADMIN_SEED_PASSWORD },
+  });
+  expect(login.status()).toBe(200);
+  await page.goto('/admin');
   await expect(page).toHaveURL(/\/admin$/);
   for (const title of [
     'Applicants by voucher status', 'Applicants by test centre', 'Applications per post',

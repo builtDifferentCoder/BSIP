@@ -2,12 +2,12 @@ import { describe, expect, it } from 'vitest';
 import { amountInWords } from '../logic/amount-in-words';
 import { ageParts, ageText } from '../logic/age';
 import {
-  experienceRequired, groupsFor, licenceCategoriesFor, officeRowsFor, qualificationOptionsFor,
+  groupsFor, licenceCategoriesFor, officeRowsFor, qualificationOptionsFor,
   totalFee, visibleBlocks,
 } from '../logic/derive';
 import { checkEligibility } from '../logic/eligibility';
-import { percentage, totalExperience, totalInvestigationExperience, totalTechnicalExperience, yearsFromRange } from '../logic/experience';
-import { applicationFixture, config, fileRef } from './fixtures';
+import { totalExperience, totalInvestigationExperience, totalTechnicalExperience, yearsFromRange } from '../logic/experience';
+import { applicationFixture, config, fileRef, licenceFixture } from './fixtures';
 
 describe('reference computations', () => {
   it('derives the visible blocks for each group and combines mixed posts', () => {
@@ -24,8 +24,6 @@ describe('reference computations', () => {
     expect(officeRowsFor(mixed)).toContain('Networking');
     expect(officeRowsFor(['udc'])).not.toContain('Networking');
     expect(officeRowsFor(['driver'])).toEqual([]);
-    expect(experienceRequired(['udc', 'it-asst'])).toBe(false);
-    expect(experienceRequired(['tech-supt'])).toBe(true);
   });
 
   it('derives catalogue-ordered choices and combines only distinct fees', () => {
@@ -56,8 +54,6 @@ describe('reference computations', () => {
     expect(yearsFromRange(2022, 2020)).toBeUndefined();
     expect(yearsFromRange(undefined, 2020)).toBeUndefined();
     expect(yearsFromRange(2020)).toBeUndefined();
-    expect(percentage(2, 3)).toBe(66.7);
-    expect([percentage(), percentage(1), percentage(0, 2), percentage(1, 0)]).toEqual(Array(4).fill(undefined));
     expect(totalTechnicalExperience()).toBe(0);
     expect(totalTechnicalExperience([{ aircraft: [{ years: 1, months: 3 }, { months: 1 }, {}] }, {}])).toBe(1.3);
     expect(totalInvestigationExperience()).toBe(0);
@@ -87,25 +83,22 @@ describe('eligibility outcomes and field paths', () => {
     });
   });
 
-  it('halts first on missing or incompatible posts', () => {
+  it('halts first on missing posts', () => {
     expect(checkEligibility({}, config).incomplete[0]?.path).toBe('posts');
-    const result = checkEligibility({ posts: ['tech-supt', 'tech-sup-fdr'] }, config);
-    expect(result.status).toBe('not_eligible');
-    expect(result.fails[0]?.path).toBe('posts');
   });
 
   it('returns the exact licence failure and accepts either B1/B2 category', () => {
     const values = applicationFixture();
-    const result = checkEligibility({ ...values, technical: { ...values.technical, qualification: 'B2' } }, config);
+    const result = checkEligibility({ ...values, technical: { licences: [licenceFixture('B2')] } }, config);
     expect(result.fails).toEqual([{
-      path: 'technical.qualification',
+      path: 'technical.licences',
       message: 'The post Technical Superintendent (BPS-15) requires a B1 licence (yours: B2).',
     }]);
     for (const qualification of ['B1', 'B2', 'Equivalent', 'Others'] as const) {
-      expect(checkEligibility({ ...values, posts: ['tech-asst-oproom'], technical: { ...values.technical, qualification } }, config).status).toBe('eligible');
+      expect(checkEligibility({ ...values, posts: ['tech-asst-oproom'], technical: { licences: [licenceFixture(qualification)] } }, config).status).toBe('eligible');
     }
     expect(checkEligibility({
-      ...values, posts: ['tech-asst-oproom'], technical: { ...values.technical, qualification: 'ATC' },
+      ...values, posts: ['tech-asst-oproom'], technical: { licences: [licenceFixture('ATC')] },
     }, config).fails[0]?.message).toContain('requires a B1/B2 licence');
   });
 
@@ -133,27 +126,27 @@ describe('eligibility outcomes and field paths', () => {
 
   it('orders missing identity, documents, and signs an invalid identity as a fail', () => {
     const result = checkEligibility({ posts: ['driver'], personal: {
-      fullName: ' ', address: { district: 'Other' }, mobile: '10000000000', cnic: '123',
+      fullName: ' ', address: { district: 'Other' }, mobile: '10000000000',
     } }, config);
     expect(result.status).toBe('incomplete');
     expect(result.incomplete.map((item) => item.path)).toEqual([
       'personal.fullName', 'personal.fatherName', 'personal.dateOfBirth',
-      'personal.address.houseNo', 'personal.address.tehsil', 'personal.address.city', 'personal.address.districtOther',
-      'personal.domicile', 'personal.address.province', 'personal.gender', 'relevantQualification',
-      'driving.licenceType', 'driving.front', 'driving.back', 'personal.photo', 'personal.cnicFront', 'personal.cnicBack',
-      'personal.domicileScan', 'documents.degrees', 'academics.0.certificate', 'testCenter',
+      'personal.address.permanentAddress', 'personal.address.tehsil', 'personal.address.city', 'personal.address.temporaryAddress', 'personal.address.districtOther',
+      'personal.domicile', 'personal.address.province', 'personal.gender', 'relevantQualification', 'academics.0.obtained', 'academics.0.total',
+      'driving.licenceType', 'driving.front', 'driving.back', 'personal.photo',
+      'testCenter',
     ]);
-    expect(result.fails.map((item) => item.path)).toEqual(['personal.cnic', 'personal.mobile']);
+    expect(result.fails.map((item) => item.path)).toEqual(['personal.mobile']);
   });
 
   it('leaves None advisory and still requires technical experience', () => {
     const values = applicationFixture();
-    const withNone = { ...values, technical: { qualification: 'None' as const } };
+    const withNone = { ...values, technical: { none: true } };
     expect(checkEligibility(withNone, config).status).toBe('eligible_with_warnings');
     const result = checkEligibility({ ...withNone, techExperience: undefined }, config);
     expect(result.incomplete[0]?.path).toBe('techExperience.orgs.0.name');
-    expect(result.warnings[0]?.path).toBe('technical.qualification');
-    expect(checkEligibility({ ...values, technical: undefined }, config).incomplete[0]?.path).toBe('technical.qualification');
+    expect(result.warnings[0]?.path).toBe('technical.none');
+    expect(checkEligibility({ ...values, technical: undefined }, config).incomplete[0]?.path).toBe('technical.licences');
   });
 
   it('validates training dates and PCAA evidence', () => {
@@ -161,8 +154,8 @@ describe('eligibility outcomes and field paths', () => {
     const check = (technical: typeof values.technical) => checkEligibility({
       ...values, technical: { ...values.technical, ...technical },
     }, config);
-    expect(check({ trainingFrom: '2026-05-02' }).fails[0]?.path).toBe('technical.trainingFrom');
-    expect(check({ trainingTo: '2023-01-01' }).fails[0]?.path).toBe('technical.trainingTo');
+    expect(check({ licences: [{ ...licenceFixture(), from: '2026-05-02' }] }).fails[0]?.path).toBe('technical.licences.0.from');
+    expect(check({ licences: [{ ...licenceFixture(), to: '2023-01-01' }] }).fails[0]?.path).toBe('technical.licences.0.to');
     const invalid = check({ pcaa: { holder: true } });
     expect(invalid.fails[0]?.path).toBe('technical.pcaa.valid');
     expect(invalid.incomplete[0]?.path).toBe('technical.pcaa.number');
@@ -172,7 +165,7 @@ describe('eligibility outcomes and field paths', () => {
       .toBe('eligible');
   });
 
-  it('enforces named organisations, investigations, courses and office certificates in order', () => {
+  it('enforces named organisations, investigations and courses while leaving office certificates optional', () => {
     const result = checkEligibility({
       ...applicationFixture(), techExperience: { orgs: [{ name: 'Example Org' }, {}] },
       investigationExperience: [{ years: 1 }, {}, { years: 0 }],
@@ -182,7 +175,7 @@ describe('eligibility outcomes and field paths', () => {
     }, config);
     expect(result.incomplete.map(({ path }) => path)).toEqual([
       'techExperience.orgs.0.certificate', 'investigationExperience.0.certificate', 'atc.certificate',
-      'courses.0.other', 'courses.0.certificate', 'courses.2.name', 'office.0.certificate', 'office.2.certificate',
+      'courses.0.other', 'courses.0.certificate', 'courses.2.name',
     ]);
   });
 
@@ -191,10 +184,10 @@ describe('eligibility outcomes and field paths', () => {
   ] as const)('requires experience for %s', (post, relevantQualification) => {
     const values = { ...applicationFixture('driver'), posts: [post], relevantQualification };
     expect(checkEligibility(values, config).incomplete.map(({ path }) => path)).toEqual([
-      'experience.0.years', 'documents.experience',
+      'experience.0.years',
     ]);
     expect(checkEligibility({
-      ...values, experience: [{ years: 1 }], documents: { ...values.documents, experience: [fileRef()] },
+      ...values, experience: [{ years: 1 }],
     }, config).status).toBe('eligible');
   });
 

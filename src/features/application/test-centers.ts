@@ -1,49 +1,18 @@
 import { publicEnv } from '@/lib/env';
+import { allTestCentres, testCentreProvinces } from './data/test-centres';
 
-const existingTestCenters = [
-  'Lahore',
-  'Rawalpindi',
-  'Faisalabad',
-  'Gujranwala',
-  'Gujrat',
-  'Multan',
-  'Bahawalpur',
-  'Dera Ghazi Khan',
-  'Sargodha',
-  'Sahiwal',
-  'Karachi',
-  'Hyderabad',
-  'Sukkur',
-  'Larkana',
-  'Mirpur Khas',
-  'Nawabshah',
-  'Peshawar',
-  'Mardan',
-  'Saidu Sharif',
-  'Abbottabad',
-  'Kohat',
-  'Bannu',
-  'Dera Ismail Khan',
-  'Quetta',
-  'Pishin',
-  'Khuzdar',
-  'Uthal (Lasbela)',
-  'Turbat',
-  'Dera Murad Jamali',
-  'Kharan',
-  'Sibi',
-  'Zhob',
-  'Loralai',
-  'Rakhni',
-  'Muzaffarabad',
-  'Mirpur',
-  'Rawalakot',
-  'Gilgit',
-  'Skardu',
-  'Chilas',
-] as const;
+export const testCentres = allTestCentres.filter(({ province }) =>
+  publicEnv.NEXT_PUBLIC_TEST_CENTRE_PROVINCES.includes(province));
+export const testCenters = testCentres.map(({ id }) => id);
 
-export const testCenters: readonly string[] = publicEnv.NEXT_PUBLIC_TEST_CENTRES ?? existingTestCenters;
+export const testCentreGroups = testCentreProvinces.flatMap((province) => {
+  const choices = testCentres.filter((centre) => centre.province === province);
+  return choices.length ? [{ province, choices }] : [];
+});
+
+export function testCentreLabel(id: string) {
+  return allTestCentres.find((centre) => centre.id === id)?.label ?? id;
+}
 
 export function testCentreChoices(saved?: string) {
   return saved && !testCenters.includes(saved) ? [...testCenters, saved] : testCenters;

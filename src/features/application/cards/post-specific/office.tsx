@@ -20,7 +20,7 @@ function SoftwareRow({ app, index, name }: { app: ApplicationUI; index: number; 
       {radioIndex === 0 && <FieldMessage path={`${prefix}.level`} message={message} />}
     </td>)}
     <td><FileField app={app} path={`${prefix}.certificate`} label={'Qualification certificate — ' + name}
-      className="off-cert" required={app.values.office?.[index]?.level === 'Trained'} onPick={nameRow} bare /></td>
+      className="off-cert" onPick={nameRow} bare /></td>
   </tr>;
 }
 
@@ -42,8 +42,8 @@ export function Office({ app }: { app: ApplicationUI }) {
   });
   return <div>
     <h3>Command on MS Office</h3>
-    <p className="hint">For each software, choose Self or Trained. If Trained, the qualification certificate is compulsory.</p>
-    <AcademicTable headers={['Software', 'Self', 'Trained', 'Qualification Certificate (if trained)']}>
+    <p className="hint">For each software, choose Self or Trained. If Trained, you may attach the qualification certificate (optional).</p>
+    <AcademicTable headers={['Software', 'Self', 'Trained', 'Qualification Certificate (optional)']}>
       {rows.map(({ name, index }) => <SoftwareRow app={app} key={name} name={name} index={index} />)}
     </AcademicTable>
   </div>;

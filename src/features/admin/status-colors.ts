@@ -2,9 +2,9 @@ export const applicantStatuses = ['not_submitted', 'pending', 'unverified', 'ver
 export type ApplicantStatus = typeof applicantStatuses[number];
 
 export const statusColors = {
-  not_submitted: { label: 'Not submitted', color: '#9AA3B5', text: '#152641' },
-  pending: { label: 'Pending', color: '#B58900', text: '#152641' },
-  unverified: { label: 'Unverified', color: '#1F3B73', text: '#FFFFFF' },
-  verified: { label: 'Verified', color: '#2E7D32', text: '#FFFFFF' },
-  rejected: { label: 'Rejected', color: '#B3261E', text: '#FFFFFF' },
+  not_submitted: { label: 'Not submitted', color: 'var(--status-not-submitted)', text: 'var(--on-gold)' },
+  pending: { label: 'Pending', color: 'var(--brand-gold)', text: 'var(--on-gold)' },
+  unverified: { label: 'Unverified', color: 'var(--status-unverified)', text: 'var(--surface)' },
+  verified: { label: 'Verified', color: 'var(--brand-green-dark)', text: 'var(--surface)' },
+  rejected: { label: 'Rejected', color: 'var(--sample-failure-border)', text: 'var(--surface)' },
 } satisfies Record<ApplicantStatus, { label: string; color: string; text: string }>;

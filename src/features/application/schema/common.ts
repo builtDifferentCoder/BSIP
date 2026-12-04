@@ -1,7 +1,6 @@
 import { z } from 'zod';
 
 export const isoDate = z.iso.date({ error: 'Enter a date in YYYY-MM-DD format.' });
-export const cnicFormat = /^\d{13}$/;
 export const mobileFormat = /^03\d{9}$/;
 
 export function optionalEntry<S extends z.ZodType>(schema: S) {

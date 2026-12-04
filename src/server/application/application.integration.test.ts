@@ -2,7 +2,7 @@ import { randomInt, randomUUID } from 'node:crypto';
 import { eq } from 'drizzle-orm';
 import { afterAll, expect, it, vi } from 'vitest';
 import { requireDatabaseUrl } from '@/lib/env';
-import { applicationFixture, config, fileRef } from '@/features/application/__tests__/fixtures';
+import { applicationFixture, config, fileRef, licenceFixture } from '@/features/application/__tests__/fixtures';
 import { submittedPatch } from '@/features/application/local-backup/editable';
 import type { DraftValues } from '@/features/application/schema/draft';
 import { createDatabase, type Transaction } from '../db/connection';
@@ -39,7 +39,7 @@ async function isolated(check: (tx: Transaction) => Promise<void>) {
 
 async function createUser(tx: Transaction) {
   const [user] = await tx.insert(users).values({
-    email: `app-test-${randomUUID()}@example.invalid`, fullName: 'Example Candidate', passwordHash: 'fixture',
+    email: `app-test-${randomUUID()}@example.invalid`, cnic: '35202' + randomInt(10_000_000, 100_000_000), fullName: 'Example Candidate', passwordHash: 'fixture',
   }).returning();
   return user.id;
 }
@@ -131,15 +131,12 @@ it('rejects invalid eligibility and files, trusts server fees, issues one vouche
     const storage = fakeStorage();
     const service = createApplicationService(tx, storage, config, () => settings);
     const values = fixture(owner, 'tech-driver');
-    await expect(service.submit(owner, { values: { ...values, documents: {} } })).rejects.toMatchObject({
-      status: 422, details: { fields: expect.arrayContaining([expect.objectContaining({ path: 'documents.degrees' })]) },
-    });
     await expect(service.submit(owner, { values: { ...values, relevantQualification: 'Primary' } }))
       .rejects.toMatchObject({ status: 422 });
     await expect(service.saveDraft(owner, { version: null, values: {
-      ...values, technical: { qualification: ['B1', 'B2'] },
+      ...values, technical: { licences: values.technical?.licences, none: true },
     } })).rejects.toMatchObject({ status: 422, details: { fields: expect.arrayContaining([
-      { path: 'technical.qualification', message: 'Choose one licence category only.' },
+      { path: 'technical.none', message: 'Select None by itself.' },
     ]) } });
 
     const photo = values.personal!.photo!;
@@ -162,7 +159,6 @@ it('rejects invalid eligibility and files, trusts server fees, issues one vouche
       changedPaths: ['personal.mobile'], before: { 'personal.mobile': '03001234567' }, after: { 'personal.mobile': '03021234567' },
     });
     for (const patch of [
-      { personal: { cnic: 'different' } },
       { personal: { photo: { ...photo, publicId: `basip/${owner}/another-file` } } },
       { posts: ['driver', 'tech-supt'] },
     ]) await expect(service.updateSubmitted(owner, { values: patch })).rejects.toMatchObject({ status: 403, code: 'LOCKED_FIELD' });
@@ -171,22 +167,31 @@ it('rejects invalid eligibility and files, trusts server fees, issues one vouche
       .toBe(edited.application?.version);
     const card = edited.application!.data as DraftValues;
     const originalAcademic = card.academics![0];
-    card.academics!.push({ level: 'Matric', institute: 'Additional institute' });
-    card.technical!.supervisor = 'Updated supervisor';
+    card.academics!.push({ level: 'Matric', institute: 'Additional institute', obtained: 850, total: 1100 });
+    card.technical!.licences![0].supervisor = 'Updated supervisor';
+    await expect(service.updateSubmitted(owner, { values: { technical: card.technical } }))
+      .rejects.toMatchObject({ status: 403, code: 'LOCKED_FIELD' });
     const updatedCard = await service.updateSubmitted(owner, {
       version: edited.application!.version, values: submittedPatch(card),
     });
     expect(updatedCard.application?.data.academics).toEqual([
-      originalAcademic, { level: 'Matric', institute: 'Additional institute' },
+      originalAcademic, { level: 'Matric', institute: 'Additional institute', obtained: 850, total: 1100 },
     ]);
-    expect(updatedCard.application?.data.technical).toMatchObject({ qualification: 'B1', supervisor: 'Updated supervisor' });
+    expect(updatedCard.application?.data.technical).toMatchObject({ licences: [{ category: 'B1', supervisor: 'Demo Supervisor' }] });
     await expect(tx.transaction((nested) => nested.update(applications).set({ cnic: '9999999999999' })
       .where(eq(applications.id, voucher.applicationId)))).rejects.toThrow();
 
-    const duplicate = fixture(stranger, 'tech-driver');
-    duplicate.personal!.cnic = values.personal!.cnic;
-    await expect(service.submit(stranger, { values: duplicate })).rejects.toMatchObject({ code: 'CNIC_ALREADY_SUBMITTED' });
-    expect((await service.getMine(stranger)).application).toBeNull();
+    const [account] = await tx.select({ cnic: users.cnic }).from(users).where(eq(users.id, owner));
+    const submitted = (await service.getMine(owner)).application;
+    expect(submitted?.cnic).toBe(account.cnic);
+    expect(submitted?.data.personal).toMatchObject({ cnic: account.cnic });
+    const patched = await service.updateSubmitted(owner, { values: { personal: { cnic: 'different', mobile: '03021234569' } } });
+    expect(patched.application?.cnic).toBe(account.cnic);
+    expect(patched.application?.data.personal).toMatchObject({ cnic: account.cnic, mobile: '03021234569' });
+    const draft = await service.saveDraft(stranger, { version: null, values: { personal: { cnic: account.cnic } } });
+    const [secondAccount] = await tx.select({ cnic: users.cnic }).from(users).where(eq(users.id, stranger));
+    expect(draft.application?.cnic).toBe(secondAccount.cnic);
+    expect(draft.application?.data.personal).toMatchObject({ cnic: secondAccount.cnic });
     await expect(service.issueUpload(owner, { fieldPath: 'personal.photo', fileName: 'photo.jpg',
       fileType: 'image/jpeg', bytes: 500 })).rejects.toMatchObject({ status: 403, code: 'LOCKED_FIELD' });
   });
@@ -224,7 +229,7 @@ it('removes inactive documents after saving the draft and signs only allowed upl
     try {
       const image = await service.issueUpload(owner, { fieldPath: 'personal.photo', fileName: 'photo.jpeg',
         fileType: 'image/jpeg', bytes: 800 });
-      const pdf = await service.issueUpload(owner, { fieldPath: 'documents.degrees', fileName: 'grade.pdf',
+      const pdf = await service.issueUpload(owner, { fieldPath: 'documents.experience', fileName: 'grade.pdf',
         fileType: 'application/pdf', bytes: 800 });
       expect(image).toMatchObject({ transformation: 'c_limit,w_800,h_800,q_auto:good',
         type: 'authenticated', uploadParams: { type: 'authenticated', overwrite: false } });
@@ -253,5 +258,60 @@ it('extracts the submitted test centre and refreshes the postal location on edit
       values: { personal: { address: { district: 'Other', districtOther: 'New district' } } },
     });
     expect(updated.application).toMatchObject({ testCentre: values.testCenter, district: 'New district' });
+  });
+});
+
+
+it('preserves migrated historical training fields when an applicant updates their address', async () => {
+  await isolated(async (tx) => {
+    const owner = await createUser(tx);
+    const service = createApplicationService(tx, fakeStorage(), config, () => settings);
+    const voucher = await service.submit(owner, { values: fixture(owner, 'tech-driver') });
+    const [row] = await tx.select().from(applications).where(eq(applications.id, voucher.applicationId));
+    const original = row.data as DraftValues;
+    const licence = { ...original.technical!.licences![0], supervisor: '', from: null, to: null };
+    await tx.update(applications).set({ data: {
+      ...row.data, legacy: true, technical: { ...original.technical, licences: [licence] },
+    } }).where(eq(applications.id, row.id));
+    const view = await service.getMine(owner);
+    expect(view.application?.data).not.toHaveProperty('legacy');
+    expect(view.application?.data.technical).toMatchObject({ licences: [{ from: null, to: null }] });
+    const updated = await service.updateSubmitted(owner, { values: { personal: { address: { tehsil: 'Model Town' } } } });
+    expect(updated.application?.data.personal).toMatchObject({ address: {
+      temporaryAddress: 'House 1, Model Town, Lahore, Lahore, Punjab',
+    } });
+    const [migrated] = await tx.select().from(applications).where(eq(applications.id, row.id));
+    expect(migrated.data).toMatchObject({ legacy: true, technical: { licences: [{ supervisor: '', from: null, to: null }] } });
+  });
+});
+
+
+it('validates each licence block before issuing a voucher and stores both certificates', async () => {
+  await isolated(async (tx) => {
+    const owner = await createUser(tx);
+    const service = createApplicationService(tx, fakeStorage(), config, () => settings);
+    const values = fixture(owner, 'tech');
+    values.posts = ['tech-supt', 'tech-sup-fdr', 'tech-asst-oproom'];
+    const [b1] = values.technical!.licences!;
+    const b2 = licenceFixture('B2');
+    b2.certificate.publicId = 'basip/' + owner + '/b2-certificate';
+    const attempts = [
+      { technical: { licences: [b1], none: true }, path: 'technical.none' },
+      { technical: { licences: [b1, b1] }, path: 'technical.licences.1.category' },
+      { technical: { licences: [b1, { ...b2, supervisor: undefined }] }, path: 'technical.licences.1.supervisor' },
+      { technical: { licences: [b1, { ...b2, to: '2023-12-31' }] }, path: 'technical.licences.1.to' },
+      { technical: { licences: [b2] }, path: 'technical.licences' },
+    ];
+    for (const { technical, path } of attempts) {
+      await expect(service.submit(owner, { values: { ...values, technical } })).rejects.toMatchObject({
+        status: 422, details: { fields: expect.arrayContaining([expect.objectContaining({ path })]) },
+      });
+    }
+    const voucher = await service.submit(owner, { values: { ...values, technical: { licences: [b1, b2] } } });
+    const view = await service.getMine(owner);
+    expect(voucher.posts).toEqual(values.posts);
+    expect(view.documents.map(({ fieldPath }) => fieldPath)).toEqual(expect.arrayContaining([
+      'technical.licences.0.certificate', 'technical.licences.1.certificate',
+    ]));
   });
 });

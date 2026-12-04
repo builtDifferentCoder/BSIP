@@ -1,7 +1,7 @@
 import type { ApplicationConfig } from '../config';
 import { ageParts } from '../logic/age';
 import { officeRowsFor, otherQualificationValue, totalFee, visibleBlocks } from '../logic/derive';
-import { percentage, totalExperience, totalInvestigationExperience, totalTechnicalExperience, yearsFromRange } from '../logic/experience';
+import { totalExperience, totalInvestigationExperience, totalTechnicalExperience, yearsFromRange } from '../logic/experience';
 import type { DraftValues } from './draft';
 
 export function withoutInactivePostFields(values: DraftValues, preserveOfficeSlots = false): DraftValues {
@@ -18,12 +18,8 @@ export function withoutInactivePostFields(values: DraftValues, preserveOfficeSlo
     delete normalized.additionalInformation;
   } else if (normalized.technical) {
     const technical = normalized.technical;
-    if (!technical.qualification || technical.qualification === 'None') {
-      delete technical.trainingInstitute;
-      delete technical.supervisor;
-      delete technical.trainingFrom;
-      delete technical.trainingTo;
-      delete technical.certificate;
+    for (const licence of technical.licences ?? []) {
+      if (licence.category !== 'Equivalent' && licence.category !== 'Others') delete licence.speciality;
     }
     if (!technical.pcaa?.holder) {
       if (technical.pcaa) technical.pcaa = { holder: technical.pcaa.holder };
@@ -43,6 +39,7 @@ export function withoutInactivePostFields(values: DraftValues, preserveOfficeSlo
   }
   if (normalized.relevantQualification !== otherQualificationValue) delete normalized.relevantQualificationOther;
   const address = normalized.personal?.address;
+  if (address && address.city !== 'Other') delete address.cityOther;
   if (address && address.district !== 'Other') delete address.districtOther;
   return normalized;
 }
@@ -53,7 +50,6 @@ export function normalizeForPosts(values: DraftValues): DraftValues {
   normalized.academics?.forEach((row, index) => {
     if (index === 0) delete row.level;
     if (row.level !== 'Other') delete row.levelOther;
-    row.percentage = percentage(row.obtained, row.total);
   });
   normalized.experience?.forEach((row) => {
     row.years = yearsFromRange(row.from, row.to) ?? row.years;

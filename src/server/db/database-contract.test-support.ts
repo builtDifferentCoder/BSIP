@@ -31,9 +31,10 @@ export function databaseContract(connect: () => Promise<SqlSession>) {
       }
     }
 
+    let accountNumber = 0;
     async function user(email: string) {
-      const result = await query(`INSERT INTO users(email, full_name, password_hash)
-        VALUES ($1, 'Test Candidate', 'fixture-hash') RETURNING id`, [email]);
+      const result = await query(`INSERT INTO users(email, cnic, full_name, password_hash)
+        VALUES ($1, $2, 'Test Candidate', 'fixture-hash') RETURNING id`, [email, '35203' + String(++accountNumber).padStart(8, '0')]);
       return String(result.rows[0].id);
     }
 
@@ -77,7 +78,7 @@ export function databaseContract(connect: () => Promise<SqlSession>) {
       await application(owner);
       await fails('INSERT INTO applications(user_id) VALUES ($1)', '23505', [owner]);
       await fails('DELETE FROM users WHERE id = $1', /^(23001|23503)$/, [owner]);
-      await fails(`INSERT INTO users(email, full_name, password_hash) VALUES ('UPPER@example.invalid', 'Test', 'hash')`, '23514');
+      await fails(`INSERT INTO users(email, cnic, full_name, password_hash) VALUES ('UPPER@example.invalid', '3520399999999', 'Test', 'hash')`, '23514');
     });
 
     it('permits duplicate draft CNICs and rejects a second submission', async () => {
@@ -106,14 +107,14 @@ export function databaseContract(connect: () => Promise<SqlSession>) {
     it('locks submitted evidence, prevents moving into a locked path, and permits editable files', async () => {
       const id = await application(await user('documents@example.invalid'));
       const locked = await document(id, 'personal.photo');
-      const editable = await document(id, 'documents.degrees');
-      await document(id, 'documents.degrees', 1);
+      const editable = await document(id, 'documents.experience');
+      await document(id, 'documents.experience', 1);
       await fails(`UPDATE application_documents SET position = 1 WHERE id = $1`, '23505', [editable]);
       await query(`UPDATE application_documents SET bytes = 201 WHERE id = $1`, [locked]);
       await submit(id);
       await fails('UPDATE application_documents SET bytes = 202 WHERE id = $1', '23514', [locked]);
       await fails('DELETE FROM application_documents WHERE id = $1', '23514', [locked]);
-      await fails(`UPDATE application_documents SET field_path = 'academics[0].certificate' WHERE id = $1`, '23514', [editable]);
+      await fails(`UPDATE application_documents SET field_path = 'technical.licences[0].certificate' WHERE id = $1`, '23514', [editable]);
       await fails(`INSERT INTO application_documents(application_id, field_path, cloudinary_public_id,
         secure_url, resource_type, delivery_type, format, bytes, original_filename)
         VALUES ($1, 'technical.pcaa.photo', 'fixture', 'https://example.invalid/doc',
@@ -162,11 +163,11 @@ export function databaseContract(connect: () => Promise<SqlSession>) {
     it('updates timestamps on every table', async () => {
       const owner = await user('timestamps@example.invalid');
       const id = await application(owner);
-      await document(id, 'documents.degrees');
+      await document(id, 'documents.experience');
       await voucher(id, owner, 'TEST-2026-000200');
       await query(`INSERT INTO application_edits(application_id, user_id, changed_paths, "before", "after")
         VALUES ($1, $2, ARRAY['personal.mobile'], '{}', '{}')`, [id, owner]);
-      await query(`INSERT INTO login_attempts(email, ip, succeeded) VALUES ('timestamps@example.invalid', '127.0.0.1', true)`);
+      await query(`INSERT INTO login_attempts(cnic, ip, succeeded) VALUES ('3520399999999', '127.0.0.1', true)`);
       for (const table of ['users', 'applications', 'vouchers', 'application_documents', 'application_edits', 'login_attempts']) {
         const result = await query(`UPDATE ${table} SET updated_at = '2000-01-01T00:00:00Z'
           RETURNING updated_at > '2000-01-01T00:00:00Z'::timestamptz AS refreshed`);

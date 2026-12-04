@@ -6,7 +6,7 @@ import { draftSchema } from '../schema/draft';
 import { deriveApplicationTotals, normalizeForPosts } from '../schema/normalize';
 import { receiptSchema } from '../schema/receipt';
 import { submitSchema } from '../schema/submit';
-import { applicationFixture, config, fileRef } from './fixtures';
+import { applicationFixture, config, fileRef, licenceFixture } from './fixtures';
 
 const draft = draftSchema(config);
 const submit = submitSchema(config);
@@ -29,7 +29,7 @@ describe('draft and submission payloads', () => {
   it('rejects strict, unknown, cross-list or incompatible options', () => {
     for (const input of [
       { extra: 1 }, { personal: { unknown: 'x' } }, { posts: ['unknown'] },
-      { posts: [] }, { posts: ['udc', 'udc'] }, { posts: ['tech-supt', 'tech-sup-fdr'] },
+      { posts: [] }, { posts: ['udc', 'udc'] },
       { personal: { address: { province: 'Punjab', district: 'Karachi East' } } },
       { posts: ['driver'], relevantQualification: 'Diploma in Psychology' },
       { testCenter: 'Invalid centre' }, { office: [{ name: 'Foo' }] }, { courses: [{ name: 'Foo' }] },
@@ -39,52 +39,57 @@ describe('draft and submission payloads', () => {
     expect(draft.safeParse({ personal: { address: { province: 'Punjab', district: 'Other' } } }).success).toBe(true);
   });
 
-  it('requires a single eligible B1/B2 category', () => {
-    const values = applicationFixture();
-    const input = (qualification: unknown) => ({
-      ...values, posts: ['tech-asst-oproom'], technical: { ...values.technical, qualification },
-    });
-    for (const value of ['B1', 'B2']) expect(submit.safeParse(input(value)).success).toBe(true);
-    for (const value of [['B1', 'B2'], 'B1,B2', 'ATC']) expect(submit.safeParse(input(value)).success).toBe(false);
-    expect(draft.safeParse({ ...input('B2'), posts: ['tech-supt', 'tech-asst-oproom'] }).error?.issues[0]?.message)
-      .toBe('The post Technical Superintendent (BPS-15) requires a B1 licence (yours: B2).');
+  it('accepts B1 and B2 evidence together and validates each indexed block', () => {
+    const values = { ...applicationFixture(), posts: ['tech-supt', 'tech-sup-fdr', 'tech-asst-oproom'] };
+    const b1 = licenceFixture('B1');
+    const b2 = licenceFixture('B2');
+    expect(submit.parse({ ...values, technical: { licences: [b1, b2] } }).technical?.none).toBe(false);
+    for (const [technical, path] of [
+      [{ licences: [b1], none: true }, ['technical', 'none']],
+      [{ licences: [b1, b1] }, ['technical', 'licences', 1, 'category']],
+      [{ licences: [b1, { ...b2, supervisor: undefined }] }, ['technical', 'licences', 1, 'supervisor']],
+      [{ licences: [b1, { ...b2, to: '2020-01-01' }] }, ['technical', 'licences', 1, 'to']],
+      [{ licences: [b1, licenceFixture('ATC')] }, ['technical', 'licences', 1, 'category']],
+    ] as const) {
+      expect(submit.safeParse({ ...values, technical }).error?.issues.map((issue) => issue.path)).toContainEqual(path);
+    }
   });
 
   it('requires active certificates, an approved test center, and the declaration', () => {
     const values = applicationFixture();
-    const result = submit.safeParse({ ...values, technical: { ...values.technical, certificate: undefined } });
+    const result = submit.safeParse({ ...values, technical: { licences: [{ ...licenceFixture(), certificate: undefined }] } });
     expect(result.error?.issues).toContainEqual(expect.objectContaining({
-      path: ['technical', 'certificate'], message: 'Technical qualification certificate (Step 3)',
+      path: ['technical', 'licences', 0, 'certificate'], message: 'Technical qualification certificate (Step 3)',
     }));
-    expect(submit.safeParse({ ...applicationFixture('driver'), technical: { qualification: 'B1' } }).success).toBe(true);
+    expect(submit.safeParse({ ...applicationFixture('driver'), technical: { licences: [licenceFixture()] } }).success).toBe(false);
     expect(submit.safeParse({
-      ...values, technical: { qualification: 'None' },
+      ...values, technical: { none: true },
     }).success).toBe(true);
     expect(submit.safeParse({ ...values, testCenter: undefined, declarationAccepted: false }).error?.issues
       .map((issue) => issue.path)).toEqual([['testCenter'], ['declarationAccepted']]);
-    expect(submit.safeParse({ ...values, academics: [...values.academics ?? [], { level: 'Other' }] })
+    expect(submit.safeParse({ ...values, academics: [...values.academics ?? [], { level: 'Other', obtained: 1, total: 2 }] })
       .error?.issues[0]?.path).toEqual(['academics', 1, 'levelOther']);
   });
 
   it('checks conditional fields and the approved date rules', () => {
     const values = applicationFixture();
     const personal = { ...values.personal, address: { ...values.personal?.address, district: 'Other' } };
-    const result = submit.safeParse({ ...values, personal, technical: { ...values.technical, supervisor: undefined } });
+    const result = submit.safeParse({ ...values, personal, technical: { licences: [{ ...licenceFixture(), supervisor: undefined }] } });
     expect(result.error?.issues.map((issue) => issue.path)).toEqual([
-      ['personal', 'address', 'districtOther'], ['technical', 'supervisor'],
+      ['personal', 'address', 'districtOther'], ['technical', 'licences', 0, 'supervisor'],
     ]);
-    for (const changed of [{ trainingFrom: '2026-05-02' }, { trainingTo: '2023-01-01' }]) {
-      expect(draft.safeParse({ ...values, technical: { ...values.technical, ...changed } }).success).toBe(false);
+    for (const changed of [{ from: '2026-05-02' }, { to: '2023-01-01' }]) {
+      expect(draft.safeParse({ ...values, technical: { licences: [{ ...licenceFixture(), ...changed }] } }).success).toBe(false);
     }
   });
 
   it('checks upload metadata, configured types and size', () => {
     expect(draft.safeParse({ personal: { photo: fileRef('photo', 'pdf') } }).success).toBe(false);
-    expect(draft.safeParse({ documents: { degrees: [{ ...fileRef(), bytes: config.maxUploadBytes + 1 }] } }).success).toBe(false);
+    expect(draft.safeParse({ documents: { experience: [{ ...fileRef(), bytes: config.maxUploadBytes + 1 }] } }).success).toBe(false);
     expect(draft.safeParse({ personal: { photo: { ...fileRef(), secureUrl: 'http://example.invalid' } } }).success).toBe(false);
     expect(draft.safeParse({ personal: { photo: { file: 'local-browser-file' } } }).success).toBe(false);
     expect(draftSchema({ ...config, allowedUploadTypes: ['.pdf'] })
-      .safeParse({ documents: { degrees: [fileRef('degree', 'png')] } }).success).toBe(false);
+      .safeParse({ documents: { experience: [fileRef('degree', 'png')] } }).success).toBe(false);
   });
 });
 
@@ -92,7 +97,7 @@ describe('normalization', () => {
   it('drops technical and driving blocks from UDC and overwrites invented numbers', () => {
     const values = applicationFixture('tech-driver');
     values.posts = ['udc'];
-    values.academics = [{ obtained: 66, total: 100, percentage: 99 }];
+    values.academics = [{ obtained: 66, total: 100 }];
     values.experience = [{ from: 2020, to: 2023, years: 90 }];
     values.office = [{ name: 'Networking' }, { name: 'Word' }];
     values.atc = {};
@@ -108,9 +113,8 @@ describe('normalization', () => {
     expect(normalized).not.toHaveProperty('courses');
     expect(normalized).not.toHaveProperty('additionalInformation');
     expect(normalized.office).toEqual([{ name: 'Word' }]);
-    expect(normalized.academics?.[0]?.percentage).toBe(66);
+    expect(normalized.academics?.[0]).toEqual({ obtained: 66, total: 100 });
     expect(normalized.experience?.[0]?.years).toBe(3);
-    expect(values.academics[0]?.percentage).toBe(99);
     expect(normalized.personal).not.toBe(values.personal);
     expect(draft.safeParse(normalized).success).toBe(true);
     expect(deriveApplicationTotals(values, config)).toMatchObject({
@@ -121,12 +125,12 @@ describe('normalization', () => {
   it('drops hidden specified fields and dependant technical evidence', () => {
     const values = applicationFixture();
     values.technical = {
-      ...values.technical, qualification: 'None',
+      none: true,
       pcaa: { holder: false, number: 'hidden', valid: true, photo: fileRef() },
     };
     values.relevantQualificationOther = 'hidden';
     values.personal = { ...values.personal, address: { ...values.personal?.address, districtOther: 'hidden' } };
-    expect(normalizeForPosts(values)).toMatchObject({ technical: { qualification: 'None', pcaa: { holder: false } } });
+    expect(normalizeForPosts(values)).toMatchObject({ technical: { none: true, pcaa: { holder: false } } });
     expect(normalizeForPosts(values).technical).not.toHaveProperty('certificate');
     expect(normalizeForPosts(values)).not.toHaveProperty('relevantQualificationOther');
     expect(normalizeForPosts(values).personal?.address).not.toHaveProperty('districtOther');
@@ -136,16 +140,16 @@ describe('normalization', () => {
 describe('authentication and receipt payloads', () => {
   it('normalizes identity while matching the original password exactly', () => {
     const payload = {
-      email: ' Candidate@EXAMPLE.invalid ', fullName: ' Candidate Name ',
+      cnic: '35202-1234567-1', mobile: '03001234567', email: ' Candidate@EXAMPLE.invalid ', fullName: ' Candidate Name ',
       password: 'Passphrase 123 ', confirmPassword: 'Passphrase 123 ',
     };
     expect(signupSchema.parse(payload)).toMatchObject({
-      fullName: 'Candidate Name', email: 'candidate@example.invalid', password: payload.password,
+      fullName: 'Candidate Name', cnic: '3520212345671', mobile: '03001234567', email: 'candidate@example.invalid', password: payload.password,
     });
     expect(signupSchema.safeParse({ ...payload, role: 'admin' }).success).toBe(false);
     expect(signupSchema.safeParse({ ...payload, confirmPassword: payload.password.trim() }).success).toBe(false);
-    expect(loginSchema.safeParse({ email: payload.email, password: '' }).success).toBe(false);
-    expect(loginSchema.safeParse({ email: payload.email, password: 'é'.repeat(37) }).success).toBe(false);
+    expect(loginSchema.safeParse({ cnic: payload.cnic, password: '' }).success).toBe(false);
+    expect(loginSchema.safeParse({ cnic: payload.cnic, password: 'é'.repeat(37) }).success).toBe(false);
   });
 
   it('checks receipt reference, issued dates, channel, amount, format and size', () => {
@@ -175,4 +179,37 @@ it('allows a retired test centre only when retaining the saved value', () => {
   expect(draftSchema(config).safeParse(values).success).toBe(false);
   expect(draftSchema(config, retired).safeParse(values).success).toBe(true);
   expect(submitSchema(config, { testCentre: retired }).safeParse(values).success).toBe(true);
+});
+
+
+it('recomputes the temporary address and validates the chosen city against its province', () => {
+  const values = applicationFixture('driver');
+  const schema = draftSchema(config);
+  const address = { ...values.personal?.address, temporaryAddress: 'Client copy' };
+  expect(schema.parse({ ...values, personal: { ...values.personal, address } }).personal?.address?.temporaryAddress)
+    .toBe('House 1, Lahore, Lahore, Lahore, Punjab');
+  const wrongCity = schema.safeParse({ ...values, personal: { ...values.personal, address: { ...address, city: 'Karachi' } } });
+  expect(wrongCity.error?.issues.map(({ path }) => path)).toContainEqual(['personal', 'address', 'city']);
+  const otherCity = schema.parse({ ...values, personal: { ...values.personal, address: { ...address, city: 'Other', cityOther: 'Village A' } } });
+  expect(otherCity.personal?.address?.temporaryAddress).toBe('House 1, Lahore, Village A, Lahore, Punjab');
+});
+
+
+it('validates decimal marks and CGPA in active rows', () => {
+  const values = applicationFixture();
+  const verify = (academics: unknown) => submitSchema(config).safeParse({ ...values, academics });
+  expect(verify([{ obtained: 0, total: 100 }, { level: 'Matric', obtained: 3.45, total: 4 }]).success).toBe(true);
+  expect(verify([{ obtained: 3.456, total: 4 }]).success).toBe(false);
+  expect(verify([{ obtained: 3.45, total: 3 }]).error?.issues[0]?.message)
+    .toBe('Obtained marks / CGPA cannot be more than the total');
+  expect(verify([{ obtained: 0, total: 0 }]).error?.issues[0]?.path).toEqual(['academics', 0, 'total']);
+  expect(verify([{ obtained: 3.45, total: 4 }, { level: 'Matric' }]).error?.issues.map(({ path }) => path))
+    .toEqual([['academics', 1, 'obtained'], ['academics', 1, 'total']]);
+});
+
+
+it('accepts trained software without optional attachments', () => {
+  const values = applicationFixture();
+  expect(submitSchema(config).safeParse({ ...values, office: [{ name: 'Word', level: 'Trained' }] }).success).toBe(true);
+  expect(draftSchema(config).safeParse({ documents: { degrees: [fileRef()] } }).success).toBe(false);
 });

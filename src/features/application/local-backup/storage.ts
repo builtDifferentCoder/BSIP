@@ -11,6 +11,17 @@ export type Backup = {
   submitted: boolean;
 };
 
+export function readApplicationPreference(userId: string, key: 'step' | 'sync') {
+  try { return localStorage.getItem('basip:' + key + ':' + userId); }
+  catch { return null; }
+}
+
+export function writeApplicationPreference(userId: string, key: 'step' | 'sync', value: string | null) {
+  const storageKey = 'basip:' + key + ':' + userId;
+  if (value === null) localStorage.removeItem(storageKey);
+  else localStorage.setItem(storageKey, value);
+}
+
 const draftKey = (userId: string) => 'basip:draft:' + userId;
 const filePrefix = (userId: string) => 'basip:files:' + userId + ':';
 const fileStore = createStore('basip-application', 'files');

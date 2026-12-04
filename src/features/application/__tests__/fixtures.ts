@@ -1,4 +1,5 @@
 import type { ApplicationConfig } from '../config';
+import type { LicenceCategory } from '../logic/derive';
 import type { PostKey } from '../data/posts';
 import type { DraftValues } from '../schema/draft';
 import type { FileRef } from '../schema/file-ref';
@@ -15,6 +16,13 @@ export function fileRef(name = 'certificate', format: FileRef['format'] = 'jpg')
   };
 }
 
+export function licenceFixture(category: LicenceCategory = 'B1') {
+  return { category, institute: 'Demo Institute', supervisor: 'Demo Supervisor',
+    from: '2024-01-01', to: '2025-03-05', certificate: fileRef('training-' + category),
+    ...((category === 'Equivalent' || category === 'Others') && { speciality: 'Airframe' }),
+  };
+}
+
 type Fixture = 'tech' | 'driver' | 'udc-it' | 'tech-driver';
 
 export function applicationFixture(scenario: Fixture = 'tech'): DraftValues {
@@ -26,24 +34,21 @@ export function applicationFixture(scenario: Fixture = 'tech'): DraftValues {
     personal: {
       fullName: 'Candidate Example', fatherName: 'Parent Example', dateOfBirth: '2003-06-10',
       cnic: '1234512345671', mobile: '03001234567', gender: 'Female', domicile: 'Lahore',
-      address: { houseNo: '1', tehsil: 'Lahore', city: 'Lahore', province: 'Punjab', district: 'Lahore' },
-      photo: fileRef('photo'), cnicFront: fileRef('cnic-front'), cnicBack: fileRef('cnic-back'), domicileScan: fileRef('domicile'),
+      address: { permanentAddress: 'House 1', sameAsPermanent: true, tehsil: 'Lahore', city: 'Lahore', province: 'Punjab',
+        district: 'Lahore', temporaryAddress: 'House 1, Lahore, Lahore, Lahore, Punjab' },
+      photo: fileRef('photo'),
     },
     posts,
     relevantQualification: tech || scenario === 'udc-it' ? 'Bachelor' : 'Primary',
-    academics: [{ institute: 'Example Board', obtained: 60, total: 100, certificate: fileRef('academic') }],
+    academics: [{ institute: 'Example Board', obtained: 60, total: 100 }],
     ...(tech && {
-      technical: {
-        qualification: 'B1', trainingInstitute: 'Demo Institute', supervisor: 'Demo Supervisor',
-        trainingFrom: '2024-01-01', trainingTo: '2025-03-05', certificate: fileRef('training'),
-      },
+      technical: { licences: [licenceFixture()] },
       techExperience: { orgs: [{ name: 'Demo Organisation', certificate: fileRef('work') }] },
     }),
     ...(driver && {
       driving: { licenceType: 'LTV', front: fileRef('licence-front'), back: fileRef('licence-back') },
     }),
-    documents: { degrees: [fileRef('degree', 'pdf')] },
-    testCenter: 'Lahore',
+    testCenter: 'lahore',
     declarationAccepted: true,
   };
 }

@@ -2,17 +2,20 @@
 
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useRouter } from 'next/navigation';
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useEffectEvent, useMemo, useRef, useState } from 'react';
 import { useForm, useWatch, type FieldPath } from 'react-hook-form';
 import type { z } from 'zod';
 import { ApplicationRequestError, requestJson, type ApplicationView, type FormFieldError } from '@/features/application/client-api';
 import type { ApplicationConfig } from '@/features/application/config';
 import { isLockedPath, valueAtPath } from '@/features/application/locked-fields';
+import type { PostKey } from '@/features/application/data/posts';
+import { licenceCategoriesFor, qualificationOptionsFor } from '@/features/application/logic/derive';
 import { checkEligibility, type EligibilityResult } from '@/features/application/logic/eligibility';
 import { editableValues, restoreEditable, submittedPatch } from '@/features/application/local-backup/editable';
 import { prepareOfflinePage } from '@/features/application/local-backup/offline';
 import {
-  clearBackup, clearSavedFiles, clearSavedValues, readBackup, readFiles, writeBackup, writeFiles, type PendingFiles,
+  clearBackup, clearSavedFiles, clearSavedValues, readApplicationPreference, readBackup, readFiles,
+  writeApplicationPreference, writeBackup, writeFiles, type PendingFiles,
 } from '@/features/application/local-backup/storage';
 import { draftSchema, type DraftValues } from '@/features/application/schema/draft';
 import {
@@ -20,6 +23,8 @@ import {
 } from '@/features/application/schema/file-fields';
 import { fileRefShape, type FileRef } from '@/features/application/schema/file-ref';
 import { withoutInactivePostFields } from '@/features/application/schema/normalize';
+import { pageSchemas } from '@/features/application/schema/pages';
+import { editableSteps, stepForField, type ApplicationStep, type EditableStep } from '@/features/application/steps';
 import { submitSchema } from '@/features/application/schema/submit';
 import { logout, registerLogoutCleanup, registerLogoutGuard } from '@/features/auth/logout';
 import { pickedFileError, uploadDocument } from '@/features/uploads/client';
@@ -27,6 +32,7 @@ import { prepareDocument } from '@/features/uploads/compress';
 import { publicEnv } from '@/lib/env';
 
 type UploadPath = ApplicationFilePath;
+type LicenceRows = NonNullable<NonNullable<DraftValues['technical']>['licences']>;
 type FileStatus = { text: string; error?: boolean };
 const blank: ApplicationView = { application: null };
 
@@ -83,7 +89,7 @@ export function focusApplicationField(path: string) {
   const file = fileAncestor(path);
   const field = document.getElementById(file ?? path) ?? document.getElementById(path.replace(/\.\d+(?:\..*)?$/, '')) ??
     document.getElementById('post-specific');
-  const target = field instanceof HTMLSelectElement && field.disabled && path === 'personal.address.district'
+  const target = field instanceof HTMLSelectElement && field.disabled && (path === 'personal.address.district' || path === 'personal.address.city')
     ? document.getElementById('personal.address.province') : field;
   target?.scrollIntoView({ block: 'center' });
   target?.focus({ preventScroll: true });
@@ -96,6 +102,7 @@ export function useApplication(userId: string, config: ApplicationConfig) {
   const savedCentre = submitted ? view.application?.data.testCenter : undefined;
   const draft = useMemo(() => draftSchema(config, savedCentre), [config, savedCentre]);
   const submit = useMemo(() => submitSchema(config), [config]);
+  const pages = useMemo(() => pageSchemas(config), [config]);
   const form = useForm<DraftValues>({
     resolver: zodResolver(draft as z.ZodType<DraftValues, DraftValues>), mode: 'onChange', defaultValues: {},
   });
@@ -104,10 +111,12 @@ export function useApplication(userId: string, config: ApplicationConfig) {
   const [ready, setReady] = useState(false);
   const [online, setOnline] = useState(true);
   const [reconnected, setReconnected] = useState(false);
+  const [syncQueued, setSyncQueued] = useState(false);
   const [busy, setBusy] = useState(false);
   const [expired, setExpired] = useState(false);
   const [restored, setRestored] = useState(false);
   const [error, setMessage] = useState('');
+  const [fieldAttention, setFieldAttention] = useState<{ path: string }>();
   const [conflict, setConflict] = useState<ApplicationView>();
   const [eligibility, setEligibility] = useState<EligibilityResult>();
   const [pending, setPending] = useState<PendingFiles>({});
@@ -145,10 +154,10 @@ export function useApplication(userId: string, config: ApplicationConfig) {
       Object.values(fileState.current).some((files) => files.length) || prepareTasks.current.size > 0;
   }, [currentSnapshot]);
 
-  const flush = useCallback(() => {
+  const flush = useCallback((force = false) => {
     if (stopped.current || !loaded.current) return;
     try {
-      if (!preciseDirty()) {
+      if (!force && !preciseDirty() && readApplicationPreference(userId, 'sync') !== '1') {
         clearSavedValues(userId, lastWrittenAt.current);
         lastWrittenAt.current = undefined;
         lastBackup.current = '';
@@ -156,7 +165,7 @@ export function useApplication(userId: string, config: ApplicationConfig) {
       }
       const snapshot = currentSnapshot();
       const encoded = snapshotKey(snapshot);
-      if (lastBackup.current === encoded) return;
+      if (!force && lastBackup.current === encoded) return;
       const updatedAt = Date.now();
       writeBackup({ userId, values: snapshot, updatedAt, serverVersion: activeVersion.current,
         submitted: submittedRef.current });
@@ -164,6 +173,7 @@ export function useApplication(userId: string, config: ApplicationConfig) {
       lastWrittenAt.current = updatedAt;
     } catch {
       setMessage('Could not keep a backup on this device. Save before closing this page.');
+      if (force) throw new Error('Could not keep a backup on this device.');
     }
   }, [currentSnapshot, preciseDirty, userId]);
 
@@ -198,6 +208,7 @@ export function useApplication(userId: string, config: ApplicationConfig) {
       ]);
       if (controller.signal.aborted || stopped.current) return;
       const backup = readBackup(userId);
+      setSyncQueued(!!backup && readApplicationPreference(userId, 'sync') === '1');
       if (remote.status === 'fulfilled') adopt(remote.value);
       else if (remote.reason instanceof ApplicationRequestError && remote.reason.status === 401) setExpired(true);
       else if (navigator.onLine) setMessage('Could not load the saved application. Reload the page to try again.');
@@ -238,7 +249,7 @@ export function useApplication(userId: string, config: ApplicationConfig) {
   useEffect(() => {
     const timer = window.setTimeout(flush, publicEnv.NEXT_PUBLIC_LOCAL_BACKUP_DEBOUNCE_MS);
     return () => window.clearTimeout(timer);
-  }, [flush, pending, values]);
+  }, [flush, pending, values, syncQueued]);
 
   useEffect(() => {
     function connectivity() {
@@ -258,13 +269,14 @@ export function useApplication(userId: string, config: ApplicationConfig) {
     }
     window.addEventListener('online', connectivity);
     window.addEventListener('offline', connectivity);
-    window.addEventListener('pagehide', flush);
+    function pageHide() { flush(); }
+    window.addEventListener('pagehide', pageHide);
     window.addEventListener('beforeunload', beforeUnload);
     document.addEventListener('visibilitychange', hide);
     return () => {
       window.removeEventListener('online', connectivity);
       window.removeEventListener('offline', connectivity);
-      window.removeEventListener('pagehide', flush);
+      window.removeEventListener('pagehide', pageHide);
       window.removeEventListener('beforeunload', beforeUnload);
       document.removeEventListener('visibilitychange', hide);
     };
@@ -287,7 +299,7 @@ export function useApplication(userId: string, config: ApplicationConfig) {
       const field = fileAncestor(path) ?? path;
       setError(field as FieldPath<DraftValues>, { type: 'server', message });
     }
-    if (focus && errors.length) requestAnimationFrame(() => focusApplicationField(errors[0].path));
+    if (focus && errors.length) setFieldAttention({ path: errors[0].path });
   }
 
   function upload(path: UploadPath, signal: AbortSignal): Promise<FileRef[]> {
@@ -384,6 +396,81 @@ export function useApplication(userId: string, config: ApplicationConfig) {
     setPending(next);
   }
 
+  async function changeLicences(next: LicenceRows, none: boolean, confirmRemoval = true) {
+    const previous = getValues('technical.licences') ?? [];
+    const pathAt = (index: number): UploadPath => `technical.licences.${index}.certificate`;
+    const moved = previous.flatMap(({ category }, index) => {
+      const destination = next.findIndex((licence) => licence.category === category);
+      return destination === index ? [] : [{ index, destination, path: pathAt(index) }];
+    });
+    const losesData = moved.some(({ index, destination, path }) => destination === -1 &&
+      (Object.entries(previous[index]).some(([key, value]) => key !== 'category' && !!value) ||
+        fileState.current[path]?.length || prepareTasks.current.has(path)));
+    if (confirmRemoval && losesData && !window.confirm('Remove the selected licence and its training details?')) return false;
+
+    if (moved.length) {
+      setBusy(true);
+      try {
+        await Promise.allSettled(moved.map(({ path }) => prepareTasks.current.get(path)));
+        const transfers = moved.flatMap(({ destination, path }) => {
+          const files = fileState.current[path];
+          const refs = uploads.current[path];
+          return destination >= 0 && files?.length ? [{ path: pathAt(destination), files, refs }] : [];
+        });
+        clearPendingFiles(moved.map(({ path }) => path));
+        for (const { path, files, refs } of transfers) {
+          fileState.current = { ...fileState.current, [path]: files };
+          if (refs) uploads.current[path] = refs;
+          hasUnbackedFiles.current.add(path);
+          const writing = (fileWrites.current.get(path) ?? Promise.resolve()).catch(() => {})
+            .then(() => writeFiles(userId, path, files));
+          fileWrites.current.set(path, writing);
+          void writing.then(() => hasUnbackedFiles.current.delete(path))
+            .catch(() => setMessage('Could not update file backups on this device.'));
+        }
+        setPending(fileState.current);
+      } finally {
+        setBusy(false);
+      }
+    }
+    setValue('technical.licences', next, { shouldDirty: true });
+    setValue('technical.none', none, { shouldDirty: true });
+    clearErrors('technical');
+    invalidate();
+    return true;
+  }
+
+  async function changePosts(next: PostKey[]) {
+    const previous = getValues();
+    const offered = licenceCategoriesFor(next);
+    const oldLicences = previous.technical?.licences ?? [];
+    const licences = oldLicences.filter(({ category }) => offered.includes(category));
+    const none = !!previous.technical?.none && offered.includes('None');
+    const nextValues = withoutInactivePostFields({
+      ...previous, posts: next.length ? next : undefined,
+      ...(previous.technical && { technical: { ...previous.technical, licences, none: none || previous.technical.none === false ? none : undefined } }),
+    }, true);
+    const fields = ['technical', 'techExperience', 'atc', 'investigationExperience', 'courses',
+      'additionalInformation', 'office', 'driving', 'experience'] as const;
+    const removedFiles = [...new Set([...Object.keys(fileState.current), ...prepareTasks.current.keys()])]
+      .filter(isApplicationFilePath).filter((path) => !path.startsWith('technical.licences.') &&
+        isActiveApplicationFile(path, previous) && !isActiveApplicationFile(path, nextValues));
+    const dropped = fields.some((field) => snapshotKey({ [field]: previous[field] }) !== snapshotKey({ [field]: nextValues[field] }));
+    if ((dropped || removedFiles.length || oldLicences.length !== licences.length) &&
+      !window.confirm('Changing the selected posts will remove details that no longer apply. Continue?')) return;
+    if (previous.technical) await changeLicences(licences, none, false);
+    clearPendingFiles(removedFiles);
+    for (const field of fields) {
+      if (field !== 'technical' || !nextValues.technical) setValue(field, nextValues[field], { shouldDirty: true });
+    }
+    if (previous.relevantQualification && !qualificationOptionsFor(next).some(({ value }) => value === previous.relevantQualification)) {
+      setValue('relevantQualification', undefined, { shouldDirty: true });
+      setValue('relevantQualificationOther', undefined, { shouldDirty: true });
+    }
+    setValue('posts', nextValues.posts, { shouldDirty: true, shouldValidate: true });
+    invalidate();
+  }
+
   async function clearLocal(all = true) {
     await Promise.allSettled(fileWrites.current.values());
     if (all) await clearBackup(userId).catch(() => {});
@@ -434,7 +521,9 @@ export function useApplication(userId: string, config: ApplicationConfig) {
       }));
       const current = withoutInactivePostFields(withUploads(input, uploads.current), true);
       const schema = mode === 'submit' ? submit : submitted ? draftSchema(config, input.testCenter) : draft;
-      const parsed = schema.safeParse(current);
+      const candidate = submitted ? { ...submittedPatch(current), posts: current.posts,
+        academics: current.academics?.length ? [{}, ...current.academics.slice(1)] : undefined } : current;
+      const parsed = schema.safeParse(candidate);
       if (!parsed.success) {
         applyErrors(parsed.error.issues.map(({ path, message }) => ({ path: path.join('.'), message })), !inDialog);
         throw new Error('Check the highlighted fields.');
@@ -458,6 +547,8 @@ export function useApplication(userId: string, config: ApplicationConfig) {
         }
         setConflict(undefined);
         setReconnected(false);
+        setSyncQueued(false);
+        try { writeApplicationPreference(userId, 'sync', null); } catch {}
       }
     } catch (cause) {
       flush();
@@ -478,6 +569,8 @@ export function useApplication(userId: string, config: ApplicationConfig) {
     stopped.current = true;
     await Promise.allSettled(prepareTasks.current.values());
     await clearLocal();
+    setSyncQueued(false);
+    try { writeApplicationPreference(userId, 'sync', null); } catch {}
     adopt(next ?? server.current);
     invalidate();
     setConflict(undefined);
@@ -485,8 +578,7 @@ export function useApplication(userId: string, config: ApplicationConfig) {
     stopped.current = false;
   }
 
-  function check() {
-    clearErrors();
+  function currentWithPendingFiles() {
     const eligibleFiles = Object.fromEntries(Object.entries(fileState.current).flatMap(([path, files]) => {
       if (!files?.length) return [];
       return [[path, files.map((file) => fileRefShape.parse({
@@ -494,7 +586,55 @@ export function useApplication(userId: string, config: ApplicationConfig) {
         format: file.type === 'application/pdf' ? 'pdf' : 'jpg', resourceType: 'image',
       }))]];
     }));
-    const complete = withoutInactivePostFields(withUploads(getValues(), eligibleFiles), true);
+    return withoutInactivePostFields(withUploads(getValues(), eligibleFiles), true);
+  }
+
+  const reviewValues = currentWithPendingFiles();
+  const firstIncomplete: ApplicationStep = submitted ? 'review' : ready ?
+    editableSteps.find((step) => !pages[step].safeParse(reviewValues).success) ?? 'review' : 'personal';
+
+  async function saveAndContinue(step: EditableStep) {
+    if (operation.current || expired) return false;
+    try {
+      if (!submitted) {
+        setMessage('');
+        clearErrors();
+        await Promise.all([...prepareTasks.current].filter(([path]) => stepForField(path) === step).map(([, task]) => task));
+        const result = pages[step].safeParse(currentWithPendingFiles());
+        if (!result.success) {
+          applyErrors(result.error.issues.map(({ path, message }) => ({ path: path.join('.'), message })), true);
+          return false;
+        }
+        if (!navigator.onLine) {
+          flush(true);
+          writeApplicationPreference(userId, 'sync', '1');
+          setSyncQueued(true);
+          return true;
+        }
+      }
+      await persist('save');
+      return true;
+    } catch (cause) {
+      setMessage(cause instanceof Error ? cause.message : 'Your application could not be saved.');
+      return false;
+    }
+  }
+
+  const syncOfflineSave = useEffectEvent(async () => {
+    if (operation.current || !navigator.onLine) return;
+    try { await persist('save'); }
+    catch (cause) { setMessage(cause instanceof Error ? cause.message : 'Your application could not be synced.'); }
+  });
+
+  useEffect(() => {
+    if (!ready || !online || !syncQueued || expired) return;
+    const timer = window.setTimeout(() => void syncOfflineSave(), 0);
+    return () => window.clearTimeout(timer);
+  }, [ready, online, syncQueued, expired]);
+
+  function check() {
+    clearErrors();
+    const complete = currentWithPendingFiles();
     const draftResult = draft.safeParse(complete);
     const submitResult = submit.safeParse({ ...complete, declarationAccepted: true });
     const result = checkEligibility(draftResult.success ? draftResult.data : complete, config);
@@ -512,7 +652,7 @@ export function useApplication(userId: string, config: ApplicationConfig) {
   }
 
   useEffect(() => registerLogoutGuard((trigger) => {
-    if (!operation.current && (submittedRef.current || !preciseDirty())) return false;
+    if (!operation.current && !preciseDirty()) return false;
     setDialogError('');
     setDialog(trigger);
     return true;
@@ -549,7 +689,8 @@ export function useApplication(userId: string, config: ApplicationConfig) {
   }
 
   const savedTime = view.application?.lastSavedAt;
-  const status = busy ? 'Saving…' : !online ? 'You are offline — changes are kept on this device' :
+  const status = busy ? 'Saving…' : syncQueued && !online ?
+    'Saved on this device. It will be saved to the server when you are back online.' : !online ? 'You are offline — changes are kept on this device' :
     reconnected ? 'You are back online — tap Save to store your changes' :
     savedTime && !preciseDirty() ? 'Saved at ' + new Intl.DateTimeFormat('en-PK', {
       hour: 'numeric', minute: '2-digit', hour12: true, timeZone: 'Asia/Karachi',
@@ -557,9 +698,9 @@ export function useApplication(userId: string, config: ApplicationConfig) {
 
   return {
     form, values, ready, busy, submitted, expired, restored, error, conflict, eligibility, pending, statuses, dialog,
-    dialogError, dialogBusy, status, invalidate, pick, clearPendingFiles, check, closeDialog, logOutFromDialog,
+    dialogError, dialogBusy, status, invalidate, pick, clearPendingFiles, changeLicences, changePosts, check, closeDialog, logOutFromDialog,
     save: (version?: number | null) => void persist('save', version).catch((cause: Error) => setMessage(cause.message)),
     submit: () => void persist('submit').catch((cause: Error) => setMessage(cause.message)),
-    discardLocal,
+    discardLocal, firstIncomplete, saveAndContinue, flush, reviewValues, fieldAttention,
   };
 }

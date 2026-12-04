@@ -1,27 +1,27 @@
 import { z } from 'zod';
 import type { ApplicationConfig } from '../config';
+import { cities } from '../data/cities';
+import { composePermanentAddress } from '../logic/address';
 import { courses } from '../data/courses';
 import { districts, districtOptions, provinces } from '../data/districts';
 import { investigations, investigationExperience } from '../data/investigations';
 import { officeSoftware } from '../data/office';
 import { postKeys } from '../data/posts';
 import { qualificationLevels } from '../data/qualification-levels';
-import {
-  hasPostLicenceConflict, licenceMismatchMessages, qualificationOptionsFor,
-  qualificationValues, technicalChoices, visibleBlocks,
-} from '../logic/derive';
+import { licenceCategories, licenceCategoriesFor, licenceDateIssues, qualificationOptionsFor, qualificationValues } from '../logic/derive';
 import { testCentreChoices } from '../test-centers';
-import { trainingDateError } from '../training-duration';
-import { cnicFormat, entry, isoDate, mobileFormat, optionalEntry, optionalNumber } from './common';
+import { entry, isoDate, mobileFormat, optionalEntry, optionalNumber } from './common';
+import { cnicSchema } from './cnic';
 import { fileRefSchema } from './file-ref';
 
 const genders = ['Male', 'Female', 'Transgender'] as const;
 const sectors = ['Civil', 'Military'] as const;
 const drivingLicences = ['LTV', 'HTV', 'LTV & HTV'] as const;
 const date = optionalEntry(isoDate);
+const trainingDate = z.preprocess((value) => value === null ? undefined : value, date);
 const years = optionalNumber(z.number().min(0).max(100));
 const months = optionalNumber(z.number().int().min(0).max(11));
-const marks = optionalNumber(z.number().int().min(0).max(1_000_000));
+const marks = optionalNumber(z.number().min(0).multipleOf(0.01, 'Enter up to two decimal places.'));
 const company = entry(160);
 const shortText = entry(80);
 
@@ -45,30 +45,38 @@ export function draftSchema(config: ApplicationConfig, savedTestCentre?: string)
   return z.strictObject({
     personal: z.strictObject({
       fullName: company, fatherName: company, dateOfBirth: date,
-      cnic: optionalEntry(z.string().regex(cnicFormat, 'CNIC must be exactly 13 digits (no dashes).')),
+      cnic: optionalEntry(cnicSchema),
       passportNumber: shortText,
       gender: optionalEntry(z.enum(genders)),
       mobile: optionalEntry(z.string().regex(mobileFormat, 'Mobile number must be 11 digits starting with 03.')),
       email: optionalEntry(z.string().max(254).pipe(z.email())),
       photo: fileRefSchema(config, ['jpg', 'jpeg', 'png']).optional(),
-      cnicFront: file, cnicBack: file, domicile: company, domicileScan: file,
-      address: z.strictObject({
-        houseNo: shortText, streetNo: shortText, tehsil: company, city: company,
+      domicile: company,
+      address: z.preprocess((input) => {
+        if (input && typeof input === 'object' && 'sameAsPermanent' in input && input.sameAsPermanent === true) {
+          return { ...input, temporaryAddress: undefined };
+        }
+        return input;
+      }, z.strictObject({
+        permanentAddress: entry(200), tehsil: company, city: entry(60), cityOther: entry(60),
+        temporaryAddress: entry(300), sameAsPermanent: z.boolean().optional(),
         province: optionalEntry(z.enum(provinces)), district: optionalEntry(z.enum(districtOptions)),
         districtOther: company,
-      }).optional(),
+      })).optional(),
     }).optional(),
     posts: z.array(z.enum(postKeys)).min(1, 'Select at least one post.').max(postKeys.length).optional(),
     relevantQualification: optionalEntry(z.enum(qualificationValues)),
     relevantQualificationOther: company,
     academics: z.array(z.strictObject({
       level: optionalEntry(z.enum(qualificationLevels)), levelOther: company,
-      institute: company, grade: shortText, obtained: marks, total: marks,
-      percentage: optionalNumber(z.number().min(0).max(100)), ...certificate,
+      institute: company, obtained: marks, total: marks,
     })).max(100).optional(),
     technical: z.strictObject({
-      qualification: optionalEntry(z.enum(technicalChoices, { error: 'Choose one licence category only.' })),
-      trainingInstitute: company, supervisor: company, trainingFrom: date, trainingTo: date, ...certificate,
+      licences: z.array(z.strictObject({
+        category: z.enum(licenceCategories), institute: entry(120), supervisor: shortText,
+        ...certificate, from: trainingDate, to: trainingDate, speciality: company,
+      })).max(licenceCategories.length).optional(),
+      none: z.boolean().optional(),
       pcaa: z.strictObject({
         holder: z.boolean().optional(), number: shortText, valid: z.boolean().optional(),
         photo: file, validUptoPhoto: file,
@@ -94,7 +102,6 @@ export function draftSchema(config: ApplicationConfig, savedTestCentre?: string)
       organisation: company, designation: company, from: year, to: year, years,
     })).max(100).optional(),
     documents: z.strictObject({
-      degrees: z.array(fileRefSchema(config)).max(100).optional(),
       experience: z.array(fileRefSchema(config)).max(100).optional(),
     }).optional(),
     testCenter: optionalEntry(z.enum(testCentreChoices(savedTestCentre))),
@@ -102,6 +109,13 @@ export function draftSchema(config: ApplicationConfig, savedTestCentre?: string)
   }).superRefine((values, ctx) => {
     const issue = (path: Array<string | number>, message: string) => ctx.addIssue({ code: 'custom', path, message });
     const address = values.personal?.address;
+    if (address?.city && address.city !== 'Other' &&
+        (!address.province || !cities[address.province].includes(address.city))) {
+      issue(['personal', 'address', 'city'], 'Select a city from the chosen province.');
+    }
+    if (address?.sameAsPermanent && composePermanentAddress(address).length > 300) {
+      issue(['personal', 'address', 'temporaryAddress'], 'Enter at most 300 characters.');
+    }
     if (address?.province && address.district && address.district !== 'Other') {
       const validDistricts: readonly string[] = districts[address.province];
       if (!validDistricts.includes(address.district)) {
@@ -109,31 +123,38 @@ export function draftSchema(config: ApplicationConfig, savedTestCentre?: string)
       }
     }
     values.academics?.forEach((row, index) => {
+      if ((index === 0 || row.level) && row.total !== undefined && row.total <= 0) {
+        issue(['academics', index, 'total'], 'Enter total marks / CGPA greater than zero.');
+      }
       if (row.obtained !== undefined && row.total !== undefined && row.obtained > row.total) {
-        issue(['academics', index, 'obtained'], 'Enter obtained marks no greater than the total marks.');
+        issue(['academics', index, 'obtained'], 'Obtained marks / CGPA cannot be more than the total');
       }
     });
 
     const posts = values.posts ?? [];
     if (new Set(posts).size !== posts.length) issue(['posts'], 'Select each post only once.');
-    if (hasPostLicenceConflict(posts)) issue(['posts'], 'B1-only and B2-only posts cannot be selected together.');
     if (posts.length && values.relevantQualification &&
         !qualificationOptionsFor(posts).some((option) => option.value === values.relevantQualification)) {
       issue(['relevantQualification'], 'Select a qualification offered for the selected posts.');
     }
     const technical = values.technical;
-    const visible = visibleBlocks(posts);
-    if (visible.technical && technical?.qualification) {
-      for (const message of licenceMismatchMessages(posts, technical.qualification)) {
-        issue(['technical', 'qualification'], message);
+    const offered = licenceCategoriesFor(posts);
+    if (technical?.none && technical.licences?.length) {
+      issue(['technical', 'none'], 'Select None by itself.');
+    }
+    if (technical?.none && !offered.includes('None')) {
+      issue(['technical', 'none'], 'Select a licence category offered for the selected posts.');
+    }
+    const categories = new Set<string>();
+    technical?.licences?.forEach((licence, index) => {
+      const path = ['technical', 'licences', index];
+      if (!offered.includes(licence.category)) issue([...path, 'category'], 'Select a licence category offered for the selected posts.');
+      if (categories.has(licence.category)) issue([...path, 'category'], 'Select each licence category only once.');
+      categories.add(licence.category);
+      for (const { field, message } of licenceDateIssues(licence.from, licence.to, values.personal?.dateOfBirth, config.today)) {
+        issue([...path, field], message);
       }
-    }
-    if (visible.technical && technical?.qualification !== 'None') {
-      const range = trainingDateError(Date.parse(technical?.trainingFrom ?? ''),
-        Date.parse(technical?.trainingTo ?? ''), Date.parse(config.today));
-      if (range === 'future-start') issue(['technical', 'trainingFrom'], 'Training from date must be today or earlier (Step 3).');
-      if (range === 'date-order') issue(['technical', 'trainingTo'], 'Training to date must be on or after the from date (Step 3).');
-    }
+    });
 
     const rowGroups = ['investigationExperience', 'courses', 'additionalInformation', 'office'] as const;
     for (const group of rowGroups) {
@@ -144,6 +165,13 @@ export function draftSchema(config: ApplicationConfig, savedTestCentre?: string)
         names.add(name);
       });
     }
+  }).transform((values) => {
+    const address = values.personal?.address;
+    if (address?.sameAsPermanent) address.temporaryAddress = composePermanentAddress(address) || undefined;
+    if (address?.temporaryAddress) address.sameAsPermanent ??= false;
+    if (values.technical?.none) values.technical.licences ??= [];
+    if (values.technical?.licences?.length) values.technical.none ??= false;
+    return values;
   });
 }
 

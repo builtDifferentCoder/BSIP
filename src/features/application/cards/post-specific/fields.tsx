@@ -36,7 +36,7 @@ export function usePostRows(app: ApplicationUI, path: FieldArrayPath<DraftValues
 }
 
 export function PostInput({ app, path, label, required, bare, beforeChange, afterChange, ...props }: Field &
-  Pick<InputHTMLAttributes<HTMLInputElement>, 'type' | 'placeholder' | 'min' | 'max' | 'step' | 'className' | 'style' | 'aria-describedby'> &
+  Pick<InputHTMLAttributes<HTMLInputElement>, 'type' | 'placeholder' | 'maxLength' | 'inputMode' | 'min' | 'max' | 'step' | 'className' | 'style' | 'aria-describedby'> &
   { afterChange?: () => void }) {
   const { locked, message, disabled } = useField({ app, path });
   const value = valueAtPath(app.values, path);

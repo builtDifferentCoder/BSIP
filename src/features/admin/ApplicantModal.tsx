@@ -6,6 +6,8 @@ import { ModalDialog } from '@/components/ui/ModalDialog';
 import { formatMoney } from '@/config/site';
 import { valueAtPath } from '@/features/application/locked-fields';
 import { posts, type PostKey } from '@/features/application/data/posts';
+import { isRetiredApplicationFilePath } from '@/features/application/schema/file-fields';
+import { testCentreLabel } from '@/features/application/test-centers';
 import type { ApplicantDetail } from '@/server/admin/applicants';
 import { ApprovalSuccess, ApprovePayment } from './ApprovePayment';
 import { adminDate } from './format';
@@ -15,9 +17,9 @@ import { VoucherVerificationPanel } from './VoucherVerificationPanel';
 const personalFields = [
   ['fullName', 'Full name'], ['fatherName', 'Father / husband name'], ['dateOfBirth', 'Date of birth'],
   ['cnic', 'CNIC number'], ['passportNumber', 'Passport number'], ['gender', 'Gender'], ['domicile', 'Domicile'],
-  ['mobile', 'Mobile number'], ['email', 'Email'], ['address.houseNo', 'House no.'], ['address.street', 'Street'],
-  ['address.tehsil', 'Tehsil / suburb'], ['address.city', 'City'], ['address.province', 'Province'],
-  ['address.district', 'District'], ['address.districtOther', 'Other district'],
+  ['mobile', 'Mobile number'], ['email', 'Email'], ['address.permanentAddress', 'Permanent address'], ['address.temporaryAddress', 'Temporary / current address'],
+  ['address.tehsil', 'Tehsil / suburb'], ['address.city', 'City'], ['address.cityOther', 'Other city'], ['address.province', 'Province'],
+  ['address.district', 'District'], ['address.districtOther', 'Other district'], ['address.sameAsPermanent', 'Same as permanent address'],
 ] as const;
 
 const sectionLabels = {
@@ -41,7 +43,7 @@ const fileLabels: Record<string, string> = {
   'personal.cnicBack': 'CNIC — back',
   'personal.domicileScan': 'Domicile scan',
   'academics.certificate': 'Educational degree / certificate',
-  'technical.certificate': 'Technical qualification certificate',
+  'technical.licences.certificate': 'Technical qualification certificate',
   'technical.pcaa.photo': 'Licence photograph',
   'technical.pcaa.validUptoPhoto': 'Valid-upto photograph',
   'driving.front': 'Driving licence — front side',
@@ -57,20 +59,21 @@ function labelFor(path: string) {
   return (parts.at(-1) ?? '').replace(/([a-z])([A-Z])/g, '$1 $2').replace(/^./, (letter) => letter.toUpperCase());
 }
 
-function DisplayValue({ value }: { value: unknown }) {
+function DisplayValue({ value, legacy }: { value: unknown; legacy?: boolean }) {
   if (value == null || value === '') return '—';
   if (typeof value === 'boolean') return value ? 'Yes' : 'No';
   if (typeof value === 'string' || typeof value === 'number') return String(value);
   if (Array.isArray(value)) {
     if (!value.length) return '—';
-    return <ol>{value.map((entry, index) => <li key={index}><DisplayValue value={entry} /></li>)}</ol>;
+    return <ol>{value.map((entry, index) => <li key={index}><DisplayValue value={entry} legacy={legacy} /></li>)}</ol>;
   }
   if (typeof value === 'object') {
     if ('originalFilename' in value && typeof value.originalFilename === 'string') return value.originalFilename;
     const entries = Object.entries(value);
     if (!entries.length) return '—';
     return <dl className="admin-detail-values">{entries.map(([key, child]) => <div key={key}>
-      <dt>{labelFor(key)}</dt><dd><DisplayValue value={child} /></dd>
+      <dt>{labelFor(key)}</dt><dd>{legacy && 'category' in value && ['supervisor', 'from', 'to'].includes(key) &&
+        (child == null || child === '') ? '— (not collected)' : <DisplayValue value={child} legacy={legacy} />}</dd>
     </div>)}</dl>;
   }
   return '—';
@@ -78,6 +81,9 @@ function DisplayValue({ value }: { value: unknown }) {
 
 function ApplicantSections({ detail }: { detail: ApplicantDetail }) {
   const data = detail.application?.data;
+  const olderDocuments = detail.application?.status === 'submitted' ?
+    detail.documents.filter(({ path }) => isRetiredApplicationFilePath(path)) : [];
+  const currentDocuments = detail.documents.filter(({ path }) => !isRetiredApplicationFilePath(path));
   const selected = Array.isArray(data?.posts) ? data.posts.filter((key): key is PostKey =>
     typeof key === 'string' && Object.hasOwn(posts, key)) : [];
   return <>
@@ -106,7 +112,7 @@ function ApplicantSections({ detail }: { detail: ApplicantDetail }) {
         <h2>2. Posts Applied For</h2>
         <dl className="admin-detail-values">
           <div><dt>Posts applied for</dt><dd>{selected.map((key) => posts[key].label).join(', ') || '—'}</dd></div>
-          <div><dt>Preferred test centre</dt><dd><DisplayValue value={data.testCenter} /></dd></div>
+          <div><dt>Preferred test centre</dt><dd><DisplayValue value={typeof data.testCenter === 'string' ? testCentreLabel(data.testCenter) : undefined} /></dd></div>
           <div><dt>Total application fee</dt><dd>{detail.application?.fee != null ? formatMoney(detail.application.fee) : '—'}</dd></div>
         </dl>
       </Card>
@@ -114,14 +120,25 @@ function ApplicantSections({ detail }: { detail: ApplicantDetail }) {
         <h2>3. Post-Specific Requirements</h2>
         <dl className="admin-detail-values">
           {Object.entries(sectionLabels).filter(([key]) => data[key] !== undefined).map(([key, label]) => <div key={key}>
-            <dt>{label}</dt><dd><DisplayValue value={data[key]} /></dd>
+            <dt>{label}</dt><dd><DisplayValue value={data[key]} legacy={data.legacy === true} /></dd>
           </div>)}
         </dl>
       </Card>
       <Card>
         <h2>4. Documents</h2>
-        {!detail.documents.length && <p>—</p>}
-        <div className="admin-document-grid">{detail.documents.map((file) => <figure key={file.path + ':' + file.position}>
+        {!currentDocuments.length && !olderDocuments.length && <p>—</p>}
+        <DocumentGrid files={currentDocuments} />
+        {!!olderDocuments.length && <>
+          <h3>Older documents</h3>
+          <DocumentGrid files={olderDocuments} />
+        </>}
+      </Card>
+    </>}
+  </>;
+}
+
+function DocumentGrid({ files }: { files: ApplicantDetail['documents'] }) {
+  return <div className="admin-document-grid">{files.map((file) => <figure key={file.path + ':' + file.position}>
           <figcaption>{labelFor(file.path)}{file.position > 0 && ' (' + (file.position + 1) + ')'}</figcaption>
           <a href={file.url} target="_blank" rel="noreferrer"
             aria-label={(file.format === 'pdf' ? 'View PDF: ' : 'View image: ') + labelFor(file.path) + ' ' + file.filename}>
@@ -130,10 +147,7 @@ function ApplicantSections({ detail }: { detail: ApplicantDetail }) {
             {file.format === 'pdf' ? 'View PDF' : <img src={file.url} alt={labelFor(file.path)} referrerPolicy="no-referrer" loading="lazy" />}
           </a>
           <div className="muted">{file.filename}</div>
-        </figure>)}</div>
-      </Card>
-    </>}
-  </>;
+        </figure>)}</div>;
 }
 
 export function ApplicantModal({ id, onClose, onUpdate }: { id: string; onClose: () => void; onUpdate: () => void }) {

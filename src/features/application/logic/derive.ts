@@ -1,11 +1,11 @@
 import { officeBase, officeIT, officeOther } from '../data/office';
 import { postFor, postKeys, type PostKey } from '../data/posts';
-import { blockedPostLicence } from '../post-licences';
 
 export const otherQualification = 'Others — specify';
 export const otherQualificationValue = 'others';
-export const technicalChoices = ['B1', 'B2', 'ATC', 'Equivalent', 'Others', 'None'] as const;
-export type TechnicalQualification = typeof technicalChoices[number];
+export const licenceCategories = ['B1', 'B2', 'ATC', 'Equivalent', 'Others'] as const;
+export type LicenceCategory = typeof licenceCategories[number];
+export type TechnicalQualification = LicenceCategory | 'None';
 
 function inCatalogueOrder(selected: readonly PostKey[]) {
   const keys = new Set(selected);
@@ -35,19 +35,24 @@ export function licenceCategoriesFor(selected: readonly PostKey[]): TechnicalQua
   return [...categories, 'Equivalent', 'Others', 'None'];
 }
 
-export function hasPostLicenceConflict(selected: readonly PostKey[]) {
-  return blockedPostLicence(selected.map((key) => postFor(key).licCat)) === 'conflict';
-}
-
-export function licenceMismatchMessages(selected: readonly PostKey[], qualification: TechnicalQualification) {
-  if (qualification === 'Equivalent' || qualification === 'Others' || qualification === 'None') return [];
+export function licenceMismatchMessages(selected: readonly PostKey[], categories: readonly LicenceCategory[]) {
+  if (categories.includes('Equivalent') || categories.includes('Others')) return [];
   const failures: string[] = [];
   for (const { label, licCat } of inCatalogueOrder(selected)) {
     if (!licCat) continue;
-    const matches = licCat === 'B1/B2' ? qualification === 'B1' || qualification === 'B2' : qualification === licCat;
-    if (!matches) failures.push(`The post ${label} requires a ${licCat} licence (yours: ${qualification}).`);
+    const matches = licCat === 'B1/B2' ? categories.includes('B1') || categories.includes('B2') : categories.includes(licCat);
+    if (!matches) failures.push(`The post ${label} requires a ${licCat} licence (yours: ${categories.join(', ')}).`);
   }
   return failures;
+}
+
+export function licenceDateIssues(from: string | undefined, to: string | undefined, birth: string | undefined, today: string) {
+  const issues: { field: 'from' | 'to'; message: string }[] = [];
+  if (from && birth && from <= birth) issues.push({ field: 'from', message: 'Training from date must be after the date of birth.' });
+  if (from && from > today) issues.push({ field: 'from', message: 'Training from date must be today or earlier (Step 3).' });
+  if (to && to > today) issues.push({ field: 'to', message: 'Training to date must be today or earlier (Step 3).' });
+  if (from && to && to < from) issues.push({ field: 'to', message: 'Training to date must be on or after the from date (Step 3).' });
+  return issues;
 }
 
 export function visibleBlocks(selected: readonly PostKey[]) {
@@ -66,11 +71,6 @@ export function visibleBlocks(selected: readonly PostKey[]) {
 export function officeRowsFor(selected: readonly PostKey[]) {
   const visible = visibleBlocks(selected);
   return visible.office ? [...officeBase, ...(visible.it ? officeIT : []), ...officeOther] : [];
-}
-
-/** Display requirement. Only medical/HF enforce the Card 4 certificate in eligibility. */
-export function experienceRequired(selected: readonly PostKey[]) {
-  return selected.some((key) => postFor(key).exp > 0);
 }
 
 export function totalFee(selected: readonly PostKey[], feePerPost: number) {

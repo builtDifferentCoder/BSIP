@@ -14,10 +14,5 @@ export function submitSchema(config: ApplicationConfig, submitted?: { testCentre
     if (!values.declarationAccepted) {
       ctx.addIssue({ code: 'custom', path: ['declarationAccepted'], message: 'Accept the declaration to submit your application.' });
     }
-    values.academics?.forEach((row, index) => {
-      if (index > 0 && row.level === 'Other' && !row.levelOther) {
-        ctx.addIssue({ code: 'custom', path: ['academics', index, 'levelOther'], message: 'Specify the qualification level.' });
-      }
-    });
   }));
 }

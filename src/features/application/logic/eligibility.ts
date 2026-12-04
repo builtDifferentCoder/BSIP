@@ -1,10 +1,10 @@
 import type { EligibilityConfig } from '../config';
 import { postFor, postKeys, type PostKey } from '../data/posts';
 import type { DraftValues } from '../schema/draft';
-import { cnicFormat, mobileFormat } from '../schema/common';
-import { trainingDateError } from '../training-duration';
+import { mobileFormat } from '../schema/common';
+import { composePermanentAddress } from './address';
 import { ageParts, ageText } from './age';
-import { hasPostLicenceConflict, licenceMismatchMessages, otherQualificationValue, visibleBlocks } from './derive';
+import { licenceDateIssues, licenceMismatchMessages, otherQualificationValue, visibleBlocks } from './derive';
 import { totalExperience } from './experience';
 
 export type EligibilityItem = { path: string; message: string };
@@ -27,17 +27,18 @@ function checkPersonal(personal: DraftValues['personal'], config: EligibilityCon
   checks.require(personal?.fullName, 'personal.fullName', 'Full name');
   checks.require(personal?.fatherName, 'personal.fatherName', 'Father / husband name');
   checks.require(personal?.dateOfBirth, 'personal.dateOfBirth', 'Date of birth');
-  checks.require(personal?.cnic, 'personal.cnic', 'CNIC number');
-  if (personal?.cnic && !cnicFormat.test(personal.cnic)) {
-    checks.fail('personal.cnic', 'CNIC must be exactly 13 digits (no dashes).');
-  }
   checks.require(personal?.mobile, 'personal.mobile', 'Mobile number');
   if (personal?.mobile && !mobileFormat.test(personal.mobile)) {
     checks.fail('personal.mobile', 'Mobile number must be 11 digits starting with 03.');
   }
-  checks.require(address?.houseNo, 'personal.address.houseNo', 'House no. (postal address)');
+  checks.require(address?.permanentAddress, 'personal.address.permanentAddress', 'Permanent address');
   checks.require(address?.tehsil, 'personal.address.tehsil', 'Tehsil / suburb');
   checks.require(address?.city, 'personal.address.city', 'City');
+  if (address?.city === 'Other') {
+    checks.require(address.cityOther, 'personal.address.cityOther', 'Please specify your city');
+  }
+  checks.require(address?.sameAsPermanent ? composePermanentAddress(address) : address?.temporaryAddress,
+    'personal.address.temporaryAddress', 'Temporary / current address');
   checks.require(address?.district, 'personal.address.district', 'District');
   if (address?.district === 'Other') {
     checks.require(address.districtOther, 'personal.address.districtOther', 'Please specify your district (Step 1 — Other)');
@@ -72,32 +73,35 @@ function checkQualification(values: DraftValues, posts: readonly PostKey[], chec
 }
 
 function checkTechnicalQualification(
-  technical: DraftValues['technical'], posts: readonly PostKey[], config: EligibilityConfig, checks: Checks,
+  values: DraftValues, posts: readonly PostKey[], config: EligibilityConfig, checks: Checks,
 ) {
-  if (!technical?.qualification) {
-    checks.require(false, 'technical.qualification', 'Technical qualification (Step 3)');
-    return;
-  }
-
-  const { qualification, pcaa } = technical;
-  if (qualification === 'None') {
-    checks.warn('technical.qualification',
+  const { licences = [], none, pcaa } = values.technical ?? {};
+  if (none) {
+    checks.warn('technical.none',
       "You selected 'None' for technical qualification — your application will be accepted, but you will be automatically rejected for the examination test (as per the specification).");
     return;
   }
-
-  for (const message of licenceMismatchMessages(posts, qualification)) {
-    checks.fail('technical.qualification', message);
+  if (!licences.length) {
+    checks.require(false, 'technical.licences', 'Technical qualification (Step 3)');
+    return;
   }
-  checks.require(technical.trainingInstitute, 'technical.trainingInstitute', 'Name of training institute (Step 3)');
-  checks.require(technical.supervisor, 'technical.supervisor', 'Name of supervisor (Step 3)');
-  checks.require(technical.certificate, 'technical.certificate', 'Technical qualification certificate (Step 3)');
-  checks.require(technical.trainingFrom, 'technical.trainingFrom', 'Training from date (Step 3)');
-  checks.require(technical.trainingTo, 'technical.trainingTo', 'Training to date (Step 3)');
-  const dateError = trainingDateError(Date.parse(technical.trainingFrom ?? ''),
-    Date.parse(technical.trainingTo ?? ''), Date.parse(config.today));
-  if (dateError === 'future-start') checks.fail('technical.trainingFrom', 'Training from date must be today or earlier (Step 3).');
-  if (dateError === 'date-order') checks.fail('technical.trainingTo', 'Training to date must be on or after the from date (Step 3).');
+  for (const message of licenceMismatchMessages(posts, licences.map(({ category }) => category))) {
+    checks.fail('technical.licences', message);
+  }
+  licences.forEach((licence, index) => {
+    const path = 'technical.licences.' + index;
+    checks.require(licence.institute, path + '.institute', 'Name of training institute (Step 3)');
+    checks.require(licence.supervisor, path + '.supervisor', 'Name of supervisor (Step 3)');
+    checks.require(licence.certificate, path + '.certificate', 'Technical qualification certificate (Step 3)');
+    checks.require(licence.from, path + '.from', 'Training from date (Step 3)');
+    checks.require(licence.to, path + '.to', 'Training to date (Step 3)');
+    if (licence.category === 'Equivalent' || licence.category === 'Others') {
+      checks.require(licence.speciality, path + '.speciality', 'Please specify (speciality in aircraft maintenance)');
+    }
+    for (const { field, message } of licenceDateIssues(licence.from, licence.to, values.personal?.dateOfBirth, config.today)) {
+      checks.fail(path + '.' + field, message);
+    }
+  });
 
   if (pcaa?.holder) {
     checks.require(pcaa.number, 'technical.pcaa.number', 'PCAA licence number (Step 3)');
@@ -141,7 +145,7 @@ function checkTechnicalExperience(values: DraftValues, checks: Checks) {
   });
 }
 
-export function checkEligibility(values: DraftValues, config: EligibilityConfig): EligibilityResult {
+export function checkEligibility(values: DraftValues, config: EligibilityConfig, checkPersonalWithoutPosts = false): EligibilityResult {
   const incomplete: EligibilityItem[] = [];
   const fails: EligibilityItem[] = [];
   const warnings: EligibilityItem[] = [];
@@ -157,31 +161,29 @@ export function checkEligibility(values: DraftValues, config: EligibilityConfig)
   const posts = postKeys.filter((key) => selected.has(key));
   if (!posts.length) {
     checks.require(false, 'posts', 'Tick one or more posts in Step 2 — the requirements and the check depend on them.');
-    return result('incomplete');
+    if (!checkPersonalWithoutPosts) return result('incomplete');
   }
-  if (hasPostLicenceConflict(posts)) {
-    checks.fail('posts', 'B1-only and B2-only posts cannot be selected together. Untick all posts from one of those licence categories in Step 2.');
-    return result('not_eligible');
-  }
-
   checkPersonal(values.personal, config, checks);
   checkQualification(values, posts, checks);
+  for (const [index, row] of (values.academics?.length ? values.academics : [{}]).entries()) {
+    if (index > 0 && !row.level) continue;
+    const path = 'academics.' + index;
+    if (index > 0 && row.level === 'Other') checks.require(row.levelOther, path + '.levelOther', 'Specify the qualification level.');
+    checks.require(row.obtained !== undefined, path + '.obtained', 'Obtained marks / CGPA');
+    checks.require(row.total !== undefined, path + '.total', 'Total marks / CGPA');
+    if (row.total !== undefined && row.total <= 0) checks.fail(path + '.total', 'Enter total marks / CGPA greater than zero.');
+    if (row.obtained !== undefined && row.total !== undefined && row.obtained > row.total) {
+      checks.fail(path + '.obtained', 'Obtained marks / CGPA cannot be more than the total');
+    }
+  }
   const visible = visibleBlocks(posts);
   if (visible.technical) {
-    checkTechnicalQualification(values.technical, posts, config, checks);
+    checkTechnicalQualification(values, posts, config, checks);
     checkTechnicalExperience(values, checks);
-  }
-  if (visible.office) {
-    values.office?.forEach((row, index) => {
-      if (row.level !== 'Trained') return;
-      checks.require(row.certificate, `office.${index}.certificate`,
-        `Qualification certificate for ${row.name || 'a Trained software'} (Step 3)`);
-    });
   }
   if (posts.some((key) => ['medical', 'hf'].includes(postFor(key).group))) {
     checks.require(totalExperience(values.experience) > 0, 'experience.0.years',
       'Experience details — add at least one job in the experience table (Step 3)');
-    checks.require(values.documents?.experience?.length, 'documents.experience', 'Experience certificate (Step 4)');
   }
   if (visible.driver) {
     checks.require(values.driving?.licenceType, 'driving.licenceType', 'Driving licence type — LTV / HTV / Both (Step 3)');
@@ -189,12 +191,7 @@ export function checkEligibility(values: DraftValues, config: EligibilityConfig)
     checks.require(values.driving?.back, 'driving.back', 'Driving licence — back side (Step 3)');
   }
   checks.require(values.personal?.photo, 'personal.photo', 'Photograph (Step 1)');
-  checks.require(values.personal?.cnicFront, 'personal.cnicFront', 'CNIC front (Step 1)');
-  checks.require(values.personal?.cnicBack, 'personal.cnicBack', 'CNIC back (Step 1)');
-  checks.require(values.personal?.domicileScan, 'personal.domicileScan', 'Domicile scan (Step 1)');
-  checks.require(values.documents?.degrees?.length, 'documents.degrees', 'Academic degrees / result cards (Step 4)');
-  checks.require(values.academics?.[0]?.certificate, 'academics.0.certificate', 'Educational degree / certificate (Step 3)');
-  checks.require(values.testCenter, 'testCenter', 'Test center (Step 5)');
+  checks.require(values.testCenter, 'testCenter', 'Preferred test centre (Step 2)');
 
   if (incomplete.length) return result('incomplete');
   if (fails.length) return result('not_eligible');

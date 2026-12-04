@@ -9,10 +9,9 @@
 | Which experience thresholds govern technical, medical and HF posts? | The catalogue gives years and alternatives. The check requires a named technical organisation and its certificate, and only a positive simple experience total for medical/HF. | Preserve these checks. Do not enforce the advertised year thresholds or invent a way to classify the medical/HF alternative. |
 | Is an ATC licence valid for B1/B2 posts? | Selecting ATC in a mixed technical selection bypasses the category comparison for a B1/B2 post. | Treat B1/B2 as B1 or B2 only. Keep an explicit test for an ATC mismatch on a B1/B2 post. |
 | What evidence must a technical candidate provide after selecting None? | None causes a warning and bypasses training and PCAA checks. Technical organisation checks still run. | Preserve this branch and the examination rejection message. |
-| Must technical-only applicants attach a second experience certificate in Step 4? | Step 4 displays an asterisk for technical selections. The eligibility function requires this specific upload only for medical/HF. | Show the asterisk per the selected post requirements. Require the Step 4 file in eligibility for medical/HF, and the organisation certificate in Step 3 for technical applicants. |
 | How should the first qualification row show a specified qualification? | `syncQualLevelLabel()` calls `v()`, which is scoped inside `checkEligibility()`. Selecting Others throws. | Read the current value in scope and show it as text; use “Others — specify” when it is blank. |
 | Does one relevant qualification have to satisfy every selected post? | It checks the single value against every selected post. A specified Others value bypasses option matching, even when a particular selected post does not offer it. | Keep the shared choice and sample bypass until separate per-post evidence is defined. |
-| When should course and software certificate controls appear? | The sample displays course details and office certificate controls continuously. Only ticked courses and Trained rows are checked. | Keep the fields visible in the approved sample layout. Require evidence only when ticked or Trained. |
+| When should course and software certificate controls appear? | The sample displays course details and office certificate controls continuously. Only ticked courses and Trained rows are checked. | Keep the fields visible in the approved sample layout. Require course evidence when ticked. Office evidence is optional. |
 | How much draft data should a selection change clear? | Qualification options, technical radios and the office table rebuild. Other hidden values and agreement can survive. Edits outside Step 2 may leave payment visible after a failed recheck. | Use the sample’s selection changes and visibility. Invalidate eligibility and agreement after edits to Cards 1–5 before submission. Preserve submitted data through the field locks. |
 | Should additional quotas ask for more fields or evidence? | Terms mention citizenship, minority and disability quotas, and a disability certificate. The form has no dedicated controls for them. | Preserve the available fields. Ask for the additional fields and verification steps before adding quota-specific logic. |
 
@@ -23,8 +22,27 @@
 | What does `pending` mean? | Treat the voucher as unpaid until the user submits a receipt. |
 | Can the user replace an `unverified` receipt? | Keep the submitted receipt immutable. A replacement workflow after rejection still needs a client decision. |
 | How much must the receipt show? | The paid amount must be at least the voucher amount. |
-| Are the post-submission locks complete? | Use the [locked-field list](backend.md#d-fields-locked-after-submission) until the client confirms any changes. This leaves the training institute, supervisor and dates editable. |
+| Are the post-submission locks complete? | Use the [locked-field list](backend.md#d-fields-locked-after-submission) until the client confirms any changes. The whole revised technical licence evidence block is locked. |
 | Does the voucher expire after `VOUCHER_VALID_DAYS`? | Display the due date. Accept receipts after it when all receipt checks pass. |
 
-| Which test centres should be offered? | Use the configured placeholder list pending NTAS confirmation. |
+| Which test centres should be offered? | Use district headquarters for configured provinces. Confirm headquarters and labels with NTAS. |
 | Which fields determine region? | Group by postal province and district. Domicile is free text. |
+
+## December 2026 address and centre assumptions
+
+- Tehsil, city, province and district describe the permanent address. The temporary address is a single free-text field.
+- Confirm city lists with client.
+- Confirm the headquarters labels for the seven Karachi metropolitan districts, Jamshoro (the Sindh project report names Jamshoro and several district offices are in Kotri), and whether to label Taunsa as Taunsa Sharif.
+- The old unqualified Karachi centre label does not identify one of seven districts. Keep it on submitted records and ask affected draft applicants to select a centre.
+
+## Development accounts awaiting a CNIC
+
+Migration 0009 assigned CNICs to three of six candidate accounts. The following accounts still need NTAS to verify a unique, valid CNIC before login can be enabled.
+
+| Account ID | Saved application |
+|---|---|
+| `7da3de50-816e-4178-96dd-9ed584e2542e` | No application |
+| `9184c7e9-2be5-4a91-9bb5-c19a5daaefb8` | Draft |
+| `c9abfbc8-5e96-4911-ba93-13b98e7f15fe` | Draft |
+
+Migration 0010 copied a valid mobile number to five of the six development accounts. A missing legacy mobile number does not block login.
