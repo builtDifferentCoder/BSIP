@@ -43,7 +43,7 @@ describe('draft and submission payloads', () => {
     const values = { ...applicationFixture(), posts: ['tech-supt', 'tech-sup-fdr', 'tech-asst-oproom'] };
     const b1 = licenceFixture('B1');
     const b2 = licenceFixture('B2');
-    expect(submit.safeParse({ ...values, technical: { licences: [b1, b2] } }).success).toBe(true);
+    expect(submit.parse({ ...values, technical: { licences: [b1, b2] } }).technical?.none).toBe(false);
     for (const [technical, path] of [
       [{ licences: [b1], none: true }, ['technical', 'none']],
       [{ licences: [b1, b1] }, ['technical', 'licences', 1, 'category']],

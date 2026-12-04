@@ -9,7 +9,6 @@ export const allTestCentres = testCentreProvinces.flatMap((province) =>
     const name = district === 'Shaheed Benazirabad (Nawabshah)' ? 'Shaheed Benazirabad' : district;
     return {
       id: name.toLowerCase().replace(/[^a-z0-9]+/g, '-'),
-      city,
       label: city === name ? city : city + ' (' + name + ')',
       province,
     };

@@ -5,13 +5,12 @@ import { CheckLine, PostInput, setPostField } from './fields';
 
 const pcaaFiles = ['technical.pcaa.photo', 'technical.pcaa.validUptoPhoto'] as const;
 
-export function TechnicalQualification({ app }: { app: ApplicationUI }) {
+export function TechnicalQualification({ app, today }: { app: ApplicationUI; today: string }) {
   const technical = app.values.technical;
   const choices = licenceCategoriesFor(app.values.posts ?? []);
   const licences = technical?.licences ?? [];
   const { disabled, locked, message } = useField({ app, path: 'technical.licences' });
   const noneMessage = useField({ app, path: 'technical.none' }).message;
-  const today = new Date().toLocaleDateString('sv-SE');
   return <div>
     <h3>Technical Qualification <Required /></h3>
     <p className="hint">Tick every licence category you hold. For each one, fill in its training details below.</p>
@@ -39,7 +38,7 @@ export function TechnicalQualification({ app }: { app: ApplicationUI }) {
     {licences.map((licence, index) => {
       const path = `technical.licences.${index}` as const;
       return <div className="orgblock" key={licence.category}>
-        <h4>{licence.category} — training details</h4>
+        <h4 id={path + '.category'} tabIndex={-1}>{licence.category} — training details</h4>
         <PostInput app={app} path={`${path}.institute`} label="Name of training institute" maxLength={120} required />
         <PostInput app={app} path={`${path}.supervisor`} label="Name of supervisor" maxLength={80} required />
         <FileField app={app} path={`${path}.certificate`} label="Technical qualification certificate" required />

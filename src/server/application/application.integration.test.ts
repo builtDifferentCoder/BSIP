@@ -2,7 +2,7 @@ import { randomInt, randomUUID } from 'node:crypto';
 import { eq } from 'drizzle-orm';
 import { afterAll, expect, it, vi } from 'vitest';
 import { requireDatabaseUrl } from '@/lib/env';
-import { applicationFixture, config, fileRef } from '@/features/application/__tests__/fixtures';
+import { applicationFixture, config, fileRef, licenceFixture } from '@/features/application/__tests__/fixtures';
 import { submittedPatch } from '@/features/application/local-backup/editable';
 import type { DraftValues } from '@/features/application/schema/draft';
 import { createDatabase, type Transaction } from '../db/connection';
@@ -276,5 +276,36 @@ it('preserves migrated historical training fields when an applicant updates thei
     } });
     const [migrated] = await tx.select().from(applications).where(eq(applications.id, row.id));
     expect(migrated.data).toMatchObject({ legacy: true, technical: { licences: [{ supervisor: '', from: null, to: null }] } });
+  });
+});
+
+
+it('validates each licence block before issuing a voucher and stores both certificates', async () => {
+  await isolated(async (tx) => {
+    const owner = await createUser(tx);
+    const service = createApplicationService(tx, fakeStorage(), config, () => settings);
+    const values = fixture(owner, 'tech');
+    values.posts = ['tech-supt', 'tech-sup-fdr', 'tech-asst-oproom'];
+    const [b1] = values.technical!.licences!;
+    const b2 = licenceFixture('B2');
+    b2.certificate.publicId = 'basip/' + owner + '/b2-certificate';
+    const attempts = [
+      { technical: { licences: [b1], none: true }, path: 'technical.none' },
+      { technical: { licences: [b1, b1] }, path: 'technical.licences.1.category' },
+      { technical: { licences: [b1, { ...b2, supervisor: undefined }] }, path: 'technical.licences.1.supervisor' },
+      { technical: { licences: [b1, { ...b2, to: '2023-12-31' }] }, path: 'technical.licences.1.to' },
+      { technical: { licences: [b2] }, path: 'technical.licences' },
+    ];
+    for (const { technical, path } of attempts) {
+      await expect(service.submit(owner, { values: { ...values, technical } })).rejects.toMatchObject({
+        status: 422, details: { fields: expect.arrayContaining([expect.objectContaining({ path })]) },
+      });
+    }
+    const voucher = await service.submit(owner, { values: { ...values, technical: { licences: [b1, b2] } } });
+    const view = await service.getMine(owner);
+    expect(voucher.posts).toEqual(values.posts);
+    expect(view.documents.map(({ fieldPath }) => fieldPath)).toEqual(expect.arrayContaining([
+      'technical.licences.0.certificate', 'technical.licences.1.certificate',
+    ]));
   });
 });

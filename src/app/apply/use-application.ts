@@ -116,6 +116,7 @@ export function useApplication(userId: string, config: ApplicationConfig) {
   const [expired, setExpired] = useState(false);
   const [restored, setRestored] = useState(false);
   const [error, setMessage] = useState('');
+  const [fieldAttention, setFieldAttention] = useState<{ path: string }>();
   const [conflict, setConflict] = useState<ApplicationView>();
   const [eligibility, setEligibility] = useState<EligibilityResult>();
   const [pending, setPending] = useState<PendingFiles>({});
@@ -298,7 +299,7 @@ export function useApplication(userId: string, config: ApplicationConfig) {
       const field = fileAncestor(path) ?? path;
       setError(field as FieldPath<DraftValues>, { type: 'server', message });
     }
-    if (focus && errors.length) requestAnimationFrame(() => focusApplicationField(errors[0].path));
+    if (focus && errors.length) setFieldAttention({ path: errors[0].path });
   }
 
   function upload(path: UploadPath, signal: AbortSignal): Promise<FileRef[]> {
@@ -700,6 +701,6 @@ export function useApplication(userId: string, config: ApplicationConfig) {
     dialogError, dialogBusy, status, invalidate, pick, clearPendingFiles, changeLicences, changePosts, check, closeDialog, logOutFromDialog,
     save: (version?: number | null) => void persist('save', version).catch((cause: Error) => setMessage(cause.message)),
     submit: () => void persist('submit').catch((cause: Error) => setMessage(cause.message)),
-    discardLocal, firstIncomplete, saveAndContinue, flush, reviewValues,
+    discardLocal, firstIncomplete, saveAndContinue, flush, reviewValues, fieldAttention,
   };
 }

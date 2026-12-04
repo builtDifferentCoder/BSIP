@@ -7,7 +7,7 @@ describe('test centre catalogue', () => {
   it('has one unique ID per district in Punjab, Sindh and Islamabad', () => {
     expect(allTestCentres).toHaveLength(districts.Punjab.length + districts.Sindh.length + 1);
     expect(new Set(allTestCentres.map(({ id }) => id)).size).toBe(allTestCentres.length);
-    expect(allTestCentres).toContainEqual({ id: 'ghotki', province: 'Sindh', city: 'Mirpur Mathelo', label: 'Mirpur Mathelo (Ghotki)' });
+    expect(allTestCentres).toContainEqual({ id: 'ghotki', province: 'Sindh', label: 'Mirpur Mathelo (Ghotki)' });
   });
 
   it('accepts only supported provinces in the environment filter', () => {

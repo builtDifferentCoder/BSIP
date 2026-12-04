@@ -81,7 +81,9 @@ function DisplayValue({ value, legacy }: { value: unknown; legacy?: boolean }) {
 
 function ApplicantSections({ detail }: { detail: ApplicantDetail }) {
   const data = detail.application?.data;
-  const olderDocuments = detail.documents.filter(({ path }) => isRetiredApplicationFilePath(path));
+  const olderDocuments = detail.application?.status === 'submitted' ?
+    detail.documents.filter(({ path }) => isRetiredApplicationFilePath(path)) : [];
+  const currentDocuments = detail.documents.filter(({ path }) => !isRetiredApplicationFilePath(path));
   const selected = Array.isArray(data?.posts) ? data.posts.filter((key): key is PostKey =>
     typeof key === 'string' && Object.hasOwn(posts, key)) : [];
   return <>
@@ -124,8 +126,8 @@ function ApplicantSections({ detail }: { detail: ApplicantDetail }) {
       </Card>
       <Card>
         <h2>4. Documents</h2>
-        {!detail.documents.length && <p>—</p>}
-        <DocumentGrid files={detail.documents.filter(({ path }) => !isRetiredApplicationFilePath(path))} />
+        {!currentDocuments.length && !olderDocuments.length && <p>—</p>}
+        <DocumentGrid files={currentDocuments} />
         {!!olderDocuments.length && <>
           <h3>Older documents</h3>
           <DocumentGrid files={olderDocuments} />

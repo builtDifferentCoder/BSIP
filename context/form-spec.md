@@ -48,7 +48,7 @@ City and district detail fields appear when their corresponding selection is Oth
 | Domicile | Text | Required |
 | Temporary / current address | Text, max 300, preceded by “Same as permanent address” checkbox | Required |
 
-The postal-address hint describes this order: permanent address, tehsil, province, city, district, domicile and temporary address.
+The postal-address hint lists permanent address, tehsil, province, city, district, domicile and temporary address in that order.
 
 - When province is blank → disable district and show “— Select province first —”.
 - When a province is selected or changed → reset district and its detail, and populate “— Select district —”, then districts in appendix order, then “Other — specify district” (value `Other`).

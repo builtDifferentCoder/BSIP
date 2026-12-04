@@ -26,6 +26,7 @@ export function ApplicationForm({ userId, config }: { userId: string; config: Ap
   const firstIncompleteIndex = submitted ? applicationSteps.length : applicationSteps.indexOf(app.firstIncomplete);
   const initialized = useRef(false);
   const focusPath = useRef('');
+  const handledError = useRef<typeof app.fieldAttention>(undefined);
 
   useEffect(() => {
     if (!ready) return;
@@ -40,13 +41,23 @@ export function ApplicationForm({ userId, config }: { userId: string; config: Ap
         return;
       }
     }
+    const issue = app.fieldAttention;
+    if (issue && handledError.current !== issue) {
+      handledError.current = issue;
+      const target = stepForField(issue.path);
+      focusPath.current = issue.path;
+      if (target !== step) {
+        window.history.pushState(null, '', applicationStepPath(target));
+        return;
+      }
+    }
     try { writeApplicationPreference(userId, 'step', step); } catch {}
     if (focusPath.current) {
       const field = focusPath.current;
       focusPath.current = '';
       requestAnimationFrame(() => focusApplicationField(field));
     }
-  }, [app.firstIncomplete, firstIncompleteIndex, ready, requested, restored, step, userId]);
+  }, [app.fieldAttention, app.firstIncomplete, firstIncompleteIndex, ready, requested, restored, step, userId]);
 
   function navigate(next: ApplicationStep, field?: string) {
     app.flush();
@@ -104,7 +115,7 @@ export function ApplicationForm({ userId, config }: { userId: string; config: Ap
       onChange={(event) => { if (!(event.target instanceof HTMLInputElement && event.target.id === 'declarationAccepted')) app.invalidate(); }}>
       {step === 'personal' && <PersonalCard app={app} config={config} />}
       {step === 'posts' && <PostsCard app={app} feePerPost={config.feePerPost} />}
-      {step === 'requirements' && <PostSpecificCard app={app} recruitmentYear={config.recruitmentYear} />}
+      {step === 'requirements' && <PostSpecificCard app={app} config={config} />}
       {step === 'documents' && <DocumentsCard app={app} />}
       {step === 'review' && <ApplicationCard step={5} title="Review, Check Eligibility, Declaration & Submit">
         <ReviewSummary values={app.reviewValues} follow={follow} />

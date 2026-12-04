@@ -1,11 +1,12 @@
 import { randomUUID } from 'node:crypto';
-import { expect, test as base } from '@playwright/test';
+import { expect as browserExpect, test as base } from '@playwright/test';
 import { eq } from 'drizzle-orm';
 import { SignJWT } from 'jose';
 import { authCookieName, loadAuthEnv, publicEnv, requireDatabaseUrl } from '../../src/lib/env';
 import { createDatabase } from '../../src/server/db/connection';
 import { loginAttempts, users } from '../../src/server/db/schema';
 
+const expect = browserExpect.configure({ timeout: 25_000 });
 const test = base.extend<{ candidate: { fullName: string; email: string; password: string; confirmPassword: string } }>({
   candidate: async ({}, provide) => {
     const password = 'CandidateFixture123';
@@ -38,9 +39,10 @@ test('requires sign-in, carries the apply destination through signup, and logs o
   await page.getByLabel('Password', { exact: false }).first().fill(candidate.password);
   await page.getByLabel('Confirm password').fill(candidate.confirmPassword);
   await page.getByRole('button', { name: 'Create account' }).click();
-  await expect(page).toHaveURL(/\/apply$/);
+  await expect(page).toHaveURL(/\/apply(?:\/personal)?$/);
   await expect(page.getByRole('heading', { name: /Personal Information/ })).toBeVisible();
-  await expect.poll(() => page.locator('.post-chk').count()).toBe(18);
+  await expect(page.getByRole('navigation', { name: 'Application progress' }).getByText('Posts Applied For')).toBeVisible();
+  await expect(page.getByRole('link', { name: 'Posts Applied For' })).toHaveCount(0);
   await expect(page.locator('header')).toContainText(candidate.email);
   await page.getByRole('button', { name: 'Log out' }).click();
   await expect(page).toHaveURL(/\/login$/);

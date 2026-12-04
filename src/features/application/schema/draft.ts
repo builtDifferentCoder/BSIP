@@ -20,7 +20,7 @@ const date = optionalEntry(isoDate);
 const trainingDate = z.preprocess((value) => value === null ? undefined : value, date);
 const years = optionalNumber(z.number().min(0).max(100));
 const months = optionalNumber(z.number().int().min(0).max(11));
-const marks = optionalNumber(z.number().min(0).max(1_000_000).multipleOf(0.01, 'Enter up to two decimal places.'));
+const marks = optionalNumber(z.number().min(0).multipleOf(0.01, 'Enter up to two decimal places.'));
 const company = entry(160);
 const shortText = entry(80);
 
@@ -167,6 +167,9 @@ export function draftSchema(config: ApplicationConfig, savedTestCentre?: string)
   }).transform((values) => {
     const address = values.personal?.address;
     if (address?.sameAsPermanent) address.temporaryAddress = composePermanentAddress(address) || undefined;
+    if (address?.temporaryAddress) address.sameAsPermanent ??= false;
+    if (values.technical?.none) values.technical.licences ??= [];
+    if (values.technical?.licences?.length) values.technical.none ??= false;
     return values;
   });
 }

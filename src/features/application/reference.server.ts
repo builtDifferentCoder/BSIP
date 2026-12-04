@@ -3,7 +3,6 @@ import 'server-only';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { formatMoney, site } from '@/config/site';
-import { blockedPostLicence } from './post-licences';
 import { testCenters, testCentreLabel } from './test-centers';
 import { trainingDateError, trainingDuration } from './training-duration';
 
@@ -69,8 +68,6 @@ export function applicationMarkup() {
   form = replace(form, '<div class="terms">', '<div class="terms" tabindex="0">');
   form = replace(form, '<div id="resultBox"></div>', '<div id="resultBox" aria-live="polite"></div>');
   form = replace(form, '<div id="successBox"></div>', '<div id="successBox" aria-live="polite"></div>');
-  form = replace(form, '<div id="postChecks"></div>',
-    '<div id="postChecks"></div>\n    <div role="status"><div id="postLicenceNote" class="notebox hidden"></div></div>');
   const centerOptions = testCenters.map((center) => {
     const label = escapeHtml(center);
     return `      <option value="${label}">${testCentreLabel(center)}</option>`;
@@ -161,9 +158,9 @@ export function applicationScript() {
   script = replace(script, '    + "<b>District / Domicile:</b> "',
     '    + "<b>Test center:</b> " + esc(selectedTestCenter()) + "<br>"\n    + "<b>District / Domicile:</b> "');
   script = replace(script, 'function checkEligibility() {',
-    'function checkEligibility() {\n  if (rejectPostLicenceConflict()) return;\n  resetEligibility();');
+    'function checkEligibility() {\n  resetEligibility();');
   script = replace(script, 'function onSubmit() {',
-    'function onSubmit() {\n  if (rejectPostLicenceConflict()) return;\n  if (!selectedTestCenter()) { checkEligibility(); return; }');
+    'function onSubmit() {\n  if (!selectedTestCenter()) { checkEligibility(); return; }');
 
   const config = {
     fee: site.feePerPost,
@@ -190,7 +187,6 @@ function money(amount) {
   return config.currency + ' ' + formatNumber.format(amount);
 }
 function htmlMoney(amount) { return esc(money(amount)); }
-const blockedPostLicence = ${blockedPostLicence.toString()};
 const trainingDateError = ${trainingDateError.toString()};
 const trainingDuration = ${trainingDuration.toString()};
 
@@ -211,35 +207,6 @@ function resetEligibility() {
   $("successBox").textContent = "";
   show($("payCard"), false);
   show($("declCard"), false);
-}
-
-function postLicenceRestriction() {
-  return blockedPostLicence(selectedPosts().map((key) => POSTS[key].licCat));
-}
-
-const postLicenceConflict = 'B1-only and B2-only posts cannot be selected together. Untick all posts from one of those licence categories in Step 2.';
-
-function syncPostLicenceOptions() {
-  const restriction = postLicenceRestriction();
-  const note = $("postLicenceNote");
-  for (const checkbox of root.querySelectorAll('#postChecks .post-chk')) {
-    checkbox.disabled = Boolean(restriction && POSTS[checkbox.value].licCat === restriction);
-    if (checkbox.disabled) checkbox.setAttribute('aria-describedby', note.id);
-    else checkbox.removeAttribute('aria-describedby');
-  }
-
-  show(note, Boolean(restriction));
-  if (restriction === 'conflict') note.textContent = postLicenceConflict;
-  else if (restriction) note.textContent = restriction + '-only posts are unavailable with the current selection. B1/B2 posts are still available.';
-  else note.textContent = '';
-}
-
-function rejectPostLicenceConflict() {
-  if (postLicenceRestriction() !== 'conflict') return false;
-  resetEligibility();
-  syncPostLicenceOptions();
-  $("resultBox").innerHTML = '<div class="result no"><h3>Choose compatible posts</h3><p>' + postLicenceConflict + '</p></div>';
-  return true;
 }
 
 const form = $("appForm");
@@ -276,7 +243,6 @@ function syncTrainingDuration() {
 }
 
 form.addEventListener('change', (event) => {
-  if (event.target.matches('.post-chk')) syncPostLicenceOptions();
   if (!event.target.matches('.post-chk, input[name="techQual"]')) return;
   const qualification = techQualVal();
   const visible = !$("techBlock").classList.contains("hidden") && qualification && qualification !== "None";

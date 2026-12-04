@@ -2,7 +2,7 @@ import { districts, type Province } from './districts';
 
 // District names follow the client catalogue and PBS administrative districts:
 // https://www.pbs.gov.pk/wp-content/uploads/2020/07/List-of-Administrative-Districts-2023.pdf
-// Headquarters and towns cross-checked against district profiles and the PBS census archive:
+// Headquarters and town references include district profiles and the PBS census archive.
 // https://www.pbs.gov.pk/censusarchive/
 // https://khushab.punjab.gov.pk/our_history
 // https://sferp.gos.pk/wp-content/uploads/2025/11/ESMP-Rehabilitation-of-District-Jasmshoro-Road-Package-4.pdf

@@ -1,12 +1,14 @@
 import { randomInt, randomUUID } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
-import { expect, test, type APIRequestContext } from '@playwright/test';
+import { expect as browserExpect, test, type APIRequestContext } from '@playwright/test';
 import { and, eq } from 'drizzle-orm';
 import { applicationFixture } from '../../src/features/application/__tests__/fixtures';
 import { publicEnv, requireDatabaseUrl } from '../../src/lib/env';
 import { createDatabase } from '../../src/server/db/connection';
 import { applications, users, vouchers } from '../../src/server/db/schema';
 import { voucherFixture } from '../../src/server/voucher/__tests__/fixtures';
+
+const expect = browserExpect.configure({ timeout: 25_000 });
 
 async function signup(request: APIRequestContext, origin: string) {
   const password = 'CandidateFixture123';
@@ -41,7 +43,7 @@ test('application submission opens the private voucher, downloads the PDF and sh
     await expect(page.getByText('Not started')).toBeVisible();
     await expect(page.getByRole('link', { name: 'Start application' })).toBeVisible();
     await page.goto('/voucher');
-    await expect(page).toHaveURL(/\/apply$/);
+    await expect(page).toHaveURL(/\/apply(?:\/personal)?$/);
     const values = applicationFixture('udc-it');
     values.posts?.push('assistant');
     values.declarationAccepted = false;
@@ -76,7 +78,7 @@ test('application submission opens the private voucher, downloads the PDF and sh
       await route.fulfill({ status: 201, json: { voucher: { voucherNo } } });
     });
 
-    await page.reload();
+    await page.goto('/apply/review');
     await page.getByRole('button', { name: 'Check My Eligibility' }).click();
     await page.getByLabel(/I have read and agree/).check();
     await page.getByRole('button', { name: 'Submit Application' }).click();

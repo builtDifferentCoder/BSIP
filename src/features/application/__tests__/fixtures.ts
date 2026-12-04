@@ -34,7 +34,8 @@ export function applicationFixture(scenario: Fixture = 'tech'): DraftValues {
     personal: {
       fullName: 'Candidate Example', fatherName: 'Parent Example', dateOfBirth: '2003-06-10',
       cnic: '1234512345671', mobile: '03001234567', gender: 'Female', domicile: 'Lahore',
-      address: { permanentAddress: 'House 1', sameAsPermanent: true, tehsil: 'Lahore', city: 'Lahore', province: 'Punjab', district: 'Lahore' },
+      address: { permanentAddress: 'House 1', sameAsPermanent: true, tehsil: 'Lahore', city: 'Lahore', province: 'Punjab',
+        district: 'Lahore', temporaryAddress: 'House 1, Lahore, Lahore, Lahore, Punjab' },
       photo: fileRef('photo'),
     },
     posts,

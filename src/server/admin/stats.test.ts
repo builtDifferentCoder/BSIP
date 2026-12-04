@@ -52,6 +52,10 @@ it('aggregates 40 candidates with zero rows, multi-post submissions and contiguo
       expect.objectContaining({ label: 'Karachi (Karachi Central)', count: 10 }),
       expect.objectContaining({ label: 'Islamabad', count: 0 }),
     ]));
+    expect(result.centres.slice(0, 2).map(({ id }) => id)).toEqual(['lahore', 'karachi-central']);
+    expect(result.centreProvinces).toEqual([
+      { label: 'Islamabad (ICT)', count: 0 }, { label: 'Punjab', count: 20 }, { label: 'Sindh', count: 10 },
+    ]);
     expect(result.posts).toHaveLength(18);
     expect(result.posts.slice(0, 2)).toMatchObject([{ key: 'driver', count: 30 }, { key: 'tech-supt', count: 20 }]);
     expect(result.posts.slice(2).every((row) => row.count === 0)).toBe(true);

@@ -9,12 +9,14 @@ let generation = 0;
 self.addEventListener('install', (event) => event.waitUntil(self.skipWaiting()));
 self.addEventListener('activate', (event) => event.waitUntil(clients.claim()));
 
-async function refreshShell() {
+async function refreshShell(path) {
   const stamp = generation;
-  const response = await fetch(shell, { cache: 'no-store' });
+  const response = await fetch(path, { cache: 'no-store' });
   if (!response.ok || response.redirected || stamp !== generation) return;
   const cache = await caches.open(cacheName);
-  if (stamp === generation) await cache.put(shell, response);
+  if (stamp !== generation) return;
+  if (path !== shell) await cache.put(path, response.clone());
+  await cache.put(shell, response);
 }
 
 self.addEventListener('message', (event) => {
@@ -32,7 +34,7 @@ self.addEventListener('message', (event) => {
           if (stamp === generation) await cache.put(new URL(asset).pathname, response);
         }
       }),
-    ).then(() => { if (stamp === generation) return refreshShell(); }));
+    ).then(() => { if (stamp === generation) return refreshShell(new URL(event.source.url).pathname); }));
   }
 });
 

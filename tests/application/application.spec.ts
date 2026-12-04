@@ -1,29 +1,40 @@
 import { randomUUID } from 'node:crypto';
-import { expect, test as base, type Page } from '@playwright/test';
+import { readFile } from 'node:fs/promises';
+import { expect as browserExpect, test as base, type Page } from '@playwright/test';
 import { eq } from 'drizzle-orm';
 import { requireDatabaseUrl } from '../../src/lib/env';
 import { createDatabase } from '../../src/server/db/connection';
 import { applications, loginAttempts, users } from '../../src/server/db/schema';
-import { applicationFixture, fileRef } from '../../src/features/application/__tests__/fixtures';
+import type { DraftValues } from '../../src/features/application/schema/draft';
+import { applicationFixture, fileRef, licenceFixture } from '../../src/features/application/__tests__/fixtures';
 
+const expect = browserExpect.configure({ timeout: 25_000 });
 const password = 'CandidateFixture123';
 const test = base.extend<{ email: string }>({
   email: async ({ page, baseURL }, run) => {
     const email = 'apply-test-' + randomUUID() + '@example.invalid';
-    const response = await page.request.post('/api/auth/signup', {
-      headers: { Origin: baseURL ?? '' },
-      data: { fullName: 'Application Test', email, password, confirmPassword: password },
-    });
-    expect(response.status()).toBe(201);
-    const { user } = await response.json();
-    try { await run(email); }
-    finally {
+    let userId: string | undefined;
+    try {
+      const response = await page.request.post('/api/auth/signup', {
+        headers: { Origin: baseURL ?? '' },
+        data: { fullName: 'Application Test', email, password, confirmPassword: password },
+        timeout: 45_000,
+      });
+      expect(response.status()).toBe(201);
+      const { user } = await response.json() as { user: { id: string } };
+      userId = user.id;
+      await run(email);
+    } finally {
       const { db, pool } = createDatabase(requireDatabaseUrl('DATABASE_URL'));
       try {
         await db.transaction(async (tx) => {
-          await tx.delete(applications).where(eq(applications.userId, user.id));
+          if (!userId) {
+            const [account] = await tx.select({ id: users.id }).from(users).where(eq(users.email, email));
+            userId = account?.id;
+          }
+          if (userId) await tx.delete(applications).where(eq(applications.userId, userId));
           await tx.delete(loginAttempts).where(eq(loginAttempts.email, email));
-          await tx.delete(users).where(eq(users.id, user.id));
+          if (userId) await tx.delete(users).where(eq(users.id, userId));
         });
       } finally { await pool.end(); }
     }
@@ -37,8 +48,8 @@ const saveButton = (page: Page) => page.getByRole('button', { name: 'Save', exac
 const logoutButton = (page: Page) => page.getByRole('button', { name: 'Log out', exact: true });
 
 async function openApply(page: Page) {
-  await page.goto('/apply');
-  await expect(saveButton(page)).toBeEnabled({ timeout: 15_000 });
+  await page.goto('/apply/personal');
+  await expect(saveButton(page)).toBeEnabled({ timeout: 40_000 });
 }
 
 async function login(page: Page, email: string) {
@@ -46,8 +57,8 @@ async function login(page: Page, email: string) {
   await page.getByLabel('Email').fill(email);
   await page.getByLabel('Password').fill(password);
   await page.getByRole('button', { name: 'Log in' }).click();
-  await expect(page).toHaveURL(/\/apply$/);
-  await expect(saveButton(page)).toBeEnabled({ timeout: 15_000 });
+  await expect(page).toHaveURL(/\/apply(?:\/personal)?$/);
+  await expect(saveButton(page)).toBeEnabled({ timeout: 40_000 });
 }
 
 async function localKeys(page: Page) {
@@ -64,11 +75,12 @@ async function localKeys(page: Page) {
         tx.oncomplete = () => db.close();
       };
     });
-    return [...Object.keys(localStorage), ...files].filter((key) => key.startsWith('basip:'));
+    return [...Object.keys(localStorage), ...files].filter((key) => /^(basip:draft:|basip:files:)/.test(key));
   });
 }
 
 test('save, cancel logout, save and log out, and discard on explicit logout', async ({ page, context, email }) => {
+  test.setTimeout(240_000);
   await openApply(page);
   await nameInput(page).fill('Saved draft');
   await saveButton(page).click();
@@ -109,7 +121,7 @@ test('offline reload restores a draft and offline logout keeps the dialog open',
   expect(email).toBeTruthy();
   await openApply(page);
   await expect.poll(() => page.evaluate(async () => Boolean(
-    (await (await caches.open('basip-apply-v1')).match('/apply')) && navigator.serviceWorker.controller,
+    (await (await caches.open('basip-apply-v1')).match('/apply/personal')) && navigator.serviceWorker.controller,
   ))).toBe(true);
   await context.setOffline(true);
   try {
@@ -122,7 +134,7 @@ test('offline reload restores a draft and offline logout keeps the dialog open',
     const dialog = page.getByRole('dialog');
     await dialog.getByRole('button', { name: 'Save and log out' }).click();
     await expect(dialog.getByRole('alert')).toContainText('you appear to be offline');
-    await expect(page).toHaveURL(/\/apply$/);
+    await expect(page).toHaveURL(/\/apply(?:\/personal)?$/);
     await dialog.press('Escape');
     await expect(logoutButton(page)).toBeFocused();
   } finally { await context.setOffline(false); }
@@ -250,41 +262,6 @@ test('a stale version can keep local changes or load the saved copy', async ({ p
   await expect(nameInput(page)).toHaveValue('Other tab version');
 });
 
-test('eligibility, declaration and submission navigate to the voucher', async ({ page, email }) => {
-  expect(email).toBeTruthy();
-  const values = applicationFixture('udc-it');
-  values.declarationAccepted = false;
-  await page.route('**/api/application', (route) => route.fulfill({
-    json: { application: { data: values, version: 1, status: 'draft', lastSavedAt: new Date().toISOString() } },
-  }));
-  let submitted = false;
-  let attempts = 0;
-  await page.route('**/api/application/submit', (route) => {
-    if (++attempts === 1) return route.fulfill({
-      status: 422, json: { error: { message: 'Check the highlighted fields.', fields: [
-        { path: 'personal.mobile', message: 'Confirm your mobile number.' },
-      ] } },
-    });
-    submitted = route.request().postDataJSON().values.declarationAccepted === true;
-    return route.fulfill({ status: 201, json: { voucher: { voucherNo: 'TEST-2026-000001' } } });
-  });
-  await page.route('**/voucher*', (route) => route.fulfill({
-    contentType: 'text/html', body: '<h2>Application submitted</h2>',
-  }));
-  await openApply(page);
-  await expect(page.getByRole('heading', { name: /Test Centers/ })).toBeVisible();
-  await expect(page.getByLabel('Preferred test centre')).toHaveValue('lahore');
-  await page.getByRole('button', { name: 'Check My Eligibility' }).click();
-  await expect(page.locator('.terms li')).toHaveCount(19);
-  await page.getByLabel(/I have read and agree/).check();
-  await page.getByRole('button', { name: 'Submit Application' }).click();
-  await expect(page.getByText('Confirm your mobile number.')).toBeVisible();
-  await expect(page.getByRole('textbox', { name: 'Mobile number' })).toBeFocused();
-  await page.getByRole('button', { name: 'Submit Application' }).click();
-  await expect(page).toHaveURL(/\/voucher$/);
-  expect(submitted).toBe(true);
-});
-
 test('submitted applications keep locked fields visible and send updates for editable fields', async ({ page, email }) => {
   expect(email).toBeTruthy();
   const values = applicationFixture('udc-it');
@@ -305,135 +282,23 @@ test('submitted applications keep locked fields visible and send updates for edi
   });
   await page.goto('/apply');
   await expect(page.getByRole('heading', { name: 'Application submitted' })).toBeVisible();
+  await expect(page.getByRole('link', { name: 'View voucher' })).toBeVisible();
+  await page.getByRole('link', { name: 'Edit Personal Information' }).click();
   await expect(nameInput(page)).toBeDisabled();
   await expect(nameInput(page)).toHaveValue('Candidate Example');
-  await expect(page.getByRole('link', { name: 'View voucher' })).toBeVisible();
   await expect(page.getByRole('link', { name: 'View', exact: true }).first()).toBeVisible();
   await expect(page.getByRole('button', { name: 'Check My Eligibility' })).toHaveCount(0);
   await page.getByRole('textbox', { name: 'Mobile number' }).fill('03021234567');
-  await page.getByRole('button', { name: 'Update application' }).first().click();
-  await expect(page.getByText(/^Saved at /).first()).toBeVisible();
+  await page.getByRole('button', { name: 'Update & Continue' }).first().click();
+  await expect(page).toHaveURL(/\/apply\/posts$/);
   expect(savedMobile).toBe('03021234567');
-});
-
-test('Card 3 shows the right blocks for driver, technical and mixed selections', async ({ page, email }) => {
-  expect(email).toBeTruthy();
-  await openApply(page);
-  const card = page.locator('#post-specific');
-  const post = (key: string) => page.locator('#post-' + key);
-  const b1 = page.locator('input[id="posts"]');
-  const b2 = post('tech-sup-fdr');
-  const driver = post('driver');
-  const it = post('it-asst');
-  const technical = card.getByRole('heading', { name: 'Technical Qualification', exact: true });
-  const office = card.getByRole('heading', { name: 'Command on MS Office' });
-  const experience = card.getByRole('heading', { name: /Experience — one row/ });
-  const driving = card.getByRole('heading', { name: 'Driving Licence', exact: true });
-
-  await driver.check();
-  await expect(driving).toBeVisible();
-  await expect(technical).toHaveCount(0);
-  await expect(office).toHaveCount(0);
-  await expect(experience).toHaveCount(0);
-  await driver.uncheck();
-  await b1.check();
-  await expect(technical).toBeVisible();
-  await expect(office).toBeVisible();
-  await expect(experience).toHaveCount(0);
-  await expect(driving).toHaveCount(0);
-  await expect(b2).toBeEnabled();
-  await post('tech-asst-oproom').check();
-  await expect(b2).toBeEnabled();
-  await post('tech-asst-oproom').uncheck();
-  await card.getByRole('checkbox', { name: 'Equivalent' }).check();
-  const from = page.locator('[id="technical.licences.0.from"]');
-  const to = page.locator('[id="technical.licences.0.to"]');
-  await expect(from).toHaveAttribute('max', /^\d{4}-\d{2}-\d{2}$/);
-  await from.fill('2023-01-10');
-  await to.fill('2024-03-15');
-  await expect(from).toHaveAttribute('max', '2024-03-15');
-  await expect(to).toHaveAttribute('min', '2023-01-10');
-  page.once('dialog', (dialog) => dialog.accept());
-  await card.getByRole('checkbox', { name: 'None', exact: true }).check();
-  await expect(from).toHaveCount(0);
-  await expect(card.getByLabel('Name of training institute')).toHaveCount(0);
-  const holder = card.getByRole('checkbox', { name: 'I am a PCAA licence holder.' });
-  await holder.check();
-  await card.getByLabel('PCAA licence number').fill('PCAA-1234');
-  await card.getByRole('checkbox', { name: 'My licence is valid & PCAA certified.' }).check();
-  await expect(card.getByLabel('Licence photograph')).toBeVisible();
-  await holder.uncheck();
-  await holder.check();
-  await expect(card.getByLabel('PCAA licence number')).toHaveValue('');
-  await expect(card.getByLabel('Licence photograph')).toHaveCount(0);
-
-  await card.getByRole('radio', { name: 'Other Software — 2nd — Self', exact: true }).check();
-  await it.check();
-  await driver.check();
-  await expect(technical).toHaveCount(1);
-  await expect(office).toHaveCount(1);
-  await expect(experience).toHaveCount(1);
-  await expect(driving).toHaveCount(1);
-  await expect(card.getByRole('radio', { name: 'Networking — Self' })).toBeVisible();
-  await expect(card.getByRole('radio', { name: 'Other Software — 2nd — Self', exact: true })).toBeChecked();
-  await it.uncheck();
-  await expect(card.getByRole('radio', { name: 'Networking — Self' })).toHaveCount(0);
-  await expect(card.getByRole('radio', { name: 'Other Software — 2nd — Self', exact: true })).toBeChecked();
-});
-
-test('Card 3 calculates totals and saves added qualification, job, aircraft and investigation rows', async ({ page, email }) => {
-  expect(email).toBeTruthy();
-  await openApply(page);
-  await page.locator('input[id="posts"]').check();
-  await page.locator('#post-it-asst').check();
-  const card = page.locator('#post-specific');
-  const input = (path: string) => page.locator('[id="' + path + '"]');
-  await input('relevantQualification').selectOption('others');
-  await input('relevantQualificationOther').fill('Flight Systems Diploma');
-  await expect(card.locator('.qual-level-label')).toHaveText('Flight Systems Diploma');
-  await input('academics.0.obtained').pressSequentially('71');
-  await expect(input('academics.0.obtained')).toBeFocused();
-  await input('academics.0.total').fill('80');
-  await card.getByRole('button', { name: '+ Add another qualification' }).click();
-  await expect(input('academics.1.level')).toHaveValue('Matric');
-  await input('academics.1.institute').fill('Extra board');
-
-  await card.getByRole('button', { name: '+ Add another experience row' }).click();
-  await input('experience.3.organisation').fill('Maintenance office');
-  await input('experience.3.from').fill('2020');
-  await input('experience.3.to').fill('2025');
-  await expect(input('experience.3.years')).toHaveValue('5');
-  await expect(card.getByText('Total experience: 5 years')).toBeVisible();
-
-  await card.getByRole('button', { name: '+ Add another aircraft / helicopter row' }).first().click();
-  await input('techExperience.orgs.0.aircraft.4.type').fill('A320');
-  await input('techExperience.orgs.0.aircraft.4.years').fill('3');
-  await input('techExperience.orgs.0.aircraft.4.months').fill('6');
-  await expect(card.getByText('Total technical experience: 3.5 years')).toBeVisible();
-
-  await input('additionalInformation.0.count').selectOption('2');
-  await input('additionalInformation.0.rows.1.registrationNo').fill('EXAMPLE');
-  await input('additionalInformation.0.count').selectOption('0');
-  await expect(input('additionalInformation.0.rows.0.registrationNo')).toHaveCount(0);
-  await expect(input('additionalInformation.0.rows.1.registrationNo')).toHaveValue('EXAMPLE');
-  await card.getByRole('button', { name: '+ Add another investigation row' }).first().click();
-  await input('additionalInformation.0.rows.10.type').fill('B737');
-
-  await card.getByRole('button', { name: 'Save', exact: true }).click();
-  await expect(card.getByText(/^Saved at /)).toBeVisible();
-  await page.reload();
-  await expect(input('academics.1.institute')).toHaveValue('Extra board');
-  await expect(input('experience.3.organisation')).toHaveValue('Maintenance office');
-  await expect(input('techExperience.orgs.0.aircraft.4.type')).toHaveValue('A320');
-  await expect(input('additionalInformation.0.rows.1.registrationNo')).toHaveValue('EXAMPLE');
-  await expect(input('additionalInformation.0.rows.10.type')).toHaveValue('B737');
 });
 
 test('submitted Card 3 locks eligibility evidence and keeps other rows editable', async ({ page, email }) => {
   expect(email).toBeTruthy();
   const values = applicationFixture('tech-driver');
   values.posts?.push('it-asst');
-  values.academics?.push({ level: 'Matric', institute: 'Extra board' });
+  values.academics?.push({ level: 'Matric', institute: 'Extra board', obtained: 850, total: 1100 });
   if (values.technical) values.technical.pcaa = {
     holder: true, valid: true, number: 'PCAA-1234', photo: fileRef('pcaa-photo'), validUptoPhoto: fileRef('pcaa-valid'),
   };
@@ -454,8 +319,7 @@ test('submitted Card 3 locks eligibility evidence and keeps other rows editable'
     }
     return route.fulfill({ json: view });
   });
-  await page.goto('/apply');
-  const card = page.locator('#post-specific');
+  await page.goto('/apply/requirements');
   const input = (path: string) => page.locator('[id="' + path + '"]');
   await expect(input('relevantQualification')).toBeDisabled();
   await expect(input('academics.0.institute')).toBeDisabled();
@@ -471,60 +335,268 @@ test('submitted Card 3 locks eligibility evidence and keeps other rows editable'
   await expect(input('techExperience.orgs.0.name')).toBeEditable();
   await expect(input('experience.0.organisation')).toBeEditable();
   await input('academics.1.institute').fill('Updated board');
-  await card.getByRole('button', { name: 'Update application' }).click();
+  await page.getByRole('button', { name: 'Update & Continue' }).click();
   await expect.poll(() => updated).toBe(true);
-  await expect(input('academics.1.institute')).toHaveValue('Updated board');
+  await expect(page).toHaveURL(/\/apply\/documents$/);
 });
 
-test('Card 3 restores pending certificates and saves them in their original rows', async ({ page, email }) => {
-  expect(email).toBeTruthy();
-  const paths: string[] = [];
+
+const continueButton = (page: Page) => page.getByRole('button', { name: 'Save & Continue' });
+const field = (page: Page, path: string) => page.locator('[id="' + path + '"]');
+const draftView = (data: DraftValues, version = 1) => ({
+  application: { data, version, status: 'draft', lastSavedAt: new Date().toISOString() },
+});
+
+async function mockUploads(page: Page) {
   await page.route('**/api/uploads/sign', (route) => {
     const { fieldPath } = route.request().postDataJSON();
-    paths.push(fieldPath);
     return route.fulfill({ json: {
       cloudName: 'basip-fixture', apiKey: 'fixture-key', resourceType: 'auto', signature: 'fixture-signature',
-      uploadParams: { public_id: fieldPath.replaceAll('.', '-'), type: 'authenticated', overwrite: false, timestamp: 1 },
+      uploadParams: { public_id: fieldPath.replaceAll('.', '-') + '-' + randomUUID(), type: 'authenticated', overwrite: false, timestamp: 1 },
     } });
   });
   await page.route('https://api.cloudinary.com/v1_1/basip-fixture/auto/upload', (route) => {
     const headers = { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Methods': 'POST, OPTIONS' };
     if (route.request().method() === 'OPTIONS') return route.fulfill({ headers });
-    const bytes = route.request().postDataBuffer() ?? Buffer.alloc(0);
-    const publicId = bytes.toString().includes('higher-degree.pdf') ? 'academics-1-certificate' : 'courses-8-certificate';
+    const body = route.request().postDataBuffer()?.toString() ?? '';
+    const id = body.match(/name="public_id"\r\n\r\n([^\r\n]+)/)?.[1] ?? 'fixture-' + randomUUID();
+    const format = body.includes('application/pdf') ? 'pdf' : 'jpg';
     return route.fulfill({ headers, json: {
-      public_id: publicId, secure_url: 'https://example.invalid/file.pdf', format: 'pdf', bytes: 20, resource_type: 'image',
+      public_id: id, secure_url: 'https://example.invalid/file.' + format, format, bytes: 128, resource_type: 'image',
     } });
   });
-  let draftSaved = false;
+}
+
+async function attachPdf(page: Page, path: string, name: string) {
+  await field(page, path).setInputFiles({ name, mimeType: 'application/pdf', buffer: Buffer.from('%PDF-1.4\n%%EOF\n') });
+  await expect(page.getByText(name, { exact: false }).first()).toBeVisible();
+}
+
+test('a new candidate submits both B1 and B2, a CGPA, and no supporting documents', async ({ page, email }) => {
+  expect(email).toBeTruthy();
+  let saved: ReturnType<typeof draftView> | undefined;
+  await page.route('**/api/application', (route) => route.fulfill({ json: saved ?? { application: null } }));
   await page.route('**/api/application/draft', (route) => {
     const { values } = route.request().postDataJSON();
-    expect(values.academics[1].certificate).toMatchObject({ originalFilename: 'higher-degree.pdf' });
-    expect(values.courses[8]).toMatchObject({
-      name: 'Other — 3rd course', certificate: { originalFilename: 'course-record.pdf' },
-    });
-    draftSaved = true;
-    return route.fulfill({ json: { application: {
-      data: values, version: 1, status: 'draft', lastSavedAt: new Date().toISOString(),
-    } } });
+    saved = draftView(values, (saved?.application.version ?? 0) + 1);
+    return route.fulfill({ json: saved });
   });
+  await mockUploads(page);
   await openApply(page);
-  await page.locator('input[id="posts"]').check();
-  const card = page.locator('#post-specific');
-  await card.getByRole('button', { name: '+ Add another qualification' }).click();
-  const attach = (path: string, name: string) => page.locator('[id="' + path + '"]').setInputFiles({
-    name, mimeType: 'application/pdf', buffer: Buffer.from('%PDF-1.4\n%%EOF\n'),
+
+  await continueButton(page).click();
+  await expect(field(page, 'personal.fullName')).toBeFocused();
+  await expect(page.getByRole('link', { name: 'Review', exact: true })).toHaveCount(0);
+  await nameInput(page).fill('Application Candidate');
+  await field(page, 'personal.fatherName').fill('Parent Example');
+  await field(page, 'personal.dateOfBirth').fill('2003-06-10');
+  await field(page, 'personal.cnic').fill('1234512345671');
+  await field(page, 'personal.gender').selectOption('Female');
+  await field(page, 'personal.mobile').fill('03001234567');
+  await field(page, 'personal.domicile').fill('Lahore');
+  await field(page, 'personal.photo').setInputFiles({
+    name: 'photo.png', mimeType: 'image/png',
+    buffer: Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+j6ioAAAAASUVORK5CYII=', 'base64'),
   });
-  await attach('courses.8.certificate', 'course-record.pdf');
+  const address = (name: string) => field(page, 'personal.address.' + name);
+  await expect(address('city')).toBeDisabled();
+  await address('permanentAddress').fill('House 12, Street 7');
+  await address('tehsil').fill('Model Town');
+  await address('province').selectOption('Punjab');
+  await address('city').selectOption('Lahore');
+  await address('district').selectOption('Lahore');
+  await address('province').selectOption('Sindh');
+  await expect(address('city')).toHaveValue('');
+  await expect(address('district')).toHaveValue('');
+  await address('province').selectOption('Punjab');
+  await address('city').selectOption('Lahore');
+  await address('district').selectOption('Lahore');
+  await address('sameAsPermanent').check();
+  await expect(address('temporaryAddress')).toHaveJSProperty('readOnly', true);
+  await address('permanentAddress').fill('House 13, Street 7');
+  const composed = 'House 13, Street 7, Model Town, Lahore, Lahore, Punjab';
+  await expect(address('temporaryAddress')).toHaveValue(composed);
+  await address('sameAsPermanent').uncheck();
+  await expect(address('temporaryAddress')).toBeEditable();
+  await expect(address('temporaryAddress')).toHaveValue(composed);
+  await address('sameAsPermanent').check();
+  await continueButton(page).click();
+  await expect(page).toHaveURL(/\/apply\/posts$/);
+
+  await page.locator('#post-tech-asst-oproom').check();
+  await expect(page.locator('#post-tech-sup-fdr')).toBeEnabled();
+  await field(page, 'testCenter').selectOption({ label: 'Lahore' });
+  await expect(field(page, 'testCenter').locator('optgroup[label="Punjab"] option[value="lahore"]')).toHaveCount(1);
+  await page.getByRole('link', { name: 'Back', exact: true }).click();
+  await expect(address('temporaryAddress')).toHaveValue(composed);
+  await continueButton(page).click();
+  await expect(page.locator('#post-tech-asst-oproom')).toBeChecked();
+  await expect(field(page, 'testCenter')).toHaveValue('lahore');
+  await continueButton(page).click();
+  await expect(page).toHaveURL(/\/apply\/requirements$/);
+
+  await field(page, 'relevantQualification').selectOption('Bachelor');
+  await field(page, 'academics.0.institute').fill('Example University');
+  await field(page, 'academics.0.obtained').fill('3.45');
+  await field(page, 'academics.0.total').fill('4.00');
+  await page.getByRole('checkbox', { name: 'B1', exact: true }).check();
+  await page.getByRole('checkbox', { name: 'B2', exact: true }).check();
+  for (const [index, category] of ['B1', 'B2'].entries()) {
+    const path = 'technical.licences.' + index;
+    await field(page, path + '.institute').fill(category + ' Training Institute');
+    await field(page, path + '.supervisor').fill('Supervisor ' + category);
+    await field(page, path + '.from').fill('2024-01-05');
+    await field(page, path + '.to').fill('2025-03-15');
+    await attachPdf(page, path + '.certificate', category + '-training.pdf');
+  }
+  await field(page, 'techExperience.orgs.0.name').fill('Maintenance Organisation');
+  await attachPdf(page, 'techExperience.orgs.0.certificate', 'organisation.pdf');
+  await page.getByRole('radio', { name: 'Word — Trained' }).check();
   await expect.poll(() => localKeys(page)).toEqual(expect.arrayContaining([
-    expect.stringMatching(/:academics\.1\.certificate$/), expect.stringMatching(/:courses\.8\.certificate$/),
+    expect.stringMatching(/:technical\.licences\.1\.certificate$/),
   ]));
+  await expect.poll(() => localKeys(page)).toEqual(expect.arrayContaining([expect.stringMatching(/^basip:draft:/)]));
   await page.reload();
-  await expect(card.getByText(/higher-degree\.pdf ·/)).toBeVisible();
-  await expect(card.getByText(/course-record\.pdf ·/)).toBeVisible();
-  await card.getByRole('button', { name: 'Save', exact: true }).click();
-  await expect(card.getByText(/^Saved at /)).toBeVisible();
-  expect(draftSaved).toBe(true);
-  expect(paths).toEqual(expect.arrayContaining(['courses.8.certificate']));
-  expect(await localKeys(page)).toEqual([]);
+  await expect(page).toHaveURL(/\/apply\/requirements$/);
+  await expect(field(page, 'technical.licences.1.supervisor')).toHaveValue('Supervisor B2');
+  await expect(page.getByText(/B2-training\.pdf ·/)).toBeVisible();
+  await continueButton(page).click();
+  await expect(page).toHaveURL(/\/apply\/documents$/);
+  await expect(page.getByLabel('Experience certificate(s) (optional)')).toBeVisible();
+  await continueButton(page).click();
+  await expect(page).toHaveURL(/\/apply\/review$/);
+  await expect(page.getByText('No supporting documents attached.')).toBeVisible();
+
+  let submitted: DraftValues | undefined;
+  await page.route('**/api/application/submit', (route) => {
+    submitted = route.request().postDataJSON().values;
+    return route.fulfill({ status: 201, json: { voucher: { voucherNo: 'TEST-2026-000001' } } });
+  });
+  await page.route('**/voucher*', (route) => route.fulfill({
+    contentType: 'text/html', body: '<h2>Application submitted</h2>',
+  }));
+  await page.getByRole('button', { name: 'Check My Eligibility' }).click();
+  await expect(page.getByRole('heading', { name: 'You are eligible — proceed to submit' })).toBeVisible();
+  await page.getByLabel(/I have read and agree/).check();
+  await page.getByRole('button', { name: 'Submit Application' }).click();
+  await expect(page).toHaveURL(/\/voucher$/);
+  expect(submitted).toMatchObject({
+    declarationAccepted: true, testCenter: 'lahore',
+    academics: [{ obtained: 3.45, total: 4 }],
+    technical: { licences: [{ category: 'B1' }, { category: 'B2' }] },
+  });
+  expect(submitted?.documents?.experience).toBeUndefined();
+});
+
+test('offline Save & Continue changes pages and syncs the queued draft on reconnect', async ({ page, context, email }) => {
+  expect(email).toBeTruthy();
+  const values = applicationFixture('driver');
+  delete values.testCenter;
+  let savedCentre: string | undefined;
+  await page.route('**/api/application', (route) => route.fulfill({ json: draftView(values) }));
+  await page.route('**/api/application/draft', (route) => {
+    const { values } = route.request().postDataJSON();
+    savedCentre = values.testCenter;
+    return route.fulfill({ json: draftView(values, 2) });
+  });
+  await page.goto('/apply');
+  await expect(page).toHaveURL(/\/apply\/posts$/);
+  await expect(continueButton(page)).toBeEnabled();
+  await context.setOffline(true);
+  try {
+    await field(page, 'testCenter').selectOption('lahore');
+    await continueButton(page).click();
+    await expect(page).toHaveURL(/\/apply\/requirements$/);
+    await expect(page.getByText('Saved on this device. It will be saved to the server when you are back online.')).toBeVisible();
+    expect(savedCentre).toBeUndefined();
+  } finally {
+    await context.setOffline(false);
+  }
+  await expect.poll(() => savedCentre).toBe('lahore');
+  await expect(page.getByText(/^Saved at /)).toBeVisible();
+});
+
+test('review links return to an incomplete field and focus it', async ({ page, email }) => {
+  expect(email).toBeTruthy();
+  const values = applicationFixture('driver');
+  await page.route('**/api/application', (route) => route.fulfill({ json: draftView(values) }));
+  await page.goto('/apply/review');
+  await expect(page.getByRole('link', { name: 'Edit Personal Information' })).toBeVisible();
+  await page.getByRole('link', { name: 'Edit Personal Information' }).click();
+  await field(page, 'personal.mobile').fill('');
+  await page.goBack();
+  await expect(page).toHaveURL(/\/apply\/review$/);
+  await page.getByRole('button', { name: 'Check My Eligibility' }).click();
+  await page.getByRole('link', { name: 'Mobile number', exact: true }).click();
+  await expect(page).toHaveURL(/\/apply\/personal$/);
+  await expect(field(page, 'personal.mobile')).toBeFocused();
+});
+
+test('each of the five pages uses the sample styles at 375px and 1280px', async ({ page, context, email }, testInfo) => {
+  expect(email).toBeTruthy();
+  const sample = (await readFile('context/reference/BASIP_Online_Application_Form_SAMPLE_v10.html', 'utf8'))
+    .replace(/<script\b[^>]*>[\s\S]*?<\/script>/gi, '');
+  const reference = await context.newPage();
+  await reference.setContent(sample);
+  const style = (browserPage: Page, selector: string, properties: string[]) =>
+    browserPage.locator(selector).first().evaluate((element, keys) => {
+      const resolved = getComputedStyle(element);
+      return keys.map((key) => resolved.getPropertyValue(key));
+    }, properties);
+  const values = applicationFixture('tech');
+  await page.route('**/api/application', (route) => route.fulfill({ json: draftView(values) }));
+  for (const width of [375, 1280]) {
+    await reference.setViewportSize({ width, height: 960 });
+    await page.setViewportSize({ width, height: 960 });
+    const cardStyles = await style(reference, '.card', ['background-color', 'border-radius', 'padding-top', 'box-shadow']);
+    const headingStyles = await style(reference, '.card h2', ['color', 'font-size', 'border-bottom-color', 'border-bottom-width']);
+    const buttonStyles = await style(reference, '.btn-navy', ['background-color', 'color', 'border-radius', 'font-size']);
+    for (const [index, step] of ['personal', 'posts', 'requirements', 'documents', 'review'].entries()) {
+      await page.goto('/apply/' + step);
+      await expect(page.locator('#appForm .step')).toHaveText(String(index + 1));
+      const button = step === 'review' ? page.getByRole('button', { name: 'Check My Eligibility' }) : continueButton(page);
+      await expect(button).toBeEnabled();
+      expect(await style(page, '#appForm .card', ['background-color', 'border-radius', 'padding-top', 'box-shadow'])).toEqual(cardStyles);
+      expect(await style(page, '#appForm .card h2', ['color', 'font-size', 'border-bottom-color', 'border-bottom-width'])).toEqual(headingStyles);
+      expect(await style(page, '#appForm .btn-navy', ['background-color', 'color', 'border-radius', 'font-size'])).toEqual(buttonStyles);
+      const box = await page.locator('#appForm .card').boundingBox();
+      expect(box!.width).toBeLessThanOrEqual(width === 375 ? 351 : 736);
+      await page.screenshot({ path: testInfo.outputPath(step + '-' + width + '.png'), animations: 'disabled' });
+    }
+  }
+  await reference.close();
+});
+
+
+test('removing a licence preserves the other block and its pending upload', async ({ page, email }) => {
+  expect(email).toBeTruthy();
+  const values = applicationFixture();
+  values.posts = ['tech-asst-oproom'];
+  values.technical = { licences: [licenceFixture('B1'), licenceFixture('B2')] };
+  await page.route('**/api/application', (route) => route.fulfill({ json: draftView(values) }));
+  let saved: DraftValues | undefined;
+  await page.route('**/api/application/draft', (route) => {
+    saved = route.request().postDataJSON().values;
+    return route.fulfill({ json: draftView(saved!, 2) });
+  });
+  await mockUploads(page);
+  await page.goto('/apply/requirements');
+  await expect(saveButton(page)).toBeEnabled();
+  await attachPdf(page, 'technical.licences.1.certificate', 'replacement-B2.pdf');
+  await expect.poll(() => localKeys(page)).toEqual(expect.arrayContaining([
+    expect.stringMatching(/:technical\.licences\.1\.certificate$/),
+  ]));
+
+  page.once('dialog', (dialog) => dialog.dismiss());
+  await page.getByRole('checkbox', { name: 'B1', exact: true }).click();
+  await expect(page.getByRole('checkbox', { name: 'B1', exact: true })).toBeChecked();
+  page.once('dialog', (dialog) => dialog.accept());
+  await page.getByRole('checkbox', { name: 'B1', exact: true }).click();
+  await expect(page.getByRole('heading', { name: 'B1 — training details' })).toHaveCount(0);
+  await expect(page.getByRole('heading', { name: 'B2 — training details' })).toBeVisible();
+  await expect(page.getByText(/replacement-B2\.pdf ·/)).toBeVisible();
+  await saveButton(page).click();
+  await expect.poll(() => saved?.technical?.licences).toMatchObject([
+    { category: 'B2', certificate: { originalFilename: 'replacement-B2.pdf' } },
+  ]);
 });

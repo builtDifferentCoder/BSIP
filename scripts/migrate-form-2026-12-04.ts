@@ -6,12 +6,18 @@ import { applications, applicationDocuments, pendingAssetDeletions } from '../sr
 async function main() {
   const args = process.argv.slice(2);
   if (args.length > 1 || args.some((arg) => arg !== '--apply' && arg !== '--dry-run')) {
-    throw new Error('Usage: migrate-form-2026-12-04.ts [--dry-run | --apply]');
+    console.error('Usage: migrate-form-2026-12-04.ts [--dry-run | --apply]');
+    process.exitCode = 1;
+    return;
   }
   const apply = args[0] === '--apply';
   loadDatabaseToolEnv();
   const { isProductionDeployment, requireDatabaseUrl } = await import('../src/lib/env');
-  if (apply && isProductionDeployment()) throw new Error('--apply is disabled in production.');
+  if (apply && isProductionDeployment()) {
+    console.error('--apply is disabled in production.');
+    process.exitCode = 1;
+    return;
+  }
 
   const { migrateSavedForm, migratedTechnicalCertificatePath } = await import('../src/features/application/migrate-form-2026-12-04');
   const { isRetiredApplicationFilePath } = await import('../src/features/application/schema/file-fields');

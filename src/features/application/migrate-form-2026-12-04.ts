@@ -27,7 +27,7 @@ function migratedCentre(value: string, submitted: boolean) {
   const search = value.trim().toLowerCase();
   const exact = allowed.find(({ id, label }) => [id, label.toLowerCase()].includes(search));
   if (exact) return exact.id;
-  const matches = allowed.filter(({ city }) => city.toLowerCase() === search);
+  const matches = allowed.filter(({ label }) => label.split(' (')[0].toLowerCase() === search);
   return matches.length === 1 ? matches[0].id : submitted ? value : undefined;
 }
 

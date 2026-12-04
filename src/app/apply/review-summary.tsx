@@ -5,7 +5,9 @@ import { applicationStepPath, editableSteps, stepFields, stepTitles, type Applic
 import { testCentreLabel } from '@/features/application/test-centers';
 
 const labels: Record<string, string> = {
-  testCenter: 'Preferred test centre', posts: 'Posts', personal: 'Applicant', photo: 'Photograph', pcaa: 'PCAA licence',
+  testCenter: 'Preferred test centre', posts: 'Posts', photo: 'Passport-size photograph', pcaa: 'PCAA licence',
+  fullName: 'Full name', fatherName: 'Father / husband name', dateOfBirth: 'Date of birth', cnic: 'CNIC number',
+  mobile: 'Mobile number', tehsil: 'Tehsil / suburb', temporaryAddress: 'Temporary / current address',
   relevantQualification: 'Relevant qualification', relevantQualificationOther: 'Specified qualification',
   academics: 'Academic qualifications', obtained: 'Obtained marks / CGPA', total: 'Total marks / CGPA',
   techExperience: 'Technical experience', atc: 'ATC experience', office: 'MS Office',

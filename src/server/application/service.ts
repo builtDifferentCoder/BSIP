@@ -149,7 +149,7 @@ export function createApplicationService(
     const values = row.status === 'submitted' && row.data.legacy === true ? data as DraftValues :
       draftSchema(config, savedTestCentre(stored)).parse(data);
     const totals = deriveApplicationTotals(values, { ...config, feePerPost: row.feePerPost ?? config.feePerPost });
-    const documents = files.map(({ fieldPath, position, file }) => ({
+    const documents = files.filter(({ fieldPath }) => fileField(fieldPath)?.kind === 'application').map(({ fieldPath, position, file }) => ({
       fieldPath, position, file: { ...file, secureUrl: storage.signedUrl(file) },
     }));
     return { application: { ...row, data: withDocuments(stored, documents), totals }, documents, voucher: voucher ?? null };
