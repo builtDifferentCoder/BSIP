@@ -5,6 +5,8 @@ import { useController, type FieldPath } from 'react-hook-form';
 import { FieldMessage, FileField as UploadField, Required } from '@/components/ui/FileField';
 import { formatMoney, site } from '@/config/site';
 import type { ApplicationConfig } from '@/features/application/config';
+import { cities } from '@/features/application/data/cities';
+import { composePermanentAddress } from '@/features/application/logic/address';
 import { districts, provinces } from '@/features/application/data/districts';
 import { postFor, postKeys, type PostKey } from '@/features/application/data/posts';
 import { isLockedPath, valueAtPath } from '@/features/application/locked-fields';
@@ -45,7 +47,7 @@ function FieldLabel({ path, label, required }: Omit<Label, 'app'>) {
 }
 
 function InputField({ app, path, label, required, ...input }: Label &
-  Pick<InputHTMLAttributes<HTMLInputElement>, 'type' | 'placeholder' | 'autoComplete' | 'inputMode' | 'maxLength' | 'aria-describedby'>) {
+  Pick<InputHTMLAttributes<HTMLInputElement>, 'type' | 'placeholder' | 'autoComplete' | 'inputMode' | 'maxLength' | 'aria-describedby' | 'readOnly' | 'value'>) {
   const { locked, message, disabled } = useField({ app, path });
   return <div>
     <FieldLabel path={path} label={label} required={required} />
@@ -101,7 +103,7 @@ export function PersonalCard({ app, config, save }: CardSave & { config: Applica
   const age = ageParts(app.values.personal?.dateOfBirth, config);
   return <ApplicationCard step={1} title="Personal Information">
     <InputField app={app} path="personal.fullName" label="Full name" autoComplete="name" required />
-    <FileField app={app} path="personal.photo" label="Passport-size photograph — white background" photo required />
+    <FileField app={app} path="personal.photo" label="Passport-size photograph" photo required />
     <div className="row2">
       <InputField app={app} path="personal.fatherName" label="Father / husband name (as per CNIC)" required />
       <div>
@@ -116,8 +118,6 @@ export function PersonalCard({ app, config, save }: CardSave & { config: Applica
         inputMode="numeric" maxLength={13} placeholder="3520212345678" required />
       <InputField app={app} path="personal.passportNumber" label="Passport number (optional)" placeholder="e.g. AB1234567" />
     </div>
-    <FileField app={app} path="personal.cnicFront" label="CNIC — front" required />
-    <FileField app={app} path="personal.cnicBack" label="CNIC — back" required />
     <div className="row2">
       <SelectField app={app} path="personal.gender" label="Gender" choices={['Male', 'Female', 'Transgender']} required />
       <InputField app={app} path="personal.mobile" label="Mobile number" type="tel"
@@ -125,19 +125,22 @@ export function PersonalCard({ app, config, save }: CardSave & { config: Applica
     </div>
     <InputField app={app} path="personal.email" label="Email (optional)" type="email" autoComplete="email" />
     <h3>Postal Address</h3>
-    <p className="hint">In the order given in the specification: House No., Street No., Tehsil / Suburb, City, Province, District, Domicile. Province is asked before District so the district list for that province appears automatically.</p>
-    <div className="row2">
-      <InputField app={app} path="personal.address.houseNo" label="House no." required />
-      <InputField app={app} path="personal.address.streetNo" label="Street no." />
-    </div>
-    <div className="row2">
-      <InputField app={app} path="personal.address.tehsil" label="Tehsil / suburb" required />
-      <InputField app={app} path="personal.address.city" label="City" required />
-    </div>
+    <p className="hint">Enter your permanent address, tehsil, province, city, district and domicile, then your temporary address.</p>
+    <InputField app={app} path="personal.address.permanentAddress" label="Permanent address"
+      placeholder="House no., street, area / mohallah" maxLength={200} required />
+    <InputField app={app} path="personal.address.tehsil" label="Tehsil / suburb" required />
     <SelectField app={app} path="personal.address.province" label="Province" choices={provinces} required onChange={() => {
+      app.form.setValue('personal.address.city', '');
+      app.form.setValue('personal.address.cityOther', '');
       app.form.setValue('personal.address.district', '');
       app.form.setValue('personal.address.districtOther', '');
     }} />
+    <SelectField app={app} path="personal.address.city" label="City" unavailable={!province} required
+      placeholder={province ? '— Select city —' : '— Select province first —'}
+      choices={province ? [...cities[province], { value: 'Other', label: 'Other — specify city' }] : []}
+      onChange={() => { if (app.form.getValues('personal.address.city') !== 'Other') app.form.setValue('personal.address.cityOther', ''); }} />
+    {address?.city === 'Other' && <InputField app={app} path="personal.address.cityOther"
+      label="Please specify your city" maxLength={60} required />}
     <div className="row2">
       <div>
         <SelectField app={app} path="personal.address.district" label="District" unavailable={!province} required
@@ -149,7 +152,17 @@ export function PersonalCard({ app, config, save }: CardSave & { config: Applica
       </div>
       <InputField app={app} path="personal.domicile" label="Domicile" required />
     </div>
-    <FileField app={app} path="personal.domicileScan" label="Domicile — scanned picture" required />
+    <label className="checkline">
+      <input type="checkbox" id="personal.address.sameAsPermanent" checked={!!address?.sameAsPermanent}
+        disabled={!app.ready || app.busy} onChange={(event) => {
+          app.form.setValue('personal.address.temporaryAddress', composePermanentAddress(address ?? {}), { shouldDirty: true });
+          app.form.setValue('personal.address.sameAsPermanent', event.target.checked, { shouldDirty: true });
+        }} />
+      Same as permanent address
+    </label>
+    <InputField app={app} path="personal.address.temporaryAddress" label="Temporary / current address" maxLength={300}
+      value={address?.sameAsPermanent ? composePermanentAddress(address) : (address?.temporaryAddress ?? '')}
+      readOnly={!!address?.sameAsPermanent} required />
     {save}
   </ApplicationCard>;
 }

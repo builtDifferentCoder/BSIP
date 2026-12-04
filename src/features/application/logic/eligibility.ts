@@ -3,6 +3,7 @@ import { postFor, postKeys, type PostKey } from '../data/posts';
 import type { DraftValues } from '../schema/draft';
 import { cnicFormat, mobileFormat } from '../schema/common';
 import { trainingDateError } from '../training-duration';
+import { composePermanentAddress } from './address';
 import { ageParts, ageText } from './age';
 import { hasPostLicenceConflict, licenceMismatchMessages, otherQualificationValue, visibleBlocks } from './derive';
 import { totalExperience } from './experience';
@@ -35,9 +36,14 @@ function checkPersonal(personal: DraftValues['personal'], config: EligibilityCon
   if (personal?.mobile && !mobileFormat.test(personal.mobile)) {
     checks.fail('personal.mobile', 'Mobile number must be 11 digits starting with 03.');
   }
-  checks.require(address?.houseNo, 'personal.address.houseNo', 'House no. (postal address)');
+  checks.require(address?.permanentAddress, 'personal.address.permanentAddress', 'Permanent address');
   checks.require(address?.tehsil, 'personal.address.tehsil', 'Tehsil / suburb');
   checks.require(address?.city, 'personal.address.city', 'City');
+  if (address?.city === 'Other') {
+    checks.require(address.cityOther, 'personal.address.cityOther', 'Please specify your city');
+  }
+  checks.require(address?.sameAsPermanent ? composePermanentAddress(address) : address?.temporaryAddress,
+    'personal.address.temporaryAddress', 'Temporary / current address');
   checks.require(address?.district, 'personal.address.district', 'District');
   if (address?.district === 'Other') {
     checks.require(address.districtOther, 'personal.address.districtOther', 'Please specify your district (Step 1 — Other)');
@@ -189,9 +195,6 @@ export function checkEligibility(values: DraftValues, config: EligibilityConfig)
     checks.require(values.driving?.back, 'driving.back', 'Driving licence — back side (Step 3)');
   }
   checks.require(values.personal?.photo, 'personal.photo', 'Photograph (Step 1)');
-  checks.require(values.personal?.cnicFront, 'personal.cnicFront', 'CNIC front (Step 1)');
-  checks.require(values.personal?.cnicBack, 'personal.cnicBack', 'CNIC back (Step 1)');
-  checks.require(values.personal?.domicileScan, 'personal.domicileScan', 'Domicile scan (Step 1)');
   checks.require(values.documents?.degrees?.length, 'documents.degrees', 'Academic degrees / result cards (Step 4)');
   checks.require(values.academics?.[0]?.certificate, 'academics.0.certificate', 'Educational degree / certificate (Step 3)');
   checks.require(values.testCenter, 'testCenter', 'Test center (Step 5)');

@@ -26,8 +26,8 @@ export function applicationFixture(scenario: Fixture = 'tech'): DraftValues {
     personal: {
       fullName: 'Candidate Example', fatherName: 'Parent Example', dateOfBirth: '2003-06-10',
       cnic: '1234512345671', mobile: '03001234567', gender: 'Female', domicile: 'Lahore',
-      address: { houseNo: '1', tehsil: 'Lahore', city: 'Lahore', province: 'Punjab', district: 'Lahore' },
-      photo: fileRef('photo'), cnicFront: fileRef('cnic-front'), cnicBack: fileRef('cnic-back'), domicileScan: fileRef('domicile'),
+      address: { permanentAddress: 'House 1', sameAsPermanent: true, tehsil: 'Lahore', city: 'Lahore', province: 'Punjab', district: 'Lahore' },
+      photo: fileRef('photo'),
     },
     posts,
     relevantQualification: tech || scenario === 'udc-it' ? 'Bachelor' : 'Primary',

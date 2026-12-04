@@ -1,5 +1,7 @@
 import { z } from 'zod';
 import type { ApplicationConfig } from '../config';
+import { cities } from '../data/cities';
+import { composePermanentAddress } from '../logic/address';
 import { courses } from '../data/courses';
 import { districts, districtOptions, provinces } from '../data/districts';
 import { investigations, investigationExperience } from '../data/investigations';
@@ -51,9 +53,10 @@ export function draftSchema(config: ApplicationConfig, savedTestCentre?: string)
       mobile: optionalEntry(z.string().regex(mobileFormat, 'Mobile number must be 11 digits starting with 03.')),
       email: optionalEntry(z.string().max(254).pipe(z.email())),
       photo: fileRefSchema(config, ['jpg', 'jpeg', 'png']).optional(),
-      cnicFront: file, cnicBack: file, domicile: company, domicileScan: file,
+      domicile: company,
       address: z.strictObject({
-        houseNo: shortText, streetNo: shortText, tehsil: company, city: company,
+        permanentAddress: entry(200), tehsil: company, city: entry(60), cityOther: entry(60),
+        temporaryAddress: entry(300), sameAsPermanent: z.boolean().optional(),
         province: optionalEntry(z.enum(provinces)), district: optionalEntry(z.enum(districtOptions)),
         districtOther: company,
       }).optional(),
@@ -102,6 +105,13 @@ export function draftSchema(config: ApplicationConfig, savedTestCentre?: string)
   }).superRefine((values, ctx) => {
     const issue = (path: Array<string | number>, message: string) => ctx.addIssue({ code: 'custom', path, message });
     const address = values.personal?.address;
+    if (address?.city && address.city !== 'Other' &&
+        (!address.province || !cities[address.province].includes(address.city))) {
+      issue(['personal', 'address', 'city'], 'Select a city from the chosen province.');
+    }
+    if (address?.sameAsPermanent && composePermanentAddress(address).length > 300) {
+      issue(['personal', 'address', 'temporaryAddress'], 'Enter at most 300 characters.');
+    }
     if (address?.province && address.district && address.district !== 'Other') {
       const validDistricts: readonly string[] = districts[address.province];
       if (!validDistricts.includes(address.district)) {
@@ -144,6 +154,10 @@ export function draftSchema(config: ApplicationConfig, savedTestCentre?: string)
         names.add(name);
       });
     }
+  }).transform((values) => {
+    const address = values.personal?.address;
+    if (address?.sameAsPermanent) address.temporaryAddress = composePermanentAddress(address) || undefined;
+    return values;
   });
 }
 

@@ -69,7 +69,7 @@ function comparableLocks(values: Record<string, unknown>) {
   }
 
   const copy = { ...values };
-  if ('personal' in copy) copy.personal = compactFields(copy.personal, ['photo', 'cnicFront', 'cnicBack', 'domicileScan']);
+  if ('personal' in copy) copy.personal = compactFields(copy.personal, ['photo']);
   if ('driving' in copy) copy.driving = compactFields(copy.driving, ['front', 'back']);
   if (copy.technical && typeof copy.technical === 'object' && !Array.isArray(copy.technical)) {
     const technical = records(compactFields(copy.technical, ['certificate']));
@@ -175,7 +175,8 @@ export function createApplicationService(
         deliveryType: 'authenticated', format: file.format, bytes: file.bytes, originalFilename: file.originalFilename,
       });
     }
-    const removed = [...bySlot.values()];
+    const removed = [...bySlot.values()].filter(({ fieldPath }) =>
+      row.status !== 'submitted' || fileField(fieldPath)?.kind === 'application');
     if (removed.length) {
       await tx.delete(applicationDocuments).where(and(eq(applicationDocuments.applicationId, row.id),
         inArray(applicationDocuments.id, removed.map(({ id }) => id))));

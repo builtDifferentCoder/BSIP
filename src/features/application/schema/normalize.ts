@@ -43,6 +43,7 @@ export function withoutInactivePostFields(values: DraftValues, preserveOfficeSlo
   }
   if (normalized.relevantQualification !== otherQualificationValue) delete normalized.relevantQualificationOther;
   const address = normalized.personal?.address;
+  if (address && address.city !== 'Other') delete address.cityOther;
   if (address && address.district !== 'Other') delete address.districtOther;
   return normalized;
 }

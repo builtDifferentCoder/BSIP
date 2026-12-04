@@ -138,10 +138,10 @@ describe('eligibility outcomes and field paths', () => {
     expect(result.status).toBe('incomplete');
     expect(result.incomplete.map((item) => item.path)).toEqual([
       'personal.fullName', 'personal.fatherName', 'personal.dateOfBirth',
-      'personal.address.houseNo', 'personal.address.tehsil', 'personal.address.city', 'personal.address.districtOther',
+      'personal.address.permanentAddress', 'personal.address.tehsil', 'personal.address.city', 'personal.address.temporaryAddress', 'personal.address.districtOther',
       'personal.domicile', 'personal.address.province', 'personal.gender', 'relevantQualification',
-      'driving.licenceType', 'driving.front', 'driving.back', 'personal.photo', 'personal.cnicFront', 'personal.cnicBack',
-      'personal.domicileScan', 'documents.degrees', 'academics.0.certificate', 'testCenter',
+      'driving.licenceType', 'driving.front', 'driving.back', 'personal.photo',
+      'documents.degrees', 'academics.0.certificate', 'testCenter',
     ]);
     expect(result.fails.map((item) => item.path)).toEqual(['personal.cnic', 'personal.mobile']);
   });

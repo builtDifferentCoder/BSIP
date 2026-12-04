@@ -176,3 +176,16 @@ it('allows a retired test centre only when retaining the saved value', () => {
   expect(draftSchema(config, retired).safeParse(values).success).toBe(true);
   expect(submitSchema(config, { testCentre: retired }).safeParse(values).success).toBe(true);
 });
+
+
+it('recomputes the temporary address and validates the chosen city against its province', () => {
+  const values = applicationFixture('driver');
+  const schema = draftSchema(config);
+  const address = { ...values.personal?.address, temporaryAddress: 'Client copy' };
+  expect(schema.parse({ ...values, personal: { ...values.personal, address } }).personal?.address?.temporaryAddress)
+    .toBe('House 1, Lahore, Lahore, Lahore, Punjab');
+  const wrongCity = schema.safeParse({ ...values, personal: { ...values.personal, address: { ...address, city: 'Karachi' } } });
+  expect(wrongCity.error?.issues.map(({ path }) => path)).toContainEqual(['personal', 'address', 'city']);
+  const otherCity = schema.parse({ ...values, personal: { ...values.personal, address: { ...address, city: 'Other', cityOther: 'Village A' } } });
+  expect(otherCity.personal?.address?.temporaryAddress).toBe('House 1, Lahore, Village A, Lahore, Punjab');
+});

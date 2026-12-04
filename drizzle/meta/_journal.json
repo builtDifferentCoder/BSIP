@@ -43,6 +43,13 @@
       "when": 1796319191723,
       "tag": "0005_reject_voucher_receipt",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1796319191724,
+      "tag": "0006_remove_identity_document_locks",
+      "breakpoints": true
     }
   ]
 }

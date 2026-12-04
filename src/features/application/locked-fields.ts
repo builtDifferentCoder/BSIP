@@ -1,8 +1,8 @@
 /** Keep the corresponding SQL locks and document paths in sync with these prefixes. */
 export const lockedFieldPaths = [
   'personal.fullName', 'personal.photo', 'personal.fatherName', 'personal.dateOfBirth',
-  'personal.cnic', 'personal.cnicFront', 'personal.cnicBack', 'personal.gender',
-  'personal.domicile', 'personal.domicileScan',
+  'personal.cnic', 'personal.gender',
+  'personal.domicile',
   'posts', 'testCenter', 'feePerPost', 'feeTotal', 'relevantQualification', 'relevantQualificationOther', 'academics.0',
   'technical.qualification', 'technical.certificate', 'technical.pcaa',
   'driving.licenceType', 'driving.front', 'driving.back',

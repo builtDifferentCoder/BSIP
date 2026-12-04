@@ -15,9 +15,9 @@ import { VoucherVerificationPanel } from './VoucherVerificationPanel';
 const personalFields = [
   ['fullName', 'Full name'], ['fatherName', 'Father / husband name'], ['dateOfBirth', 'Date of birth'],
   ['cnic', 'CNIC number'], ['passportNumber', 'Passport number'], ['gender', 'Gender'], ['domicile', 'Domicile'],
-  ['mobile', 'Mobile number'], ['email', 'Email'], ['address.houseNo', 'House no.'], ['address.street', 'Street'],
-  ['address.tehsil', 'Tehsil / suburb'], ['address.city', 'City'], ['address.province', 'Province'],
-  ['address.district', 'District'], ['address.districtOther', 'Other district'],
+  ['mobile', 'Mobile number'], ['email', 'Email'], ['address.permanentAddress', 'Permanent address'], ['address.temporaryAddress', 'Temporary / current address'],
+  ['address.tehsil', 'Tehsil / suburb'], ['address.city', 'City'], ['address.cityOther', 'Other city'], ['address.province', 'Province'],
+  ['address.district', 'District'], ['address.districtOther', 'Other district'], ['address.sameAsPermanent', 'Same as permanent address'],
 ] as const;
 
 const sectionLabels = {
