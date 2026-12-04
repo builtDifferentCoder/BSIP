@@ -106,8 +106,8 @@ export function databaseContract(connect: () => Promise<SqlSession>) {
     it('locks submitted evidence, prevents moving into a locked path, and permits editable files', async () => {
       const id = await application(await user('documents@example.invalid'));
       const locked = await document(id, 'personal.photo');
-      const editable = await document(id, 'documents.degrees');
-      await document(id, 'documents.degrees', 1);
+      const editable = await document(id, 'documents.experience');
+      await document(id, 'documents.experience', 1);
       await fails(`UPDATE application_documents SET position = 1 WHERE id = $1`, '23505', [editable]);
       await query(`UPDATE application_documents SET bytes = 201 WHERE id = $1`, [locked]);
       await submit(id);
@@ -162,7 +162,7 @@ export function databaseContract(connect: () => Promise<SqlSession>) {
     it('updates timestamps on every table', async () => {
       const owner = await user('timestamps@example.invalid');
       const id = await application(owner);
-      await document(id, 'documents.degrees');
+      await document(id, 'documents.experience');
       await voucher(id, owner, 'TEST-2026-000200');
       await query(`INSERT INTO application_edits(application_id, user_id, changed_paths, "before", "after")
         VALUES ($1, $2, ARRAY['personal.mobile'], '{}', '{}')`, [id, owner]);

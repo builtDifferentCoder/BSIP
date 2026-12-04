@@ -85,11 +85,11 @@ describe('draft and submission payloads', () => {
 
   it('checks upload metadata, configured types and size', () => {
     expect(draft.safeParse({ personal: { photo: fileRef('photo', 'pdf') } }).success).toBe(false);
-    expect(draft.safeParse({ documents: { degrees: [{ ...fileRef(), bytes: config.maxUploadBytes + 1 }] } }).success).toBe(false);
+    expect(draft.safeParse({ documents: { experience: [{ ...fileRef(), bytes: config.maxUploadBytes + 1 }] } }).success).toBe(false);
     expect(draft.safeParse({ personal: { photo: { ...fileRef(), secureUrl: 'http://example.invalid' } } }).success).toBe(false);
     expect(draft.safeParse({ personal: { photo: { file: 'local-browser-file' } } }).success).toBe(false);
     expect(draftSchema({ ...config, allowedUploadTypes: ['.pdf'] })
-      .safeParse({ documents: { degrees: [fileRef('degree', 'png')] } }).success).toBe(false);
+      .safeParse({ documents: { experience: [fileRef('degree', 'png')] } }).success).toBe(false);
   });
 });
 
@@ -205,4 +205,11 @@ it('validates decimal marks and CGPA in active rows', () => {
   expect(verify([{ obtained: 0, total: 0 }]).error?.issues[0]?.path).toEqual(['academics', 0, 'total']);
   expect(verify([{ obtained: 3.45, total: 4 }, { level: 'Matric' }]).error?.issues.map(({ path }) => path))
     .toEqual([['academics', 1, 'obtained'], ['academics', 1, 'total']]);
+});
+
+
+it('accepts trained software without optional attachments', () => {
+  const values = applicationFixture();
+  expect(submitSchema(config).safeParse({ ...values, office: [{ name: 'Word', level: 'Trained' }] }).success).toBe(true);
+  expect(draftSchema(config).safeParse({ documents: { degrees: [fileRef()] } }).success).toBe(false);
 });

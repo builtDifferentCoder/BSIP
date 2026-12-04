@@ -184,17 +184,9 @@ export function checkEligibility(values: DraftValues, config: EligibilityConfig)
     checkTechnicalQualification(values, posts, config, checks);
     checkTechnicalExperience(values, checks);
   }
-  if (visible.office) {
-    values.office?.forEach((row, index) => {
-      if (row.level !== 'Trained') return;
-      checks.require(row.certificate, `office.${index}.certificate`,
-        `Qualification certificate for ${row.name || 'a Trained software'} (Step 3)`);
-    });
-  }
   if (posts.some((key) => ['medical', 'hf'].includes(postFor(key).group))) {
     checks.require(totalExperience(values.experience) > 0, 'experience.0.years',
       'Experience details — add at least one job in the experience table (Step 3)');
-    checks.require(values.documents?.experience?.length, 'documents.experience', 'Experience certificate (Step 4)');
   }
   if (visible.driver) {
     checks.require(values.driving?.licenceType, 'driving.licenceType', 'Driving licence type — LTV / HTV / Both (Step 3)');
@@ -202,7 +194,6 @@ export function checkEligibility(values: DraftValues, config: EligibilityConfig)
     checks.require(values.driving?.back, 'driving.back', 'Driving licence — back side (Step 3)');
   }
   checks.require(values.personal?.photo, 'personal.photo', 'Photograph (Step 1)');
-  checks.require(values.documents?.degrees?.length, 'documents.degrees', 'Academic degrees / result cards (Step 4)');
   checks.require(values.testCenter, 'testCenter', 'Preferred test centre (Step 2)');
 
   if (incomplete.length) return result('incomplete');

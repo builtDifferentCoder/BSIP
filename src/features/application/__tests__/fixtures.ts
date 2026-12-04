@@ -47,7 +47,6 @@ export function applicationFixture(scenario: Fixture = 'tech'): DraftValues {
     ...(driver && {
       driving: { licenceType: 'LTV', front: fileRef('licence-front'), back: fileRef('licence-back') },
     }),
-    documents: { degrees: [fileRef('degree', 'pdf')] },
     testCenter: 'lahore',
     declarationAccepted: true,
   };

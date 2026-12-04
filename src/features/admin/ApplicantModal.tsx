@@ -6,6 +6,7 @@ import { ModalDialog } from '@/components/ui/ModalDialog';
 import { formatMoney } from '@/config/site';
 import { valueAtPath } from '@/features/application/locked-fields';
 import { posts, type PostKey } from '@/features/application/data/posts';
+import { isRetiredApplicationFilePath } from '@/features/application/schema/file-fields';
 import { testCentreLabel } from '@/features/application/test-centers';
 import type { ApplicantDetail } from '@/server/admin/applicants';
 import { ApprovalSuccess, ApprovePayment } from './ApprovePayment';
@@ -79,6 +80,7 @@ function DisplayValue({ value }: { value: unknown }) {
 
 function ApplicantSections({ detail }: { detail: ApplicantDetail }) {
   const data = detail.application?.data;
+  const olderDocuments = detail.documents.filter(({ path }) => isRetiredApplicationFilePath(path));
   const selected = Array.isArray(data?.posts) ? data.posts.filter((key): key is PostKey =>
     typeof key === 'string' && Object.hasOwn(posts, key)) : [];
   return <>
@@ -122,7 +124,18 @@ function ApplicantSections({ detail }: { detail: ApplicantDetail }) {
       <Card>
         <h2>4. Documents</h2>
         {!detail.documents.length && <p>—</p>}
-        <div className="admin-document-grid">{detail.documents.map((file) => <figure key={file.path + ':' + file.position}>
+        <DocumentGrid files={detail.documents.filter(({ path }) => !isRetiredApplicationFilePath(path))} />
+        {!!olderDocuments.length && <>
+          <h3>Older documents</h3>
+          <DocumentGrid files={olderDocuments} />
+        </>}
+      </Card>
+    </>}
+  </>;
+}
+
+function DocumentGrid({ files }: { files: ApplicantDetail['documents'] }) {
+  return <div className="admin-document-grid">{files.map((file) => <figure key={file.path + ':' + file.position}>
           <figcaption>{labelFor(file.path)}{file.position > 0 && ' (' + (file.position + 1) + ')'}</figcaption>
           <a href={file.url} target="_blank" rel="noreferrer"
             aria-label={(file.format === 'pdf' ? 'View PDF: ' : 'View image: ') + labelFor(file.path) + ' ' + file.filename}>
@@ -131,10 +144,7 @@ function ApplicantSections({ detail }: { detail: ApplicantDetail }) {
             {file.format === 'pdf' ? 'View PDF' : <img src={file.url} alt={labelFor(file.path)} referrerPolicy="no-referrer" loading="lazy" />}
           </a>
           <div className="muted">{file.filename}</div>
-        </figure>)}</div>
-      </Card>
-    </>}
-  </>;
+        </figure>)}</div>;
 }
 
 export function ApplicantModal({ id, onClose, onUpdate }: { id: string; onClose: () => void; onUpdate: () => void }) {

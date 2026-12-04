@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { amountInWords } from '../logic/amount-in-words';
 import { ageParts, ageText } from '../logic/age';
 import {
-  experienceRequired, groupsFor, licenceCategoriesFor, officeRowsFor, qualificationOptionsFor,
+  groupsFor, licenceCategoriesFor, officeRowsFor, qualificationOptionsFor,
   totalFee, visibleBlocks,
 } from '../logic/derive';
 import { checkEligibility } from '../logic/eligibility';
@@ -24,8 +24,6 @@ describe('reference computations', () => {
     expect(officeRowsFor(mixed)).toContain('Networking');
     expect(officeRowsFor(['udc'])).not.toContain('Networking');
     expect(officeRowsFor(['driver'])).toEqual([]);
-    expect(experienceRequired(['udc', 'it-asst'])).toBe(false);
-    expect(experienceRequired(['tech-supt'])).toBe(true);
   });
 
   it('derives catalogue-ordered choices and combines only distinct fees', () => {
@@ -136,7 +134,7 @@ describe('eligibility outcomes and field paths', () => {
       'personal.address.permanentAddress', 'personal.address.tehsil', 'personal.address.city', 'personal.address.temporaryAddress', 'personal.address.districtOther',
       'personal.domicile', 'personal.address.province', 'personal.gender', 'relevantQualification', 'academics.0.obtained', 'academics.0.total',
       'driving.licenceType', 'driving.front', 'driving.back', 'personal.photo',
-      'documents.degrees', 'testCenter',
+      'testCenter',
     ]);
     expect(result.fails.map((item) => item.path)).toEqual(['personal.cnic', 'personal.mobile']);
   });
@@ -167,7 +165,7 @@ describe('eligibility outcomes and field paths', () => {
       .toBe('eligible');
   });
 
-  it('enforces named organisations, investigations, courses and office certificates in order', () => {
+  it('enforces named organisations, investigations and courses while leaving office certificates optional', () => {
     const result = checkEligibility({
       ...applicationFixture(), techExperience: { orgs: [{ name: 'Example Org' }, {}] },
       investigationExperience: [{ years: 1 }, {}, { years: 0 }],
@@ -177,7 +175,7 @@ describe('eligibility outcomes and field paths', () => {
     }, config);
     expect(result.incomplete.map(({ path }) => path)).toEqual([
       'techExperience.orgs.0.certificate', 'investigationExperience.0.certificate', 'atc.certificate',
-      'courses.0.other', 'courses.0.certificate', 'courses.2.name', 'office.0.certificate', 'office.2.certificate',
+      'courses.0.other', 'courses.0.certificate', 'courses.2.name',
     ]);
   });
 
@@ -186,10 +184,10 @@ describe('eligibility outcomes and field paths', () => {
   ] as const)('requires experience for %s', (post, relevantQualification) => {
     const values = { ...applicationFixture('driver'), posts: [post], relevantQualification };
     expect(checkEligibility(values, config).incomplete.map(({ path }) => path)).toEqual([
-      'experience.0.years', 'documents.experience',
+      'experience.0.years',
     ]);
     expect(checkEligibility({
-      ...values, experience: [{ years: 1 }], documents: { ...values.documents, experience: [fileRef()] },
+      ...values, experience: [{ years: 1 }],
     }, config).status).toBe('eligible');
   });
 

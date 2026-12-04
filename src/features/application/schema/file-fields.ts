@@ -3,7 +3,7 @@ import type { DraftValues } from './draft';
 
 export type ApplicationFilePath =
   | 'personal.photo'
-  | 'documents.degrees' | 'documents.experience'
+  | 'documents.experience'
   | `technical.licences.${number}.certificate` | 'technical.pcaa.photo' | 'technical.pcaa.validUptoPhoto'
   | `techExperience.orgs.${number}.certificate` | 'atc.certificate'
   | `investigationExperience.${number}.certificate` | `courses.${number}.certificate`
@@ -11,8 +11,8 @@ export type ApplicationFilePath =
 
 const single = /^(?:personal\.photo|technical\.(?:licences\.[0-4]\.certificate|pcaa\.(?:photo|validUptoPhoto))|techExperience\.orgs\.[0-3]\.certificate|atc\.certificate|investigationExperience\.[0-2]\.certificate|courses\.[0-8]\.certificate|office\.[0-9]\.certificate|driving\.(?:front|back))$/;
 
-export function isMultipleApplicationFile(path: string): path is 'documents.degrees' | 'documents.experience' {
-  return path === 'documents.degrees' || path === 'documents.experience';
+export function isMultipleApplicationFile(path: string): path is 'documents.experience' {
+  return path === 'documents.experience';
 }
 
 export function isApplicationFilePath(path: string): path is ApplicationFilePath {
@@ -35,4 +35,10 @@ export function isActiveApplicationFile(path: ApplicationFilePath, values: Draft
   }
   if (['techExperience', 'atc', 'investigationExperience', 'courses'].includes(group)) return visible.technical;
   return true;
+}
+
+
+export function isRetiredApplicationFilePath(path: string) {
+  const normalized = path.replace(/\[(\d+)\]/g, '.$1');
+  return /^(?:personal\.(?:cnicFront|cnicBack|domicileScan)|documents\.degrees|academics\.\d+\.certificate)$/.test(normalized);
 }

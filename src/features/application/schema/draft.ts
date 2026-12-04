@@ -95,7 +95,6 @@ export function draftSchema(config: ApplicationConfig, savedTestCentre?: string)
       organisation: company, designation: company, from: year, to: year, years,
     })).max(100).optional(),
     documents: z.strictObject({
-      degrees: z.array(fileRefSchema(config)).max(100).optional(),
       experience: z.array(fileRefSchema(config)).max(100).optional(),
     }).optional(),
     testCenter: optionalEntry(z.enum(testCentreChoices(savedTestCentre))),

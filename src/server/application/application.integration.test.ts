@@ -131,9 +131,6 @@ it('rejects invalid eligibility and files, trusts server fees, issues one vouche
     const storage = fakeStorage();
     const service = createApplicationService(tx, storage, config, () => settings);
     const values = fixture(owner, 'tech-driver');
-    await expect(service.submit(owner, { values: { ...values, documents: {} } })).rejects.toMatchObject({
-      status: 422, details: { fields: expect.arrayContaining([expect.objectContaining({ path: 'documents.degrees' })]) },
-    });
     await expect(service.submit(owner, { values: { ...values, relevantQualification: 'Primary' } }))
       .rejects.toMatchObject({ status: 422 });
     await expect(service.saveDraft(owner, { version: null, values: {
@@ -226,7 +223,7 @@ it('removes inactive documents after saving the draft and signs only allowed upl
     try {
       const image = await service.issueUpload(owner, { fieldPath: 'personal.photo', fileName: 'photo.jpeg',
         fileType: 'image/jpeg', bytes: 800 });
-      const pdf = await service.issueUpload(owner, { fieldPath: 'documents.degrees', fileName: 'grade.pdf',
+      const pdf = await service.issueUpload(owner, { fieldPath: 'documents.experience', fileName: 'grade.pdf',
         fileType: 'application/pdf', bytes: 800 });
       expect(image).toMatchObject({ transformation: 'c_limit,w_800,h_800,q_auto:good',
         type: 'authenticated', uploadParams: { type: 'authenticated', overwrite: false } });

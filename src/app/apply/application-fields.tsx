@@ -11,7 +11,7 @@ import { districts, provinces } from '@/features/application/data/districts';
 import { postFor, postKeys, type PostKey } from '@/features/application/data/posts';
 import { isLockedPath, valueAtPath } from '@/features/application/locked-fields';
 import { ageParts, ageText } from '@/features/application/logic/age';
-import { experienceRequired, licenceCategoriesFor, qualificationOptionsFor, totalFee } from '@/features/application/logic/derive';
+import { licenceCategoriesFor, qualificationOptionsFor, totalFee } from '@/features/application/logic/derive';
 import type { DraftValues } from '@/features/application/schema/draft';
 import type { FileRef } from '@/features/application/schema/file-ref';
 import { testCentreGroups, testCentreLabel } from '@/features/application/test-centers';
@@ -234,10 +234,8 @@ export function PostsCard({ app, feePerPost, save }: CardSave & { feePerPost: nu
 
 export function DocumentsCard({ app, save }: CardSave) {
   return <ApplicationCard step={4} title="Supporting Documents">
-    <p className="hint">Attach clear scans / photos (JPG, PNG or PDF, each up to {site.maxUploadMb} MB). The photograph, CNIC front/back and domicile scan are uploaded in Step 1, with the fields they belong to.</p>
-    <FileField app={app} path="documents.degrees" label="Academic degrees / result cards" multiple required />
-    <FileField app={app} path="documents.experience" label="Experience certificate(s)" multiple
-      required={experienceRequired(app.values.posts ?? [])} />
+    <p className="hint">You may attach clear scans or photos of your experience certificates (JPG, PNG or PDF, each up to {site.maxUploadMb} MB).</p>
+    <FileField app={app} path="documents.experience" label="Experience certificate(s) (optional)" multiple />
     {save}
   </ApplicationCard>;
 }

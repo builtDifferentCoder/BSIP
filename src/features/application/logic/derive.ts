@@ -73,11 +73,6 @@ export function officeRowsFor(selected: readonly PostKey[]) {
   return visible.office ? [...officeBase, ...(visible.it ? officeIT : []), ...officeOther] : [];
 }
 
-/** Display requirement. Only medical/HF enforce the Card 4 certificate in eligibility. */
-export function experienceRequired(selected: readonly PostKey[]) {
-  return selected.some((key) => postFor(key).exp > 0);
-}
-
 export function totalFee(selected: readonly PostKey[], feePerPost: number) {
   return new Set(selected).size * feePerPost;
 }
