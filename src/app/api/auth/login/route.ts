@@ -14,7 +14,7 @@ export const POST = withRoute(async ({ request, input }) => {
     });
   }
   if (result.outcome === 'invalid') {
-    throw new RouteError(401, 'INVALID_CREDENTIALS', 'Email or password is not correct');
+    throw new RouteError(401, 'INVALID_CREDENTIALS', 'CNIC or password is not correct');
   }
   await setSessionCookie(result.user, settings);
   return Response.json({ user: result.user });

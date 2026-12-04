@@ -1,6 +1,9 @@
+import { eq } from 'drizzle-orm';
+import { createDatabase } from '../../src/server/db/connection';
+import { users } from '../../src/server/db/schema';
 import { randomUUID } from 'node:crypto';
 import { expect, test, type Page } from '@playwright/test';
-import { adminIsolatedFixturesEnabled, loadAdminAuthEnv, loadAdminSeedEnv } from '../../src/lib/env';
+import { adminIsolatedFixturesEnabled, loadAdminAuthEnv, loadAdminSeedEnv, requireDatabaseUrl } from '../../src/lib/env';
 
 async function signIn(page: Page) {
   const { ADMIN_SEED_EMAIL, ADMIN_SEED_PASSWORD } = loadAdminSeedEnv();
@@ -49,9 +52,14 @@ test.describe('isolated seeded workflow', () => {
     await page.keyboard.press('Escape');
 
     const candidate = await playwright.request.newContext({ baseURL });
+    const { db, pool } = createDatabase(requireDatabaseUrl('DATABASE_URL'));
     try {
+      const [fixture] = await db.select({ cnic: users.cnic }).from(users)
+        .where(eq(users.email, 'correct@example.invalid'));
+      expect(fixture?.cnic).toBeTruthy();
+      const cnic = fixture?.cnic ?? '';
       expect((await candidate.post('/api/auth/login', {
-        headers: { origin: String(baseURL) }, data: { email: 'correct@example.invalid', password: 'CandidatePassword123' },
+        headers: { origin: String(baseURL) }, data: { cnic, password: 'CandidatePassword123' },
       })).status()).toBe(200);
       const [staffPdf, userPdf] = await Promise.all([page.request.get(pdfLink!), candidate.get('/api/vouchers/me/pdf')]);
       expect(staffPdf.status()).toBe(200);
@@ -72,14 +80,14 @@ test.describe('isolated seeded workflow', () => {
       await page.getByRole('button', { name: /^Rejected \(1\)$/ }).click();
       await expect(underpaid.getByText('Rejected', { exact: true })).toBeVisible();
       await page.goto('/login');
-      await page.getByLabel('Email').fill('correct@example.invalid');
+      await page.getByLabel('CNIC number').fill(cnic);
       await page.locator('input[name="password"]').fill('CandidatePassword123');
       await page.getByRole('button', { name: 'Log in', exact: true }).click();
       await expect(page.getByText('Payment verified.', { exact: true })).toBeVisible();
       await page.goto('/voucher');
       await expect(page.getByText('Payment verified.', { exact: true })).toBeVisible();
     } finally {
-      await candidate.dispose();
+      await Promise.all([candidate.dispose(), pool.end()]);
     }
   });
 

@@ -22,7 +22,7 @@ export default async function RootLayout({ children }: Readonly<{ children: Reac
     <html lang="en-PK">
       <body>
         <header>
-          {user && <div className="header-session">{user.email} <LogoutLink className="header-logout" /></div>}
+          {user && <div className="header-session">{user.fullName} <LogoutLink className="header-logout" /></div>}
           <div className="gold">{site.agencyName.toUpperCase()}</div>
           <h1>{site.name}</h1>
           <p>{`${site.organisation} (${site.organisationShort}) — ${site.seats} Posts (${site.postRange})`}</p>

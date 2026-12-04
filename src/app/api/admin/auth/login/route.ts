@@ -1,4 +1,4 @@
-import { loginSchema } from '@/features/application/schema/auth';
+import { adminLoginSchema } from '@/features/admin/auth';
 import { loginAdmin } from '@/server/admin-auth/service';
 import { setAdminSession } from '@/server/admin-auth/session';
 import { clientIp } from '@/server/auth/throttle';
@@ -9,4 +9,4 @@ export const POST = withRoute(async ({ request, input }) => {
   await setAdminSession(account, mustChange);
   const { id, email, fullName, isSuper } = account;
   return Response.json({ admin: { id, email, fullName, isSuper, mustChange } });
-}, { auth: 'public', mutating: true, schema: loginSchema });
+}, { auth: 'public', mutating: true, schema: adminLoginSchema });

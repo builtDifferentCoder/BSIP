@@ -1,7 +1,7 @@
 import type { EligibilityConfig } from '../config';
 import { postFor, postKeys, type PostKey } from '../data/posts';
 import type { DraftValues } from '../schema/draft';
-import { cnicFormat, mobileFormat } from '../schema/common';
+import { mobileFormat } from '../schema/common';
 import { composePermanentAddress } from './address';
 import { ageParts, ageText } from './age';
 import { licenceDateIssues, licenceMismatchMessages, otherQualificationValue, visibleBlocks } from './derive';
@@ -27,10 +27,6 @@ function checkPersonal(personal: DraftValues['personal'], config: EligibilityCon
   checks.require(personal?.fullName, 'personal.fullName', 'Full name');
   checks.require(personal?.fatherName, 'personal.fatherName', 'Father / husband name');
   checks.require(personal?.dateOfBirth, 'personal.dateOfBirth', 'Date of birth');
-  checks.require(personal?.cnic, 'personal.cnic', 'CNIC number');
-  if (personal?.cnic && !cnicFormat.test(personal.cnic)) {
-    checks.fail('personal.cnic', 'CNIC must be exactly 13 digits (no dashes).');
-  }
   checks.require(personal?.mobile, 'personal.mobile', 'Mobile number');
   if (personal?.mobile && !mobileFormat.test(personal.mobile)) {
     checks.fail('personal.mobile', 'Mobile number must be 11 digits starting with 03.');

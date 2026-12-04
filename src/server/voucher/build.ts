@@ -1,3 +1,4 @@
+import { formatCnic } from '@/features/application/schema/cnic';
 import 'server-only';
 import { formatMoney, site } from '@/config/site';
 import { postFor } from '@/features/application/data/posts';
@@ -24,10 +25,6 @@ export function formatPortalTimestamp(date: Date) {
   return timestamp.format(date);
 }
 
-export function formatCnic(cnic: string | null) {
-  if (!cnic) return '';
-  return cnic.trim().replace(/^(\d{5})(\d{7})(\d)$/, '$1-$2-$3');
-}
 
 function field(label: string, value: string | null) {
   return { label, value: value?.trim().replace(/\s+/g, ' ') || '' };

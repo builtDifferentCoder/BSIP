@@ -3,12 +3,12 @@
 import { useRouter } from 'next/navigation';
 import { useState, type FormEvent } from 'react';
 import { Button, Card, Result } from '@/components/ui';
-import { loginSchema } from '@/features/application/schema/auth';
+import { adminLoginSchema } from '@/features/admin/auth';
 import { adminCreateSchema, adminPasswordSchema } from './auth';
 
 const forms = {
   login: {
-    title: 'Admin login', action: '/api/admin/auth/login', schema: loginSchema, button: 'Log in', success: '',
+    title: 'Admin login', action: '/api/admin/auth/login', schema: adminLoginSchema, button: 'Log in', success: '',
     fields: [['email', 'Email', 'email', 'username'], ['password', 'Password', 'password', 'current-password']],
   },
   admin: {

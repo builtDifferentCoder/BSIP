@@ -41,3 +41,4 @@ These decisions are accepted for the indicated phase. Record any new dependency 
 | 035 | PGlite as test tooling | Exercise migrations and administrative SQL in isolated PostgreSQL without a shared Neon database. |
 | 036 | Axe Playwright integration | Run the admin accessibility checks against the rendered Chrome pages and open dialogs. |
 | 037 | Allow simultaneous technical licence categories | The December 2026 client revision reverses B1/B2 exclusion. Check each technical post against the held categories and retain separate evidence per licence. |
+| 038 | Candidate authentication uses CNIC | BASIP identifies candidates by CNIC. Keep a unique email for contact and future password recovery. Staff authentication continues to use email. |

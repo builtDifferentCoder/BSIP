@@ -10,7 +10,8 @@ import { postKeys } from '../data/posts';
 import { qualificationLevels } from '../data/qualification-levels';
 import { licenceCategories, licenceCategoriesFor, licenceDateIssues, qualificationOptionsFor, qualificationValues } from '../logic/derive';
 import { testCentreChoices } from '../test-centers';
-import { cnicFormat, entry, isoDate, mobileFormat, optionalEntry, optionalNumber } from './common';
+import { entry, isoDate, mobileFormat, optionalEntry, optionalNumber } from './common';
+import { cnicSchema } from './cnic';
 import { fileRefSchema } from './file-ref';
 
 const genders = ['Male', 'Female', 'Transgender'] as const;
@@ -44,7 +45,7 @@ export function draftSchema(config: ApplicationConfig, savedTestCentre?: string)
   return z.strictObject({
     personal: z.strictObject({
       fullName: company, fatherName: company, dateOfBirth: date,
-      cnic: optionalEntry(z.string().regex(cnicFormat, 'CNIC must be exactly 13 digits (no dashes).')),
+      cnic: optionalEntry(cnicSchema),
       passportNumber: shortText,
       gender: optionalEntry(z.enum(genders)),
       mobile: optionalEntry(z.string().regex(mobileFormat, 'Mobile number must be 11 digits starting with 03.')),

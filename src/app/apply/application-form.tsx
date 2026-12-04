@@ -16,7 +16,7 @@ import { totalFee } from '@/features/application/logic/derive';
 import { focusApplicationField, useApplication } from './use-application';
 import { ApplicationCard, DocumentsCard, PersonalCard, PostsCard } from './application-fields';
 
-export function ApplicationForm({ userId, config }: { userId: string; config: ApplicationConfig }) {
+export function ApplicationForm({ userId, accountCnic, config }: { userId: string; accountCnic: string; config: ApplicationConfig }) {
   const app = useApplication(userId, config);
   const { busy, error, conflict, eligibility, expired, ready, restored, submitted, values } = app;
   const pathname = usePathname();
@@ -113,12 +113,12 @@ export function ApplicationForm({ userId, config }: { userId: string; config: Ap
     </nav>
     <form id="appForm" noValidate onSubmit={(event) => event.preventDefault()}
       onChange={(event) => { if (!(event.target instanceof HTMLInputElement && event.target.id === 'declarationAccepted')) app.invalidate(); }}>
-      {step === 'personal' && <PersonalCard app={app} config={config} />}
+      {step === 'personal' && <PersonalCard app={app} accountCnic={accountCnic} config={config} />}
       {step === 'posts' && <PostsCard app={app} feePerPost={config.feePerPost} />}
       {step === 'requirements' && <PostSpecificCard app={app} config={config} />}
       {step === 'documents' && <DocumentsCard app={app} />}
       {step === 'review' && <ApplicationCard step={5} title="Review, Check Eligibility, Declaration & Submit">
-        <ReviewSummary values={app.reviewValues} follow={follow} />
+        <ReviewSummary values={{ ...app.reviewValues, personal: { ...app.reviewValues.personal, cnic: accountCnic } }} follow={follow} />
         {submitted ? <div className="result ok">
           <h3>Application submitted</h3><a href="/voucher">View voucher</a>
         </div> : <>

@@ -16,6 +16,8 @@ export const voucherNumberSequence = pgSequence('voucher_no_seq');
 export const users = pgTable('users', {
   id: uuid('id').defaultRandom().primaryKey(),
   email: text('email').notNull().unique(),
+  cnic: char('cnic', { length: 13 }).unique(),
+  mobile: char('mobile', { length: 11 }),
   passwordHash: text('password_hash').notNull(),
   fullName: text('full_name').notNull(),
   createdAt: createdAt(),
@@ -23,6 +25,7 @@ export const users = pgTable('users', {
 }, (row) => [
   index('users_created_at_idx').on(row.createdAt),
   index('users_registration_page_idx').on(row.createdAt.desc(), row.id),
+  check('users_cnic_format', sql`${row.cnic} ~ '^[1-7][0-9]{12}$'`),
   check('users_email_normalized', sql`${row.email} = lower(btrim(${row.email})) AND ${row.email} <> ''`),
 ]);
 
@@ -178,13 +181,13 @@ export const applicationEdits = pgTable('application_edits', {
 
 export const loginAttempts = pgTable('login_attempts', {
   id: uuid('id').defaultRandom().primaryKey(),
-  email: text('email').notNull(),
+  cnic: char('cnic', { length: 13 }).notNull(),
   ip: text('ip').notNull(),
   succeeded: boolean('succeeded').notNull(),
   createdAt: createdAt(),
   updatedAt: updatedAt(),
 }, (row) => [
-  index('login_attempts_throttle_idx').on(row.email, row.ip, row.createdAt).where(sql`NOT ${row.succeeded}`),
+  index('login_attempts_throttle_idx').on(row.cnic, row.ip, row.createdAt).where(sql`NOT ${row.succeeded}`),
 ]);
 
 export type User = typeof users.$inferSelect;

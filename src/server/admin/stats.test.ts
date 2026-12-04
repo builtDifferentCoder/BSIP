@@ -12,8 +12,8 @@ it('aggregates 40 candidates with zero rows, multi-post submissions and contiguo
     await migrateTemporaryPostgres(db);
     await db.exec(`
       INSERT INTO admins (email, full_name, password_hash) VALUES ('reviewer@example.invalid', 'Reviewer', 'fixture');
-      INSERT INTO users (email, full_name, password_hash, created_at)
-      SELECT 'stats-' || n || '@example.invalid', 'Candidate ' || n, 'fixture',
+      INSERT INTO users (email, full_name, password_hash, cnic, created_at)
+      SELECT 'stats-' || n || '@example.invalid', 'Candidate ' || n, 'fixture', '35202' || lpad(n::text, 8, '0'),
         CASE WHEN n <= 20 THEN '2030-01-06 18:30Z'::timestamptz ELSE '2030-01-06 19:30Z'::timestamptz END
       FROM generate_series(1, 40) AS series(n);
 

@@ -5,6 +5,7 @@ import { eq } from 'drizzle-orm';
 import { requireDatabaseUrl } from '../../src/lib/env';
 import { createDatabase } from '../../src/server/db/connection';
 import { applications, loginAttempts, users } from '../../src/server/db/schema';
+import { candidateCnic } from '../candidate-cnic';
 import type { DraftValues } from '../../src/features/application/schema/draft';
 import { applicationFixture, fileRef, licenceFixture } from '../../src/features/application/__tests__/fixtures';
 
@@ -17,7 +18,7 @@ const test = base.extend<{ email: string }>({
     try {
       const response = await page.request.post('/api/auth/signup', {
         headers: { Origin: baseURL ?? '' },
-        data: { fullName: 'Application Test', email, password, confirmPassword: password },
+        data: { fullName: 'Application Test', cnic: candidateCnic(email), mobile: '03001234567', email, password, confirmPassword: password },
         timeout: 45_000,
       });
       expect(response.status()).toBe(201);
@@ -33,7 +34,7 @@ const test = base.extend<{ email: string }>({
             userId = account?.id;
           }
           if (userId) await tx.delete(applications).where(eq(applications.userId, userId));
-          await tx.delete(loginAttempts).where(eq(loginAttempts.email, email));
+          await tx.delete(loginAttempts).where(eq(loginAttempts.cnic, candidateCnic(email)));
           if (userId) await tx.delete(users).where(eq(users.id, userId));
         });
       } finally { await pool.end(); }
@@ -54,7 +55,7 @@ async function openApply(page: Page) {
 
 async function login(page: Page, email: string) {
   await page.goto('/login?next=/apply');
-  await page.getByLabel('Email').fill(email);
+  await page.getByLabel('CNIC number').fill(candidateCnic(email));
   await page.getByLabel('Password').fill(password);
   await page.getByRole('button', { name: 'Log in' }).click();
   await expect(page).toHaveURL(/\/apply(?:\/personal)?$/);
@@ -236,7 +237,7 @@ test('session expiry keeps the backup available after the same user logs in agai
   await expect(signIn).toBeVisible();
   await signIn.click();
   await expect(page).toHaveURL(/\/login\?next=/);
-  await page.getByLabel('Email').fill(email);
+  await page.getByLabel('CNIC number').fill(candidateCnic(email));
   await page.getByLabel('Password').fill(password);
   await page.getByRole('button', { name: 'Log in' }).click();
   await expect(nameInput(page)).toHaveValue('Survives session expiry');
@@ -390,7 +391,7 @@ test('a new candidate submits both B1 and B2, a CGPA, and no supporting document
   await nameInput(page).fill('Application Candidate');
   await field(page, 'personal.fatherName').fill('Parent Example');
   await field(page, 'personal.dateOfBirth').fill('2003-06-10');
-  await field(page, 'personal.cnic').fill('1234512345671');
+  await expect(field(page, 'personal.cnic')).toHaveJSProperty('readOnly', true);
   await field(page, 'personal.gender').selectOption('Female');
   await field(page, 'personal.mobile').fill('03001234567');
   await field(page, 'personal.domicile').fill('Lahore');

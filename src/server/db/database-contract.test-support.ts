@@ -31,9 +31,10 @@ export function databaseContract(connect: () => Promise<SqlSession>) {
       }
     }
 
+    let accountNumber = 0;
     async function user(email: string) {
-      const result = await query(`INSERT INTO users(email, full_name, password_hash)
-        VALUES ($1, 'Test Candidate', 'fixture-hash') RETURNING id`, [email]);
+      const result = await query(`INSERT INTO users(email, cnic, full_name, password_hash)
+        VALUES ($1, $2, 'Test Candidate', 'fixture-hash') RETURNING id`, [email, '35203' + String(++accountNumber).padStart(8, '0')]);
       return String(result.rows[0].id);
     }
 
@@ -77,7 +78,7 @@ export function databaseContract(connect: () => Promise<SqlSession>) {
       await application(owner);
       await fails('INSERT INTO applications(user_id) VALUES ($1)', '23505', [owner]);
       await fails('DELETE FROM users WHERE id = $1', /^(23001|23503)$/, [owner]);
-      await fails(`INSERT INTO users(email, full_name, password_hash) VALUES ('UPPER@example.invalid', 'Test', 'hash')`, '23514');
+      await fails(`INSERT INTO users(email, cnic, full_name, password_hash) VALUES ('UPPER@example.invalid', '3520399999999', 'Test', 'hash')`, '23514');
     });
 
     it('permits duplicate draft CNICs and rejects a second submission', async () => {
@@ -166,7 +167,7 @@ export function databaseContract(connect: () => Promise<SqlSession>) {
       await voucher(id, owner, 'TEST-2026-000200');
       await query(`INSERT INTO application_edits(application_id, user_id, changed_paths, "before", "after")
         VALUES ($1, $2, ARRAY['personal.mobile'], '{}', '{}')`, [id, owner]);
-      await query(`INSERT INTO login_attempts(email, ip, succeeded) VALUES ('timestamps@example.invalid', '127.0.0.1', true)`);
+      await query(`INSERT INTO login_attempts(cnic, ip, succeeded) VALUES ('3520399999999', '127.0.0.1', true)`);
       for (const table of ['users', 'applications', 'vouchers', 'application_documents', 'application_edits', 'login_attempts']) {
         const result = await query(`UPDATE ${table} SET updated_at = '2000-01-01T00:00:00Z'
           RETURNING updated_at > '2000-01-01T00:00:00Z'::timestamptz AS refreshed`);

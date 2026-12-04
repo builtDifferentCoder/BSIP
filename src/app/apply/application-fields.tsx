@@ -12,6 +12,7 @@ import { postFor, postKeys, type PostKey } from '@/features/application/data/pos
 import { isLockedPath, valueAtPath } from '@/features/application/locked-fields';
 import { ageParts, ageText } from '@/features/application/logic/age';
 import { totalFee } from '@/features/application/logic/derive';
+import { formatCnic } from '@/features/application/schema/cnic';
 import type { DraftValues } from '@/features/application/schema/draft';
 import type { FileRef } from '@/features/application/schema/file-ref';
 import { testCentreGroups, testCentreLabel } from '@/features/application/test-centers';
@@ -100,7 +101,7 @@ export function FileField({ app, path, label, required, multiple, photo, bare, c
     }} />;
 }
 
-export function PersonalCard({ app, config }: { app: ApplicationUI; config: ApplicationConfig }) {
+export function PersonalCard({ app, accountCnic, config }: { app: ApplicationUI; accountCnic: string; config: ApplicationConfig }) {
   const address = app.values.personal?.address;
   const province = address?.province;
   const age = ageParts(app.values.personal?.dateOfBirth, config);
@@ -117,8 +118,11 @@ export function PersonalCard({ app, config }: { app: ApplicationUI; config: Appl
       </div>
     </div>
     <div className="row2">
-      <InputField app={app} path="personal.cnic" label="CNIC number (13 digits, without dashes)"
-        inputMode="numeric" maxLength={13} placeholder="3520212345678" required />
+      <div>
+        <label htmlFor="personal.cnic">CNIC number</label>
+        <input id="personal.cnic" value={formatCnic(accountCnic)} readOnly aria-describedby="account-cnic-note" />
+        <span className="muted" id="account-cnic-note">From your account</span>
+      </div>
       <InputField app={app} path="personal.passportNumber" label="Passport number (optional)" placeholder="e.g. AB1234567" />
     </div>
     <div className="row2">

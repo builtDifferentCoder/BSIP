@@ -140,16 +140,16 @@ describe('normalization', () => {
 describe('authentication and receipt payloads', () => {
   it('normalizes identity while matching the original password exactly', () => {
     const payload = {
-      email: ' Candidate@EXAMPLE.invalid ', fullName: ' Candidate Name ',
+      cnic: '35202-1234567-1', mobile: '03001234567', email: ' Candidate@EXAMPLE.invalid ', fullName: ' Candidate Name ',
       password: 'Passphrase 123 ', confirmPassword: 'Passphrase 123 ',
     };
     expect(signupSchema.parse(payload)).toMatchObject({
-      fullName: 'Candidate Name', email: 'candidate@example.invalid', password: payload.password,
+      fullName: 'Candidate Name', cnic: '3520212345671', mobile: '03001234567', email: 'candidate@example.invalid', password: payload.password,
     });
     expect(signupSchema.safeParse({ ...payload, role: 'admin' }).success).toBe(false);
     expect(signupSchema.safeParse({ ...payload, confirmPassword: payload.password.trim() }).success).toBe(false);
-    expect(loginSchema.safeParse({ email: payload.email, password: '' }).success).toBe(false);
-    expect(loginSchema.safeParse({ email: payload.email, password: 'é'.repeat(37) }).success).toBe(false);
+    expect(loginSchema.safeParse({ cnic: payload.cnic, password: '' }).success).toBe(false);
+    expect(loginSchema.safeParse({ cnic: payload.cnic, password: 'é'.repeat(37) }).success).toBe(false);
   });
 
   it('checks receipt reference, issued dates, channel, amount, format and size', () => {

@@ -76,9 +76,9 @@ footer { text-align: center; font-size: 12px; color: #666; margin-top: 18px; }
 - The application renders five numbered cards on separate routes. Use a muted progress row, bold navy and gold underline for the current step, and tick marks for completed steps. Review groups use the sample's requirement boxes.
 - The Technical Qualification section uses the revised fields in [the form specification](form-spec.md#technical-qualification). Use the sample's labels, inputs, file box and two-column date row. Show the duration beneath the dates in the sample's muted text style.
 - Save actions use the sample’s navy full-width button and a muted status line. Use the sample’s disabled controls and muted text for locked fields.
-- The signed-in header adds the user’s email and a gold “Log out” link at the top right in a 13px line. On phones this sits above the agency line, right-aligned. Use an accessible native dialog with a sample card and result box for the unsaved-changes confirmation.
+- The signed-in header adds the user’s full name and a gold “Log out” link at the top right in a 13px line. On phones this sits above the agency line, right-aligned. Use an accessible native dialog with a sample card and result box for the unsaved-changes confirmation.
 - The voucher preview and receipt use the sample card, table, button, file box and result styles. The preview and PDF use the same section order and split long post lists into two columns. The A4 PDF includes a candidate copy and a bank copy.
-- For Log in and Create account, center one reference card with `max-width: 420px`. Use a card `h2`, sample labels and inputs, a full-width navy action, and a muted account link.
+- For Log in and Create account, center one reference card with `max-width: 420px`. Use a card `h2`, sample labels and inputs, a full-width navy action, and a muted account link. Candidate signup places CNIC and mobile number between full name and email. Candidate login uses the CNIC field and password. Show the read-only, formatted CNIC with the sample’s muted note in Personal Information.
 - The reference's `#captionBar` is permanently hidden and has no portal element.
 
 ## Accessibility

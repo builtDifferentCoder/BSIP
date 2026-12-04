@@ -9,7 +9,6 @@ Match the source evaluation order and item wording. Use the configured ages, ref
    - Missing full name → INCOMPLETE “Full name”.
    - Missing father/husband name → INCOMPLETE “Father / husband name”.
    - Missing date of birth → INCOMPLETE “Date of birth”.
-   - Missing CNIC → INCOMPLETE “CNIC number”. Otherwise, if it fails `^\d{13}$` → FAIL “CNIC must be exactly 13 digits (no dashes).”
    - Missing mobile → INCOMPLETE “Mobile number”. Otherwise, if it fails `^03\d{9}$` → FAIL “Mobile number must be 11 digits starting with 03.”
    - Missing permanent address, tehsil, city, district or temporary address → one INCOMPLETE item per field, respectively “House no. (postal address)”, “Tehsil / suburb”, “City”, “District”.
    - City Other without specified text → INCOMPLETE “Please specify your city”.

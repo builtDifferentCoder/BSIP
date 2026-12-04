@@ -34,3 +34,15 @@
 - Confirm city lists with client.
 - Confirm the headquarters labels for the seven Karachi metropolitan districts, Jamshoro (the Sindh project report names Jamshoro and several district offices are in Kotri), and whether to label Taunsa as Taunsa Sharif.
 - The old unqualified Karachi centre label does not identify one of seven districts. Keep it on submitted records and ask affected draft applicants to select a centre.
+
+## Development accounts awaiting a CNIC
+
+Migration 0009 assigned CNICs to three of six candidate accounts. The following accounts still need NTAS to verify a unique, valid CNIC before login can be enabled.
+
+| Account ID | Saved application |
+|---|---|
+| `7da3de50-816e-4178-96dd-9ed584e2542e` | No application |
+| `9184c7e9-2be5-4a91-9bb5-c19a5daaefb8` | Draft |
+| `c9abfbc8-5e96-4911-ba93-13b98e7f15fe` | Draft |
+
+Migration 0010 copied a valid mobile number to five of the six development accounts. A missing legacy mobile number does not block login.

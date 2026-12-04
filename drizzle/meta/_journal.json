@@ -64,6 +64,20 @@
       "when": 1796319191726,
       "tag": "0008_remove_academic_document_locks",
       "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "7",
+      "when": 1796407530930,
+      "tag": "0009_candidate_cnic",
+      "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "7",
+      "when": 1796407787650,
+      "tag": "0010_candidate_mobile",
+      "breakpoints": true
     }
   ]
 }

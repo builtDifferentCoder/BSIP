@@ -9,5 +9,5 @@ export default async function ApplyLayout({ children }: { children: React.ReactN
   if (!site.applicationsOpen) {
     return <Card><h2>Applications closed</h2><Result tone="warn">Applications are currently closed.</Result></Card>;
   }
-  return <><ApplicationForm userId={user.id} config={applicationSettings()} />{children}</>;
+  return <><ApplicationForm userId={user.id} accountCnic={user.cnic} config={applicationSettings()} />{children}</>;
 }

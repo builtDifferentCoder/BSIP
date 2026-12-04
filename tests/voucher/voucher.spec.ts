@@ -1,7 +1,8 @@
-import { randomInt, randomUUID } from 'node:crypto';
+import { randomUUID } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 import { expect as browserExpect, test, type APIRequestContext } from '@playwright/test';
 import { and, eq } from 'drizzle-orm';
+import { candidateCnic } from '../candidate-cnic';
 import { applicationFixture } from '../../src/features/application/__tests__/fixtures';
 import { publicEnv, requireDatabaseUrl } from '../../src/lib/env';
 import { createDatabase } from '../../src/server/db/connection';
@@ -12,15 +13,17 @@ const expect = browserExpect.configure({ timeout: 25_000 });
 
 async function signup(request: APIRequestContext, origin: string) {
   const password = 'CandidateFixture123';
+  const email = 'voucher-browser-' + randomUUID() + '@example.invalid';
+  const cnic = candidateCnic(email);
   const response = await request.post('/api/auth/signup', {
     headers: { Origin: origin }, data: {
-      fullName: 'Voucher Test Candidate', email: 'voucher-browser-' + randomUUID() + '@example.invalid',
+      fullName: 'Voucher Test Candidate', email, cnic, mobile: '03001234567',
       password, confirmPassword: password,
     },
   });
   expect(response.status()).toBe(201);
   const { user } = await response.json() as { user: { id: string } };
-  return user.id;
+  return { id: user.id, cnic };
 }
 
 test('application submission opens the private voucher, downloads the PDF and shows a receipt awaiting verification', async (
@@ -33,13 +36,13 @@ test('application submission opens the private voucher, downloads the PDF and sh
   const accounts: string[] = [];
   try {
     expect((await request.get(api + '/pdf')).status()).toBe(401);
-    const userId = await signup(page.request, origin);
+    const { id: userId, cnic } = await signup(page.request, origin);
     accounts.push(userId);
     const otherUser = await signup(guest, origin);
-    accounts.push(otherUser);
+    accounts.push(otherUser.id);
 
     await page.goto('/dashboard');
-    await expect(page.getByText('Voucher Test Candidate')).toBeVisible();
+    await expect(page.locator('main').getByText('Voucher Test Candidate')).toBeVisible();
     await expect(page.getByText('Not started')).toBeVisible();
     await expect(page.getByRole('link', { name: 'Start application' })).toBeVisible();
     await page.goto('/voucher');
@@ -51,7 +54,6 @@ test('application submission opens the private voucher, downloads the PDF and sh
     const voucherNo = 'TEST-' + randomUUID();
     const feePerPost = publicEnv.NEXT_PUBLIC_FEE_PER_POST;
     const amount = feePerPost * values.posts!.length;
-    const cnic = '99999' + randomInt(10000000, 99999999);
     values.personal!.cnic = cnic;
     const now = new Date();
     const paidOn = new Intl.DateTimeFormat('en-CA', {

@@ -1,3 +1,4 @@
+import { compactCnic } from '@/features/application/schema/cnic';
 import 'server-only';
 import { and, asc, desc, eq, ilike, isNull, or, sql, type SQL } from 'drizzle-orm';
 import { escapeSearch, receiptChecks, type ApplicantQuery } from '@/features/admin/applicants';
@@ -17,7 +18,7 @@ import { applicantStatus, overallApplicantStatus } from './applicant-status';
 
 const ownedVoucher = and(eq(vouchers.applicationId, applications.id), eq(vouchers.userId, users.id));
 const fullName = sql<string>`coalesce(${applications.fullName}, nullif(${applications.data}#>>'{personal,fullName}', ''), ${users.fullName})`;
-const cnic = sql<string | null>`coalesce(${applications.cnic}::text, ${applications.data}#>>'{personal,cnic}')`;
+const cnic = sql<string | null>`coalesce(${users.cnic}::text, ${applications.cnic}::text, ${applications.data}#>>'{personal,cnic}')`;
 const testCentre = sql<string | null>`coalesce(${applications.testCentre}, ${applications.data}->>'testCenter')`;
 const province = sql<string | null>`coalesce(${applications.province}, ${applications.data}#>>'{personal,address,province}')`;
 const posts = sql`coalesce(${applications.posts}, ARRAY(
@@ -51,6 +52,8 @@ function tabCounts(status: SQL | SQL.Aliased) {
 
 export function applicantListQuery(db: Pick<Database, '$with' | 'select' | 'with'>, query: ApplicantQuery) {
   const search = query.q ? escapeSearch(query.q) : undefined;
+  const digits = query.q ? compactCnic(query.q) : '';
+  const cnicSearch = /^\d+$/.test(digits) ? escapeSearch(digits) : undefined;
   const hasFilters = Boolean(search || query.post || query.centre || query.province);
   const base = db.$with('matching_applicants').as(db.select({
     userId: sql<string>`${users.id}`.as('applicant_user_id'), email: users.email, registeredAt: users.createdAt,
@@ -61,7 +64,8 @@ export function applicantListQuery(db: Pick<Database, '$with' | 'select' | 'with
     receiptSubmittedAt: vouchers.receiptSubmittedAt, voucherStatus: applicantStatus.as('voucher_status'),
   }).from(users).leftJoin(applications, eq(applications.userId, users.id))
     .leftJoin(vouchers, ownedVoucher).where(and(
-      search ? or(ilike(fullName, search), ilike(users.email, search), ilike(cnic, search),
+      search ? or(ilike(fullName, search), ilike(users.email, search), cnicSearch ? or(ilike(sql`${users.cnic}::text`, cnicSearch),
+          ilike(sql`regexp_replace(coalesce(${applications.cnic}::text, ${applications.data}#>>'{personal,cnic}'), '[[:space:]-]', '', 'g')`, cnicSearch)) : undefined,
         ilike(vouchers.voucherNo, search), ilike(sql`${applications.id}::text`, search)) : undefined,
       query.post ? sql`${posts} @> ARRAY[${query.post}]::text[]` : undefined,
       query.centre ? eq(testCentre, query.centre) : undefined,

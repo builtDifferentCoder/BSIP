@@ -39,7 +39,7 @@ async function isolated(check: (tx: Transaction) => Promise<void>) {
 
 async function createUser(tx: Transaction) {
   const [user] = await tx.insert(users).values({
-    email: `app-test-${randomUUID()}@example.invalid`, fullName: 'Example Candidate', passwordHash: 'fixture',
+    email: `app-test-${randomUUID()}@example.invalid`, cnic: '35202' + randomInt(10_000_000, 100_000_000), fullName: 'Example Candidate', passwordHash: 'fixture',
   }).returning();
   return user.id;
 }
@@ -159,7 +159,6 @@ it('rejects invalid eligibility and files, trusts server fees, issues one vouche
       changedPaths: ['personal.mobile'], before: { 'personal.mobile': '03001234567' }, after: { 'personal.mobile': '03021234567' },
     });
     for (const patch of [
-      { personal: { cnic: 'different' } },
       { personal: { photo: { ...photo, publicId: `basip/${owner}/another-file` } } },
       { posts: ['driver', 'tech-supt'] },
     ]) await expect(service.updateSubmitted(owner, { values: patch })).rejects.toMatchObject({ status: 403, code: 'LOCKED_FIELD' });
@@ -182,10 +181,17 @@ it('rejects invalid eligibility and files, trusts server fees, issues one vouche
     await expect(tx.transaction((nested) => nested.update(applications).set({ cnic: '9999999999999' })
       .where(eq(applications.id, voucher.applicationId)))).rejects.toThrow();
 
-    const duplicate = fixture(stranger, 'tech-driver');
-    duplicate.personal!.cnic = values.personal!.cnic;
-    await expect(service.submit(stranger, { values: duplicate })).rejects.toMatchObject({ code: 'CNIC_ALREADY_SUBMITTED' });
-    expect((await service.getMine(stranger)).application).toBeNull();
+    const [account] = await tx.select({ cnic: users.cnic }).from(users).where(eq(users.id, owner));
+    const submitted = (await service.getMine(owner)).application;
+    expect(submitted?.cnic).toBe(account.cnic);
+    expect(submitted?.data.personal).toMatchObject({ cnic: account.cnic });
+    const patched = await service.updateSubmitted(owner, { values: { personal: { cnic: 'different', mobile: '03021234569' } } });
+    expect(patched.application?.cnic).toBe(account.cnic);
+    expect(patched.application?.data.personal).toMatchObject({ cnic: account.cnic, mobile: '03021234569' });
+    const draft = await service.saveDraft(stranger, { version: null, values: { personal: { cnic: account.cnic } } });
+    const [secondAccount] = await tx.select({ cnic: users.cnic }).from(users).where(eq(users.id, stranger));
+    expect(draft.application?.cnic).toBe(secondAccount.cnic);
+    expect(draft.application?.data.personal).toMatchObject({ cnic: secondAccount.cnic });
     await expect(service.issueUpload(owner, { fieldPath: 'personal.photo', fileName: 'photo.jpg',
       fileType: 'image/jpeg', bytes: 500 })).rejects.toMatchObject({ status: 403, code: 'LOCKED_FIELD' });
   });

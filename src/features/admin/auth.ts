@@ -1,13 +1,15 @@
 import { z } from 'zod';
-import { loginSchema } from '@/features/application/schema/auth';
+import { emailSchema, loginSchema } from '@/features/application/schema/auth';
 import { safeNext } from '@/features/auth/redirect';
+
+export const adminLoginSchema = z.strictObject({ email: emailSchema, password: loginSchema.shape.password });
 
 const password = loginSchema.shape.password.refine(
   (value) => value.length >= 10 && /[A-Za-z]/.test(value) && /\d/.test(value),
   'Use at least 10 characters including a letter and a number.',
 );
 export const adminCreateSchema = z.strictObject({
-  fullName: z.string().trim().min(3).max(120), email: loginSchema.shape.email,
+  fullName: z.string().trim().min(3).max(120), email: emailSchema,
   password, confirmPassword: loginSchema.shape.password,
 }).refine((value) => value.password === value.confirmPassword, {
   path: ['confirmPassword'], message: 'Enter the same password in both fields.',

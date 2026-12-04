@@ -4,6 +4,12 @@ The application has five pages under /apply/[step]. Read [Eligibility rules](eli
 
 ## Client change log — 2026-12-04
 
+### 2026-12-04: CNIC login
+
+- Signup collects full name, CNIC number, mobile number, email, password and password confirmation, in that order. Candidates log in with CNIC and password. Admins continue to log in with email and password.
+- Show the account CNIC in Personal Information with “From your account”. Keep it read-only at every stage and show it with dashes in Review and on the voucher.
+- Save, submit and update use the account CNIC for the form data and extracted application column.
+
 - Personal Information keeps the required locked passport-size photograph and removes the CNIC front, CNIC back and domicile scan uploads. The CNIC number and Domicile fields remain.
 - Postal address collects permanent address, tehsil, province, province-filtered city and district, domicile and temporary address. The same-address checkbox copies and continuously recomputes the permanent address on the client and server. The postal address stays editable after submission.
 - Preferred test centre moves to Posts Applied For. Offer district headquarters in Punjab and Sindh plus Islamabad, filtered by configured provinces. Store a stable centre ID and lock it on submission. Admin statistics show the top 15, province totals and a full table with zero counts.
@@ -34,7 +40,7 @@ City and district detail fields appear when their corresponding selection is Oth
 | Passport-size photograph | File | Required. Images only (`.jpg,.jpeg,.png`). |
 | Father / husband name (as per CNIC) | Text | Required |
 | Date of birth (DD/MM/YYYY) | Date | Required. The stored value is a date in YYYY-MM-DD. |
-| CNIC number (13 digits, without dashes) | Text with numeric keypad, maximum 13 characters | Required. Exactly 13 digits. |
+| CNIC number | Read-only text showing the account CNIC with dashes | Comes from the signed-in account. |
 | Passport number (optional) | Text | Optional |
 | Gender | Select with a blank initial choice, then Male, Female, Transgender | Required |
 | Mobile number | Telephone input with numeric keypad, maximum 11 characters | Required. Exactly 11 digits starting with 03. |

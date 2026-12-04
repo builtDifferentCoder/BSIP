@@ -1,6 +1,7 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { buttonClass, Card, Result } from '@/components/ui';
+import { maskCnic } from '@/features/application/schema/cnic';
 import { formatMoney } from '@/config/site';
 import { voucherStatuses } from '@/features/voucher/presentation';
 import { requirePageUser } from '@/server/auth/session';
@@ -20,7 +21,7 @@ export default async function Dashboard() {
   return <>
     <Card>
       <h2>Dashboard</h2>
-      <p>{user.fullName}</p>
+      <p>{user.fullName}<br /><span className="muted">{maskCnic(user.cnic)}</span></p>
       <h3>Application</h3>
       <p>{state}</p>
       <Link href="/apply" className={buttonClass()}>

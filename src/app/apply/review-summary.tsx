@@ -1,5 +1,6 @@
 import type { MouseEvent, ReactNode } from 'react';
 import { postFor, postKeys, type PostKey } from '@/features/application/data/posts';
+import { formatCnic } from '@/features/application/schema/cnic';
 import type { DraftValues } from '@/features/application/schema/draft';
 import { applicationStepPath, editableSteps, stepFields, stepTitles, type ApplicationStep } from '@/features/application/steps';
 import { testCentreLabel } from '@/features/application/test-centers';
@@ -21,6 +22,7 @@ function labelFor(key: string) {
 
 function summary(key: string, value: unknown): ReactNode {
   if (value == null || value === '') return null;
+  if (key === 'cnic' && typeof value === 'string') return formatCnic(value);
   if (key === 'testCenter' && typeof value === 'string') return testCentreLabel(value);
   if (key === 'posts' && Array.isArray(value)) {
     return value.filter((post): post is PostKey => postKeys.some((choice) => choice === post)).map((post) => postFor(post).label).join(', ');

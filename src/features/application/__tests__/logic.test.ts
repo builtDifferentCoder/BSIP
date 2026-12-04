@@ -126,7 +126,7 @@ describe('eligibility outcomes and field paths', () => {
 
   it('orders missing identity, documents, and signs an invalid identity as a fail', () => {
     const result = checkEligibility({ posts: ['driver'], personal: {
-      fullName: ' ', address: { district: 'Other' }, mobile: '10000000000', cnic: '123',
+      fullName: ' ', address: { district: 'Other' }, mobile: '10000000000',
     } }, config);
     expect(result.status).toBe('incomplete');
     expect(result.incomplete.map((item) => item.path)).toEqual([
@@ -136,7 +136,7 @@ describe('eligibility outcomes and field paths', () => {
       'driving.licenceType', 'driving.front', 'driving.back', 'personal.photo',
       'testCenter',
     ]);
-    expect(result.fails.map((item) => item.path)).toEqual(['personal.cnic', 'personal.mobile']);
+    expect(result.fails.map((item) => item.path)).toEqual(['personal.mobile']);
   });
 
   it('leaves None advisory and still requires technical experience', () => {

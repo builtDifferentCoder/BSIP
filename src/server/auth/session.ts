@@ -10,6 +10,8 @@ import { users } from '../db/schema';
 import { RouteError } from './errors';
 import { signSessionToken, verifySessionToken } from './jwt';
 
+type CandidateSession = SessionUser & { cnic: string };
+
 const cookieOptions = () => ({ httpOnly: true, secure: secureAuthCookie(), sameSite: 'lax' as const, path: '/' });
 
 export async function setSessionCookie(user: SessionUser, settings = loadAuthEnv()) {
@@ -21,16 +23,16 @@ export async function clearSessionCookie() {
   (await cookies()).set(authCookieName(), '', { ...cookieOptions(), maxAge: 0 });
 }
 
-export const getSession = cache(async (): Promise<SessionUser | null> => {
+export const getSession = cache(async (): Promise<CandidateSession | null> => {
   const token = (await cookies()).get(authCookieName())?.value;
   if (!token) return null;
   const verified = await verifySessionToken(token);
   if (!verified) return null;
 
   const { db } = await import('../db/client');
-  const [user] = await db.select({ id: users.id, email: users.email, fullName: users.fullName })
+  const [user] = await db.select({ id: users.id, email: users.email, fullName: users.fullName, cnic: users.cnic })
     .from(users).where(eq(users.id, verified.sub)).limit(1);
-  return user ? { ...user, role: 'user' } : null;
+  return user?.cnic ? { ...user, cnic: user.cnic, role: 'user' } : null;
 });
 
 export async function requireUser() {

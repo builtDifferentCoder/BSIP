@@ -12,7 +12,7 @@ Database names use snake_case. TypeScript uses camelCase. Times use timestamp wi
 
 | Table | Columns and constraints |
 |---|---|
-| `users` | `id` UUID primary key. `email` text unique, stored trimmed and lowercased. `password_hash`, `full_name` text. `created_at`, `updated_at`. |
+| `users` | `id` UUID primary key. `cnic` char(13) unique. `email` text unique for contact, stored trimmed and lowercased. `mobile` char(11) for contact. `password_hash`, `full_name` text. `created_at`, `updated_at`. |
 | `admins` | Separate staff identity table with UUID primary key, normalized unique email, full name, password hash, super admin label, creator FK, timestamps and last login. |
 | `admin_login_attempts` | Independent login throttle records. |
 | `admin_audit_log` | Admin FK, action, target type and ID, JSON metadata, IP, creation time. |
@@ -21,7 +21,7 @@ Database names use snake_case. TypeScript uses camelCase. Times use timestamp wi
 | `vouchers` | `id` UUID primary key. `voucher_no` text unique. `application_id` UUID unique FK to `applications`. `user_id` FK to `users`. `status` enum `voucher_status('pending','unverified','verified','rejected')`, default `pending`. `amount`, `fee_per_post` int. `posts` text[] snapshot. `bank_snapshot` JSONB with bank name, account title, account number, IBAN, branch and branch code. `issued_at`, `due_date`, `receipt_public_id`, `receipt_url`, `receipt_format`, `transaction_ref` (unique when non-null), `paid_amount` int, `paid_on` date, `payment_channel`, `receipt_submitted_at`, `verified_at`, `verified_by` FK to `admins`, `created_at`, `updated_at`. |
 | `application_edits` | `id` primary key. `application_id` FK to `applications`, `user_id` FK to `users`, `changed_paths` text[], `before` and `after` JSONB for the changed paths, and `created_at`. |
 | `pending_asset_deletions` | Stores the owner, public ID, resource and delivery types, and creation time for files removed by a committed application write. |
-| `login_attempts` | `id` primary key. `email`, `ip`, `succeeded` bool, `created_at`. Count failed attempts using the normalized email and incoming IP. |
+| `login_attempts` | `id` primary key. `cnic`, `ip`, `succeeded` bool, `created_at`. Count failed attempts using the normalized CNIC and incoming IP. |
 
 Use the Postgres `voucher_no_seq` sequence, formatting the prefix, issue year and padded sequence as `{VOUCHER_PREFIX}{YYYY}-{6-digit zero-padded sequence}`. Example `BASIP-VCH-2026-000042`. Compute and snapshot the posts, fee and bank details from trusted server data at issuance. Issue the voucher in the same transaction that submits the application. Check the version when saving a draft. Lock submission so concurrent submissions cannot issue multiple vouchers. After submission, compare locked paths and put any submitted edit and its audit row in the same transaction.
 
@@ -50,7 +50,7 @@ The shared list in `src/features/application/locked-fields.ts` is the code contr
 | Declaration | Declaration acceptance, submission status and time. |
 | Payment | Voucher contents and snapshots. The one-time receipt fields and permitted status transitions follow Section C. Admin verification fields belong to Phase 2. |
 
-Before submission all fields are editable. After submission, passport number, mobile, email, postal address (permanent address, tehsil, province, city, district and temporary address), extra academic rows, experience, investigation experience/courses/additional information, MS Office and Card 4 documents stay editable. The server revalidates edits and reruns eligibility, allowing stored legacy centre labels and missing historical locked training or academic details on migrated submissions. Reject incomplete or ineligible edits; write `application_edits` for successful changes.
+The account CNIC is read-only from the start. Other fields are editable before submission. After submission, passport number, mobile, email, postal address (permanent address, tehsil, province, city, district and temporary address), extra academic rows, experience, investigation experience/courses/additional information, MS Office and Card 4 documents stay editable. The server revalidates edits and reruns eligibility, allowing stored legacy centre labels and missing historical locked training or academic details on migrated submissions. Reject incomplete or ineligible edits; write `application_edits` for successful changes.
 
 In the application trigger, block updates to extracted locked values and reverting `submitted` to `draft`. In the document trigger, reject inserts, edits, moves or deletions involving locked `field_path` rows once the parent is submitted. Save the required documents before flipping the application to `submitted` in the same transaction. Keep the SQL path list synchronized with the shared list. In the voucher trigger, protect issued values, including amount, posts, due date and bank details. Record the receipt fields only in the transition to `unverified`. Verification records the time and an admin user in the transition to `verified`. All six tables maintain `updated_at` on update.
 
@@ -60,8 +60,8 @@ Use shared Zod schemas for JSON inputs. Errors have the shape `{ error: { code, 
 
 | Method and route | Contract |
 |---|---|
-| `POST /api/auth/signup` | Create a `user` and start a session. Duplicate email returns 409. |
-| `POST /api/auth/login` | Verify credentials, enforce the email/IP throttle and start a session. |
+| `POST /api/auth/signup` | Register full name, CNIC, mobile number, email and password, then start a session. Duplicate CNIC or email returns 409. |
+| `POST /api/auth/login` | Accept `{ cnic, password }`, enforce the CNIC/IP throttle and start a session. Invalid credentials return the same generic message. |
 | `POST /api/auth/logout` | Clear the session cookie. |
 | `GET /api/auth/me` | Read the current session and user. |
 | `GET /api/application` | Return the current user's application or null, its documents with short-lived signed URLs, and its voucher. |
@@ -79,9 +79,9 @@ Application write requests send `{ values, version }`. Draft saves require `vers
 
 - Issue the JWT only in an httpOnly cookie with Secure in production, SameSite=Lax and Path=/, using the configured name and lifetime. Keep the JWT out of browser storage and response bodies. Load the current candidate from the DB during session validation.
 - Use the shared route wrapper for authorization policy, validation, formatting errors and the Origin check. Every protected route or service verifies the session. The Next.js proxy is the first gate. Enforce the `NEXT_PUBLIC_APP_URL` origin on every mutating route.
-- Scope reads and writes to the session user. Request bodies never select the acting user or application. Recompute fee, eligibility, application state and voucher state on the server. Sign-up creates a candidate. The idempotent seed and authenticated admin management create staff accounts.
-- Throttle login per normalized email and IP. Record all attempts. Return generic credential errors and omit stack traces and secrets from responses.
-- Serialize login checks and attempt recording using a transaction-scoped lock for the email and IP pair. On Vercel, use the platform's client IP header. At a direct local origin, use the local bucket.
+- Scope reads and writes to the session user. Request bodies never select the acting user or application. Recompute fee, eligibility, application state and voucher state on the server. Replace any submitted form CNIC with the verified account CNIC on every application write. Keep CNIC out of JWT claims. Sign-up creates a candidate. The idempotent seed and authenticated admin management create staff accounts.
+- Throttle candidate login per normalized CNIC and IP. Staff login still uses the email and IP. Record all attempts. Return generic credential errors and omit stack traces and secrets from responses.
+- Serialize login checks and attempt recording using a transaction-scoped lock for the login identifier and IP pair. On Vercel, use the platform's client IP header. At a direct local origin, use the local bucket.
 - Require every Cloudinary public ID to be scoped under `{CLOUDINARY_UPLOAD_FOLDER}/{userId}/`. Verify ownership prefix, existence, resource/delivery type, bytes and format with the Cloudinary Admin API. Use authenticated delivery and expiring signed URLs. Treat stored `secure_url` as metadata and generate a short-lived link for each viewing response.
 
 ## G. Direct uploads
@@ -143,3 +143,7 @@ GET /api/admin/stats returns one aggregate result and applies a 60-second cache.
 Submitted documents retired by the December revision remain in the database and appear under Older documents in the admin modal. The migration removes retired draft documents and queues deletion of their Cloudinary assets after commit. The test-centre chart shows the top 15, province totals and a full table sorted by count including zero-count centres.
 
 Run the saved-form conversion with `node --conditions=react-server --import tsx scripts/migrate-form-2026-12-04.ts --dry-run` against the development database. The explicitly enabled `--apply` mode updates compatible centre IDs and stored certificate paths in one transaction, preserves older submitted documents, and queues retired draft assets for deletion after commit. Production apply is disabled.
+
+Migration 0009 backfills account CNICs from saved applications, including drafts. A unique submitted owner takes precedence over duplicate drafts. CNIC stays nullable where legacy accounts cannot be matched. Accounts without a CNIC cannot sign in. Candidate attempt records linked to an account are converted to its CNIC. Historical attempts without a resolvable account are removed.
+
+Migration 0010 adds candidate mobile numbers. Signup requires an 11-digit mobile number beginning with 03. The migration copies valid numbers from existing applications. Accounts without a recorded mobile number can still sign in.

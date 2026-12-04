@@ -1,3 +1,4 @@
+import { candidateCnic } from '../candidate-cnic';
 import { randomUUID } from 'node:crypto';
 import { expect, test, type APIRequestContext } from '@playwright/test';
 import { adminCookieName, authCookieName, loadAdminSeedEnv } from '../../src/lib/env';
@@ -29,7 +30,7 @@ test('every protected admin route rejects anonymous traffic and candidate cookie
     const email = 'admin-boundary-' + randomUUID() + '@example.invalid';
     const password = 'CandidatePassword123';
     expect((await candidate.post('/api/auth/signup', {
-      headers: { origin }, data: { fullName: 'Candidate Boundary', email, password, confirmPassword: password },
+      headers: { origin }, data: { fullName: 'Candidate Boundary', cnic: candidateCnic(email), mobile: '03001234567', email, password, confirmPassword: password },
     })).status()).toBe(201);
     const token = (await candidate.storageState()).cookies.find((cookie) => cookie.name === authCookieName());
     expect(token).toBeDefined();
@@ -76,7 +77,7 @@ test('admin login, listing, staff creation, password error and independent logou
 
     const email = 'existing-candidate-' + randomUUID() + '@example.invalid';
     expect((await candidate.post('/api/auth/signup', {
-      headers: { origin }, data: { ...admin, email },
+      headers: { origin }, data: { ...admin, email, cnic: candidateCnic(email), mobile: '03001234567' },
     })).status()).toBe(201);
     const duplicate = await send('/api/admin/admins', { ...admin, email });
     expect(duplicate.status()).toBe(409);
