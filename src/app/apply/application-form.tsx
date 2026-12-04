@@ -1,12 +1,17 @@
 'use client';
 
-import type { ReactNode } from 'react';
+import { usePathname } from 'next/navigation';
+import { useEffect, useRef, type MouseEvent } from 'react';
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
 import { formatMoney, site } from '@/config/site';
 import { PostSpecificCard } from '@/features/application/cards/post-specific/post-specific-card';
 import type { ApplicationConfig } from '@/features/application/config';
 import { postFor } from '@/features/application/data/posts';
 import { termsFor } from '@/features/application/data/terms';
+import { readApplicationPreference, writeApplicationPreference } from '@/features/application/local-backup/storage';
+import { applicationSteps, applicationStepPath, parseStep, stepForField, stepTitles, type ApplicationStep } from '@/features/application/steps';
+import { loginPath } from '@/features/auth/redirect';
+import { ReviewSummary } from './review-summary';
 import { totalFee } from '@/features/application/logic/derive';
 import { focusApplicationField, useApplication } from './use-application';
 import { ApplicationCard, DocumentsCard, PersonalCard, PostsCard } from './application-fields';
@@ -14,12 +19,55 @@ import { ApplicationCard, DocumentsCard, PersonalCard, PostsCard } from './appli
 export function ApplicationForm({ userId, config }: { userId: string; config: ApplicationConfig }) {
   const app = useApplication(userId, config);
   const { busy, error, conflict, eligibility, expired, ready, restored, submitted, values } = app;
-  const save = <>
-    <button type="button" onClick={() => app.save()} className="btn btn-navy" disabled={!ready || busy || expired}>
-      {submitted ? 'Update application' : 'Save'}
-    </button>
-    <p className="muted" role="status">{ready ? app.status : 'Loading…'}</p>
-  </>;
+  const pathname = usePathname();
+  const requested = parseStep(pathname.split('/')[2]);
+  const step = requested ?? app.firstIncomplete;
+  const index = applicationSteps.indexOf(step);
+  const firstIncompleteIndex = submitted ? applicationSteps.length : applicationSteps.indexOf(app.firstIncomplete);
+  const initialized = useRef(false);
+  const focusPath = useRef('');
+
+  useEffect(() => {
+    if (!ready) return;
+    if (!initialized.current) {
+      initialized.current = true;
+      const lastStep = restored ? parseStep(readApplicationPreference(userId, 'step')) : undefined;
+      const desired = requested ?? lastStep ?? app.firstIncomplete;
+      const allowed = applicationSteps.indexOf(desired) <= firstIncompleteIndex;
+      const initial = allowed ? desired : app.firstIncomplete;
+      if (requested !== initial) {
+        window.history.replaceState(null, '', applicationStepPath(initial));
+        return;
+      }
+    }
+    try { writeApplicationPreference(userId, 'step', step); } catch {}
+    if (focusPath.current) {
+      const field = focusPath.current;
+      focusPath.current = '';
+      requestAnimationFrame(() => focusApplicationField(field));
+    }
+  }, [app.firstIncomplete, firstIncompleteIndex, ready, requested, restored, step, userId]);
+
+  function navigate(next: ApplicationStep, field?: string) {
+    app.flush();
+    if (next === step && field) {
+      focusApplicationField(field);
+      return;
+    }
+    focusPath.current = field ?? '';
+    window.history.pushState(null, '', applicationStepPath(next));
+    window.scrollTo(0, 0);
+  }
+
+  function follow(event: MouseEvent<HTMLAnchorElement>, next: ApplicationStep, field?: string) {
+    if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
+    event.preventDefault();
+    navigate(next, field);
+  }
+
+  async function advance() {
+    if (step !== 'review' && await app.saveAndContinue(step)) navigate(applicationSteps[index + 1]);
+  }
   const eligible = eligibility?.status === 'eligible' || eligibility?.status === 'eligible_with_warnings';
   const selected = values.posts ?? [];
   const labels = selected.map((post) => postFor(post).label).join('; ');
@@ -27,7 +75,7 @@ export function ApplicationForm({ userId, config }: { userId: string; config: Ap
 
   return <>
     {expired && <div className="result warn" role="alert">
-      Your session has ended. <a href="/login?next=/apply">Log in again to save</a> — your changes are kept on this device.
+      Your session has ended. <a href={loginPath(pathname)}>Log in again to save</a> — your changes are kept on this device.
     </div>}
     {restored && <div className="notebox" role="status">
       We restored changes you had not saved yet.
@@ -42,23 +90,36 @@ export function ApplicationForm({ userId, config }: { userId: string; config: Ap
       <button type="button" className="btn btn-outline" disabled={busy} onClick={() => void app.discardLocal(conflict)}>Load saved version</button>
     </div>}
     {error && <div className="result no" role="alert">{error}</div>}
+    <nav className="apply-progress muted" aria-label="Application progress">
+      <p>Step {index + 1} of {applicationSteps.length} · {stepTitles[step]}</p>
+      <ol>{applicationSteps.map((item, position) => <li key={item}>
+        {item === step ? <span aria-current="step">{stepTitles[item]}</span> :
+          ready && position <= firstIncompleteIndex ?
+            <a href={applicationStepPath(item)} onClick={(event) => follow(event, item)}>
+              {position < firstIncompleteIndex && <span aria-label="Completed">✓ </span>}{stepTitles[item]}
+            </a> : <span>{stepTitles[item]}</span>}
+      </li>)}</ol>
+    </nav>
     <form id="appForm" noValidate onSubmit={(event) => event.preventDefault()}
       onChange={(event) => { if (!(event.target instanceof HTMLInputElement && event.target.id === 'declarationAccepted')) app.invalidate(); }}>
-      <PersonalCard app={app} config={config} save={save} />
-      <PostsCard app={app} feePerPost={config.feePerPost} save={save} />
-      <PostSpecificCard app={app} recruitmentYear={config.recruitmentYear} save={save} />
-      <DocumentsCard app={app} save={save} />
-      {submitted ? <div className="result ok">
-        <h3>Application submitted</h3><a href="/voucher">View voucher</a>
-      </div> : <>
-        <ApplicationCard step={6} title="Check Eligibility">
+      {step === 'personal' && <PersonalCard app={app} config={config} />}
+      {step === 'posts' && <PostsCard app={app} feePerPost={config.feePerPost} />}
+      {step === 'requirements' && <PostSpecificCard app={app} recruitmentYear={config.recruitmentYear} />}
+      {step === 'documents' && <DocumentsCard app={app} />}
+      {step === 'review' && <ApplicationCard step={5} title="Review, Check Eligibility, Declaration & Submit">
+        <ReviewSummary values={app.reviewValues} follow={follow} />
+        {submitted ? <div className="result ok">
+          <h3>Application submitted</h3><a href="/voucher">View voucher</a>
+        </div> : <>
+          <h3>Check Eligibility</h3>
           <p className="hint">The form checks your age, qualification, technical licence and experience against the advertisement for each post you ticked — before any payment.</p>
           <button type="button" className="btn btn-navy" disabled={!ready || busy} onClick={app.check}>Check My Eligibility</button>
           <div aria-live="polite">
             {eligibility?.status === 'incomplete' && <div className="result warn">
               <h3>Form incomplete</h3><p>Please complete these before the eligibility check:</p>
               <ul>{eligibility.incomplete.map((item, index) => <li key={index}>
-                <a href={'#' + item.path} onClick={(event) => { event.preventDefault(); focusApplicationField(item.path); }}>{item.message}</a>
+                <a href={applicationStepPath(stepForField(item.path)) + '#' + item.path}
+                  onClick={(event) => follow(event, stepForField(item.path), item.path)}>{item.message}</a>
               </li>)}</ul>
             </div>}
             {eligibility?.status === 'not_eligible' && <div className="result no">
@@ -76,8 +137,8 @@ export function ApplicationForm({ userId, config }: { userId: string; config: Ap
               <p>You meet all the advertised criteria for <b>{labels}</b>. Your total fee is <b>{fee}</b> and your 1Bill voucher number will be shown after you submit.</p>
             </div>}
           </div>
-        </ApplicationCard>
-        {eligible && <ApplicationCard step={7} title="Declaration & Submit">
+          {eligible && <div>
+          <h3>Declaration &amp; Submit</h3>
           <div className="terms" tabIndex={0} aria-label="Terms & Conditions">
             <b>Terms &amp; Conditions (from the BASIP advertisement):</b>
             <ol>{termsFor(config.feePerPost, site.currencyLabel).map((term) => <li key={term}>{term}</li>)}</ol>
@@ -89,8 +150,20 @@ export function ApplicationForm({ userId, config }: { userId: string; config: Ap
           <button type="button" className="btn btn-navy" disabled={!values.declarationAccepted || busy || expired} onClick={app.submit}>
             Submit Application
           </button>
-        </ApplicationCard>}
+          </div>}
+        </>}
+      </ApplicationCard>}
+      {index > 0 && <p className="muted apply-back"><a href={applicationStepPath(applicationSteps[index - 1])}
+        onClick={(event) => follow(event, applicationSteps[index - 1])}>Back</a></p>}
+      {step !== 'review' && <>
+        <button type="button" className="btn btn-navy" onClick={() => void advance()} disabled={!ready || busy || expired}>
+          {submitted ? 'Update & Continue' : 'Save & Continue'}
+        </button>
+        {!submitted && <button type="button" className="btn btn-outline" onClick={() => app.save()} disabled={!ready || busy || expired}>
+          Save
+        </button>}
       </>}
+      <p className="muted" role="status">{ready ? app.status : 'Loading…'}</p>
     </form>
     {app.dialog && <ConfirmDialog busy={app.dialogBusy} error={app.dialogError} close={app.closeDialog}
       save={() => void app.logOutFromDialog(true)} discard={() => void app.logOutFromDialog(false)} />}
@@ -98,4 +171,3 @@ export function ApplicationForm({ userId, config }: { userId: string; config: Ap
 }
 
 export type ApplicationUI = ReturnType<typeof useApplication>;
-export type CardSave = { app: ApplicationUI; save: ReactNode };

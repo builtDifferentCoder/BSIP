@@ -216,3 +216,10 @@ a.btn { font-family: Arial; text-align: center; text-decoration: none; }
 .btn-reject { background: var(--sample-failure-border); color: white; }
 .receipt-row-actions { min-width: 220px; margin: 0; }
 .receipt-pdf { width: 100%; min-height: 60vh; border: 0; }
+
+.apply-progress p { margin-bottom: 6px; }
+.apply-progress ol { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 6px 12px; }
+.apply-progress [aria-current="step"] { color: var(--sample-navy); font-weight: 700; border-bottom: 2px solid var(--sample-gold); }
+.apply-back { margin-bottom: 0; }
+#appForm .reqbox dl { margin: 8px 0; }
+#appForm .reqbox dd { margin-left: 12px; overflow-wrap: anywhere; }

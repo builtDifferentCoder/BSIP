@@ -98,7 +98,7 @@ Store unsaved form values with `updatedAt` and the server version in localStorag
 
 Explicit logout wipes all app keys and files, cached session info and in-memory form state across open tabs. If there are unsaved changes, offer “Save and log out”, “Log out without saving” and “Cancel”. A failed save leaves the dialog open and keeps the local backup. [Project flow](project.md#logout-and-expiry) defines the user-facing behavior.
 
-After an online visit to `/apply`, a service worker retains the page shell and its static assets for offline reloads. Application API responses and uploaded documents are excluded from the worker cache. Logout clears the shell cache and the application backups.
+After an online visit to the application, a service worker retains the page shell and its static assets for offline reloads. Application API responses and uploaded documents are excluded from the worker cache. Save & Continue can queue a draft write offline. Reconnect retries the queued write with the stored server version. Logout clears the shell cache, last step, and application backups.
 
 ## I. Server verification
 

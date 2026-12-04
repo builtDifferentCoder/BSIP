@@ -11,11 +11,11 @@ import { districts, provinces } from '@/features/application/data/districts';
 import { postFor, postKeys, type PostKey } from '@/features/application/data/posts';
 import { isLockedPath, valueAtPath } from '@/features/application/locked-fields';
 import { ageParts, ageText } from '@/features/application/logic/age';
-import { licenceCategoriesFor, qualificationOptionsFor, totalFee } from '@/features/application/logic/derive';
+import { totalFee } from '@/features/application/logic/derive';
 import type { DraftValues } from '@/features/application/schema/draft';
 import type { FileRef } from '@/features/application/schema/file-ref';
 import { testCentreGroups, testCentreLabel } from '@/features/application/test-centers';
-import type { ApplicationUI, CardSave } from './application-form';
+import type { ApplicationUI } from './application-form';
 
 type Path = FieldPath<DraftValues>;
 type Label = { app: ApplicationUI; path: Path; label: string; required?: boolean };
@@ -100,7 +100,7 @@ export function FileField({ app, path, label, required, multiple, photo, bare, c
     }} />;
 }
 
-export function PersonalCard({ app, config, save }: CardSave & { config: ApplicationConfig }) {
+export function PersonalCard({ app, config }: { app: ApplicationUI; config: ApplicationConfig }) {
   const address = app.values.personal?.address;
   const province = address?.province;
   const age = ageParts(app.values.personal?.dateOfBirth, config);
@@ -166,31 +166,18 @@ export function PersonalCard({ app, config, save }: CardSave & { config: Applica
     <InputField app={app} path="personal.address.temporaryAddress" label="Temporary / current address" maxLength={300}
       value={address?.sameAsPermanent ? composePermanentAddress(address) : (address?.temporaryAddress ?? '')}
       readOnly={!!address?.sameAsPermanent} required />
-    {save}
   </ApplicationCard>;
 }
 
 const technicalPost = (key: PostKey) => ['tech', 'medical', 'hf'].includes(postFor(key).group);
 
-export function PostsCard({ app, feePerPost, save }: CardSave & { feePerPost: number }) {
+export function PostsCard({ app, feePerPost }: { app: ApplicationUI; feePerPost: number }) {
   const selected = app.values.posts ?? [];
   const { locked, disabled, message } = useField({ app, path: 'posts' });
   const fee = formatMoney(feePerPost);
-  async function toggle(key: PostKey, checked: boolean) {
+  function toggle(key: PostKey, checked: boolean) {
     const next = postKeys.filter((candidate) => candidate === key ? checked : selected.includes(candidate));
-    const offered = licenceCategoriesFor(next);
-    const technical = app.form.getValues('technical');
-    if (technical) {
-      const licences = (technical.licences ?? []).filter(({ category }) => offered.includes(category));
-      if (!await app.changeLicences(licences, !!technical.none && offered.includes('None'))) return;
-    }
-    const relevant = app.form.getValues('relevantQualification');
-    if (relevant && !qualificationOptionsFor(next).some((option) => option.value === relevant)) {
-      app.form.setValue('relevantQualification', '');
-      app.form.setValue('relevantQualificationOther', '');
-    }
-    app.form.setValue('posts', next.length ? next : undefined, { shouldDirty: true, shouldValidate: true });
-    app.invalidate();
+    void app.changePosts(next);
   }
   function group(technical: boolean) {
     return <>
@@ -228,15 +215,13 @@ export function PostsCard({ app, feePerPost, save }: CardSave & { feePerPost: nu
       <b>Total fee: {formatMoney(totalFee(selected, feePerPost))}</b> — {fee} per post ticked.
     </div>}
     <TestCentreField app={app} />
-    {save}
   </ApplicationCard>;
 }
 
-export function DocumentsCard({ app, save }: CardSave) {
+export function DocumentsCard({ app }: { app: ApplicationUI }) {
   return <ApplicationCard step={4} title="Supporting Documents">
     <p className="hint">You may attach clear scans or photos of your experience certificates (JPG, PNG or PDF, each up to {site.maxUploadMb} MB).</p>
     <FileField app={app} path="documents.experience" label="Experience certificate(s) (optional)" multiple />
-    {save}
   </ApplicationCard>;
 }
 

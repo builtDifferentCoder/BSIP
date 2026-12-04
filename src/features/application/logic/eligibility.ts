@@ -149,7 +149,7 @@ function checkTechnicalExperience(values: DraftValues, checks: Checks) {
   });
 }
 
-export function checkEligibility(values: DraftValues, config: EligibilityConfig): EligibilityResult {
+export function checkEligibility(values: DraftValues, config: EligibilityConfig, checkPersonalWithoutPosts = false): EligibilityResult {
   const incomplete: EligibilityItem[] = [];
   const fails: EligibilityItem[] = [];
   const warnings: EligibilityItem[] = [];
@@ -165,13 +165,14 @@ export function checkEligibility(values: DraftValues, config: EligibilityConfig)
   const posts = postKeys.filter((key) => selected.has(key));
   if (!posts.length) {
     checks.require(false, 'posts', 'Tick one or more posts in Step 2 — the requirements and the check depend on them.');
-    return result('incomplete');
+    if (!checkPersonalWithoutPosts) return result('incomplete');
   }
   checkPersonal(values.personal, config, checks);
   checkQualification(values, posts, checks);
   for (const [index, row] of (values.academics?.length ? values.academics : [{}]).entries()) {
     if (index > 0 && !row.level) continue;
     const path = 'academics.' + index;
+    if (index > 0 && row.level === 'Other') checks.require(row.levelOther, path + '.levelOther', 'Specify the qualification level.');
     checks.require(row.obtained !== undefined, path + '.obtained', 'Obtained marks / CGPA');
     checks.require(row.total !== undefined, path + '.total', 'Total marks / CGPA');
     if (row.total !== undefined && row.total <= 0) checks.fail(path + '.total', 'Enter total marks / CGPA greater than zero.');
