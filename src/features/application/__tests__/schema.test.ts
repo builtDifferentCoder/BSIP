@@ -67,7 +67,7 @@ describe('draft and submission payloads', () => {
     }).success).toBe(true);
     expect(submit.safeParse({ ...values, testCenter: undefined, declarationAccepted: false }).error?.issues
       .map((issue) => issue.path)).toEqual([['testCenter'], ['declarationAccepted']]);
-    expect(submit.safeParse({ ...values, academics: [...values.academics ?? [], { level: 'Other' }] })
+    expect(submit.safeParse({ ...values, academics: [...values.academics ?? [], { level: 'Other', obtained: 1, total: 2 }] })
       .error?.issues[0]?.path).toEqual(['academics', 1, 'levelOther']);
   });
 
@@ -97,7 +97,7 @@ describe('normalization', () => {
   it('drops technical and driving blocks from UDC and overwrites invented numbers', () => {
     const values = applicationFixture('tech-driver');
     values.posts = ['udc'];
-    values.academics = [{ obtained: 66, total: 100, percentage: 99 }];
+    values.academics = [{ obtained: 66, total: 100 }];
     values.experience = [{ from: 2020, to: 2023, years: 90 }];
     values.office = [{ name: 'Networking' }, { name: 'Word' }];
     values.atc = {};
@@ -113,9 +113,8 @@ describe('normalization', () => {
     expect(normalized).not.toHaveProperty('courses');
     expect(normalized).not.toHaveProperty('additionalInformation');
     expect(normalized.office).toEqual([{ name: 'Word' }]);
-    expect(normalized.academics?.[0]?.percentage).toBe(66);
+    expect(normalized.academics?.[0]).toEqual({ obtained: 66, total: 100 });
     expect(normalized.experience?.[0]?.years).toBe(3);
-    expect(values.academics[0]?.percentage).toBe(99);
     expect(normalized.personal).not.toBe(values.personal);
     expect(draft.safeParse(normalized).success).toBe(true);
     expect(deriveApplicationTotals(values, config)).toMatchObject({
@@ -193,4 +192,17 @@ it('recomputes the temporary address and validates the chosen city against its p
   expect(wrongCity.error?.issues.map(({ path }) => path)).toContainEqual(['personal', 'address', 'city']);
   const otherCity = schema.parse({ ...values, personal: { ...values.personal, address: { ...address, city: 'Other', cityOther: 'Village A' } } });
   expect(otherCity.personal?.address?.temporaryAddress).toBe('House 1, Lahore, Village A, Lahore, Punjab');
+});
+
+
+it('validates decimal marks and CGPA in active rows', () => {
+  const values = applicationFixture();
+  const verify = (academics: unknown) => submitSchema(config).safeParse({ ...values, academics });
+  expect(verify([{ obtained: 0, total: 100 }, { level: 'Matric', obtained: 3.45, total: 4 }]).success).toBe(true);
+  expect(verify([{ obtained: 3.456, total: 4 }]).success).toBe(false);
+  expect(verify([{ obtained: 3.45, total: 3 }]).error?.issues[0]?.message)
+    .toBe('Obtained marks / CGPA cannot be more than the total');
+  expect(verify([{ obtained: 0, total: 0 }]).error?.issues[0]?.path).toEqual(['academics', 0, 'total']);
+  expect(verify([{ obtained: 3.45, total: 4 }, { level: 'Matric' }]).error?.issues.map(({ path }) => path))
+    .toEqual([['academics', 1, 'obtained'], ['academics', 1, 'total']]);
 });

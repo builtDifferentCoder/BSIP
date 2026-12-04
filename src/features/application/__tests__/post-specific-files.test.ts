@@ -5,8 +5,7 @@ import { withoutInactivePostFields } from '../schema/normalize';
 import { applicationFixture, fileRef } from './fixtures';
 
 it('uses the same upload paths for Card 3 activity and API validation', () => {
-  expect(isApplicationFilePath('academics.99.certificate')).toBe(true);
-  expect(isApplicationFilePath('academics.100.certificate')).toBe(false);
+  expect(isApplicationFilePath('academics.0.certificate')).toBe(false);
   expect(isApplicationFilePath('courses.9.certificate')).toBe(false);
   const values = applicationFixture('tech-driver');
   expect(isApplicationFilePath('training.certificate')).toBe(false);
@@ -33,7 +32,7 @@ it('preserves visible file indexes for client errors while dropping inactive off
 it('backs up only editable Card 3 fields and preserves the first academic row in updates', () => {
   const saved = applicationFixture('tech-driver');
   const updated = structuredClone(saved);
-  updated.academics!.push({ level: 'Matric', certificate: fileRef('extra') });
+  updated.academics!.push({ level: 'Matric', obtained: 900, total: 1100 });
   updated.technical!.licences![0].institute = 'Updated training institute';
   const backup = editableValues(updated);
   expect(backup.academics?.[0]).toEqual({});

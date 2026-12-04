@@ -394,7 +394,6 @@ test('Card 3 calculates totals and saves added qualification, job, aircraft and 
   await input('academics.0.obtained').pressSequentially('71');
   await expect(input('academics.0.obtained')).toBeFocused();
   await input('academics.0.total').fill('80');
-  await expect(card.getByRole('textbox', { name: 'Percentage' }).first()).toHaveValue('88.8%');
   await card.getByRole('button', { name: '+ Add another qualification' }).click();
   await expect(input('academics.1.level')).toHaveValue('Matric');
   await input('academics.1.institute').fill('Extra board');
@@ -460,7 +459,6 @@ test('submitted Card 3 locks eligibility evidence and keeps other rows editable'
   const input = (path: string) => page.locator('[id="' + path + '"]');
   await expect(input('relevantQualification')).toBeDisabled();
   await expect(input('academics.0.institute')).toBeDisabled();
-  await expect(input('academics.0.certificate').getByRole('link', { name: 'View' })).toBeVisible();
   await expect(input('technical.licences')).toBeDisabled();
   await expect(input('technical.licences.0.certificate').getByRole('link', { name: 'View' })).toBeVisible();
   await expect(input('technical.pcaa.holder')).toBeDisabled();
@@ -517,7 +515,6 @@ test('Card 3 restores pending certificates and saves them in their original rows
   const attach = (path: string, name: string) => page.locator('[id="' + path + '"]').setInputFiles({
     name, mimeType: 'application/pdf', buffer: Buffer.from('%PDF-1.4\n%%EOF\n'),
   });
-  await attach('academics.1.certificate', 'higher-degree.pdf');
   await attach('courses.8.certificate', 'course-record.pdf');
   await expect.poll(() => localKeys(page)).toEqual(expect.arrayContaining([
     expect.stringMatching(/:academics\.1\.certificate$/), expect.stringMatching(/:courses\.8\.certificate$/),
@@ -528,6 +525,6 @@ test('Card 3 restores pending certificates and saves them in their original rows
   await card.getByRole('button', { name: 'Save', exact: true }).click();
   await expect(card.getByText(/^Saved at /)).toBeVisible();
   expect(draftSaved).toBe(true);
-  expect(paths).toEqual(expect.arrayContaining(['academics.1.certificate', 'courses.8.certificate']));
+  expect(paths).toEqual(expect.arrayContaining(['courses.8.certificate']));
   expect(await localKeys(page)).toEqual([]);
 });

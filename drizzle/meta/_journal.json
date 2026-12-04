@@ -57,6 +57,13 @@
       "when": 1796319191725,
       "tag": "0007_lock_technical_licences",
       "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "7",
+      "when": 1796319191726,
+      "tag": "0008_remove_academic_document_locks",
+      "breakpoints": true
     }
   ]
 }

@@ -8,11 +8,6 @@ export function yearsFromRange(from?: number, to?: number) {
   return from !== undefined && to !== undefined && to >= from ? to - from : undefined;
 }
 
-export function percentage(obtained?: number, total?: number) {
-  if (obtained === undefined || total === undefined || obtained <= 0 || total <= 0) return undefined;
-  return oneDecimal(obtained / total * 100);
-}
-
 export function totalTechnicalExperience(orgs: readonly Organisation[] = []) {
   return oneDecimal(orgs.flatMap((org) => org.aircraft ?? []).reduce((total, row) =>
     total + (row.years ?? 0) + (row.months ?? 0) / 12, 0));

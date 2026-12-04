@@ -39,7 +39,7 @@ export function applicationFixture(scenario: Fixture = 'tech'): DraftValues {
     },
     posts,
     relevantQualification: tech || scenario === 'udc-it' ? 'Bachelor' : 'Primary',
-    academics: [{ institute: 'Example Board', obtained: 60, total: 100, certificate: fileRef('academic') }],
+    academics: [{ institute: 'Example Board', obtained: 60, total: 100 }],
     ...(tech && {
       technical: { licences: [licenceFixture()] },
       techExperience: { orgs: [{ name: 'Demo Organisation', certificate: fileRef('work') }] },

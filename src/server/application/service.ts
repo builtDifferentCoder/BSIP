@@ -79,14 +79,6 @@ function comparableLocks(values: Record<string, unknown>) {
     if ('pcaa' in technical) technical.pcaa = compactFields(technical.pcaa, ['photo', 'validUptoPhoto']);
     copy.technical = technical;
   }
-  if (Array.isArray(copy.academics)) {
-    copy.academics = copy.academics.map((row, index) => {
-      if (index !== 0 || !row || typeof row !== 'object' || Array.isArray(row)) return row;
-      const first = records(compactFields(row, ['certificate']));
-      delete first.percentage;
-      return first;
-    });
-  }
   return copy;
 }
 

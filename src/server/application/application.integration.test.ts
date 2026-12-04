@@ -171,7 +171,7 @@ it('rejects invalid eligibility and files, trusts server fees, issues one vouche
       .toBe(edited.application?.version);
     const card = edited.application!.data as DraftValues;
     const originalAcademic = card.academics![0];
-    card.academics!.push({ level: 'Matric', institute: 'Additional institute' });
+    card.academics!.push({ level: 'Matric', institute: 'Additional institute', obtained: 850, total: 1100 });
     card.technical!.licences![0].supervisor = 'Updated supervisor';
     await expect(service.updateSubmitted(owner, { values: { technical: card.technical } }))
       .rejects.toMatchObject({ status: 403, code: 'LOCKED_FIELD' });
@@ -179,7 +179,7 @@ it('rejects invalid eligibility and files, trusts server fees, issues one vouche
       version: edited.application!.version, values: submittedPatch(card),
     });
     expect(updatedCard.application?.data.academics).toEqual([
-      originalAcademic, { level: 'Matric', institute: 'Additional institute' },
+      originalAcademic, { level: 'Matric', institute: 'Additional institute', obtained: 850, total: 1100 },
     ]);
     expect(updatedCard.application?.data.technical).toMatchObject({ licences: [{ category: 'B1', supervisor: 'Demo Supervisor' }] });
     await expect(tx.transaction((nested) => nested.update(applications).set({ cnic: '9999999999999' })

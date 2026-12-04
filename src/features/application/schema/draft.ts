@@ -19,7 +19,7 @@ const drivingLicences = ['LTV', 'HTV', 'LTV & HTV'] as const;
 const date = optionalEntry(isoDate);
 const years = optionalNumber(z.number().min(0).max(100));
 const months = optionalNumber(z.number().int().min(0).max(11));
-const marks = optionalNumber(z.number().int().min(0).max(1_000_000));
+const marks = optionalNumber(z.number().min(0).max(1_000_000).multipleOf(0.01, 'Enter up to two decimal places.'));
 const company = entry(160);
 const shortText = entry(80);
 
@@ -62,8 +62,7 @@ export function draftSchema(config: ApplicationConfig, savedTestCentre?: string)
     relevantQualificationOther: company,
     academics: z.array(z.strictObject({
       level: optionalEntry(z.enum(qualificationLevels)), levelOther: company,
-      institute: company, grade: shortText, obtained: marks, total: marks,
-      percentage: optionalNumber(z.number().min(0).max(100)), ...certificate,
+      institute: company, obtained: marks, total: marks,
     })).max(100).optional(),
     technical: z.strictObject({
       licences: z.array(z.strictObject({
@@ -118,8 +117,11 @@ export function draftSchema(config: ApplicationConfig, savedTestCentre?: string)
       }
     }
     values.academics?.forEach((row, index) => {
+      if ((index === 0 || row.level) && row.total !== undefined && row.total <= 0) {
+        issue(['academics', index, 'total'], 'Enter total marks / CGPA greater than zero.');
+      }
       if (row.obtained !== undefined && row.total !== undefined && row.obtained > row.total) {
-        issue(['academics', index, 'obtained'], 'Enter obtained marks no greater than the total marks.');
+        issue(['academics', index, 'obtained'], 'Obtained marks / CGPA cannot be more than the total');
       }
     });
 

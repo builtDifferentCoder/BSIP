@@ -113,7 +113,7 @@ export function databaseContract(connect: () => Promise<SqlSession>) {
       await submit(id);
       await fails('UPDATE application_documents SET bytes = 202 WHERE id = $1', '23514', [locked]);
       await fails('DELETE FROM application_documents WHERE id = $1', '23514', [locked]);
-      await fails(`UPDATE application_documents SET field_path = 'academics[0].certificate' WHERE id = $1`, '23514', [editable]);
+      await fails(`UPDATE application_documents SET field_path = 'technical.licences[0].certificate' WHERE id = $1`, '23514', [editable]);
       await fails(`INSERT INTO application_documents(application_id, field_path, cloudinary_public_id,
         secure_url, resource_type, delivery_type, format, bytes, original_filename)
         VALUES ($1, 'technical.pcaa.photo', 'fixture', 'https://example.invalid/doc',

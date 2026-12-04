@@ -4,7 +4,7 @@ import { applicationFixture, fileRef } from './fixtures';
 
 it('recognizes exact and nested locks, including the first academic row only', () => {
   expect(lockedFieldPaths.every(isLockedPath)).toBe(true);
-  expect(isLockedPath('academics[0].certificate.publicId')).toBe(true);
+  expect(isLockedPath('academics[0].obtained')).toBe(true);
   expect(isLockedPath('personal.photo.publicId')).toBe(true);
   expect(isLockedPath('technical.pcaa.holder')).toBe(true);
   expect(isLockedPath('technical.licences[1].certificate')).toBe(true);
@@ -12,7 +12,7 @@ it('recognizes exact and nested locks, including the first academic row only', (
   expect(isLockedPath('technical.none')).toBe(true);
   expect(isLockedPath('posts[1]')).toBe(true);
   for (const path of [
-    'academics.1.certificate', 'personal.mobile', 'personal.address', 'personal.photoBackup',
+    'academics.1.obtained', 'personal.mobile', 'personal.address', 'personal.photoBackup',
     'voucher.receiptPublicId', 'voucher.verifiedAt',
   ]) expect(isLockedPath(path)).toBe(false);
 });
@@ -30,7 +30,7 @@ it('finds modified leaf fields and reordered posts without flagging editable val
 });
 
 it('finds addition, removal and array length changes while comparing plain records by value', () => {
-  expect(diffLockedPaths({}, { personal: { photo: fileRef() }, academics: [{ grade: 'A' }] }))
+  expect(diffLockedPaths({}, { personal: { photo: fileRef() }, academics: [{ obtained: 90 }] }))
     .toEqual(['personal.photo', 'academics.0']);
   expect(diffLockedPaths({ posts: ['udc'], voucher: { dueDate: '2026-05-12' } }, { posts: [] }))
     .toEqual(['posts', 'voucher.dueDate']);

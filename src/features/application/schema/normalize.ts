@@ -1,7 +1,7 @@
 import type { ApplicationConfig } from '../config';
 import { ageParts } from '../logic/age';
 import { officeRowsFor, otherQualificationValue, totalFee, visibleBlocks } from '../logic/derive';
-import { percentage, totalExperience, totalInvestigationExperience, totalTechnicalExperience, yearsFromRange } from '../logic/experience';
+import { totalExperience, totalInvestigationExperience, totalTechnicalExperience, yearsFromRange } from '../logic/experience';
 import type { DraftValues } from './draft';
 
 export function withoutInactivePostFields(values: DraftValues, preserveOfficeSlots = false): DraftValues {
@@ -50,7 +50,6 @@ export function normalizeForPosts(values: DraftValues): DraftValues {
   normalized.academics?.forEach((row, index) => {
     if (index === 0) delete row.level;
     if (row.level !== 'Other') delete row.levelOther;
-    row.percentage = percentage(row.obtained, row.total);
   });
   normalized.experience?.forEach((row) => {
     row.years = yearsFromRange(row.from, row.to) ?? row.years;

@@ -169,6 +169,16 @@ export function checkEligibility(values: DraftValues, config: EligibilityConfig)
   }
   checkPersonal(values.personal, config, checks);
   checkQualification(values, posts, checks);
+  for (const [index, row] of (values.academics?.length ? values.academics : [{}]).entries()) {
+    if (index > 0 && !row.level) continue;
+    const path = 'academics.' + index;
+    checks.require(row.obtained !== undefined, path + '.obtained', 'Obtained marks / CGPA');
+    checks.require(row.total !== undefined, path + '.total', 'Total marks / CGPA');
+    if (row.total !== undefined && row.total <= 0) checks.fail(path + '.total', 'Enter total marks / CGPA greater than zero.');
+    if (row.obtained !== undefined && row.total !== undefined && row.obtained > row.total) {
+      checks.fail(path + '.obtained', 'Obtained marks / CGPA cannot be more than the total');
+    }
+  }
   const visible = visibleBlocks(posts);
   if (visible.technical) {
     checkTechnicalQualification(values, posts, config, checks);
@@ -193,7 +203,6 @@ export function checkEligibility(values: DraftValues, config: EligibilityConfig)
   }
   checks.require(values.personal?.photo, 'personal.photo', 'Photograph (Step 1)');
   checks.require(values.documents?.degrees?.length, 'documents.degrees', 'Academic degrees / result cards (Step 4)');
-  checks.require(values.academics?.[0]?.certificate, 'academics.0.certificate', 'Educational degree / certificate (Step 3)');
   checks.require(values.testCenter, 'testCenter', 'Preferred test centre (Step 2)');
 
   if (incomplete.length) return result('incomplete');

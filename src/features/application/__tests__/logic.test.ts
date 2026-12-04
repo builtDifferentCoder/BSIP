@@ -6,7 +6,7 @@ import {
   totalFee, visibleBlocks,
 } from '../logic/derive';
 import { checkEligibility } from '../logic/eligibility';
-import { percentage, totalExperience, totalInvestigationExperience, totalTechnicalExperience, yearsFromRange } from '../logic/experience';
+import { totalExperience, totalInvestigationExperience, totalTechnicalExperience, yearsFromRange } from '../logic/experience';
 import { applicationFixture, config, fileRef, licenceFixture } from './fixtures';
 
 describe('reference computations', () => {
@@ -56,8 +56,6 @@ describe('reference computations', () => {
     expect(yearsFromRange(2022, 2020)).toBeUndefined();
     expect(yearsFromRange(undefined, 2020)).toBeUndefined();
     expect(yearsFromRange(2020)).toBeUndefined();
-    expect(percentage(2, 3)).toBe(66.7);
-    expect([percentage(), percentage(1), percentage(0, 2), percentage(1, 0)]).toEqual(Array(4).fill(undefined));
     expect(totalTechnicalExperience()).toBe(0);
     expect(totalTechnicalExperience([{ aircraft: [{ years: 1, months: 3 }, { months: 1 }, {}] }, {}])).toBe(1.3);
     expect(totalInvestigationExperience()).toBe(0);
@@ -136,9 +134,9 @@ describe('eligibility outcomes and field paths', () => {
     expect(result.incomplete.map((item) => item.path)).toEqual([
       'personal.fullName', 'personal.fatherName', 'personal.dateOfBirth',
       'personal.address.permanentAddress', 'personal.address.tehsil', 'personal.address.city', 'personal.address.temporaryAddress', 'personal.address.districtOther',
-      'personal.domicile', 'personal.address.province', 'personal.gender', 'relevantQualification',
+      'personal.domicile', 'personal.address.province', 'personal.gender', 'relevantQualification', 'academics.0.obtained', 'academics.0.total',
       'driving.licenceType', 'driving.front', 'driving.back', 'personal.photo',
-      'documents.degrees', 'academics.0.certificate', 'testCenter',
+      'documents.degrees', 'testCenter',
     ]);
     expect(result.fails.map((item) => item.path)).toEqual(['personal.cnic', 'personal.mobile']);
   });
