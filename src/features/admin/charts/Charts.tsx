@@ -13,13 +13,15 @@ export type Datum = { label: string; count: number; href?: string; color?: strin
 const tick = { fill: chartTheme.tick, fontSize: chartTheme.tickSize };
 const axisLine = { stroke: chartTheme.grid };
 
-export function ChartCard({ title, chart, children, empty, fullWidth }: {
-  title: string; chart: ReactNode; children: ReactNode; empty: boolean; fullWidth?: boolean;
+export function ChartCard({ title, chart, children, empty, stacked }: {
+  title: string; chart: ReactNode; children: ReactNode; empty: boolean; stacked?: boolean;
 }) {
-  return <Card className={fullWidth ? 'admin-chart-wide' : undefined}>
+  return <Card>
     <h2>{title}</h2>
-    {empty ? <p className="muted">No data yet</p> : chart}
-    {children}
+    <div className={!empty && !stacked ? 'admin-chart-pair' : undefined}>
+      {empty ? <p className="muted">No data yet</p> : chart}
+      <div className="admin-chart-values">{children}</div>
+    </div>
   </Card>;
 }
 

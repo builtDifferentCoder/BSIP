@@ -62,10 +62,10 @@ export default async function AdminPage({ searchParams }: {
       </ChartCard>
       <ChartCard title="Applications per post" empty={!hasSubmissions}
         chart={<CountBars data={postData} title="Applications per post" />}>
-        <p className="muted">Each application counts once for every selected post, so the total can exceed the number of applicants.</p>
         <ExactValues label="Applications per post" headers={['Post', 'BPS', 'Seats', 'Applications']} rows={postData.map((row) => [
           <Link key={row.key} href={row.href}>{row.label}</Link>, row.bps, row.seats, row.count,
         ])} />
+        <p className="muted">Each application counts once for every selected post, so the total can exceed the number of applicants.</p>
       </ChartCard>
       <ChartCard title="Applicants by region" empty={!hasSubmissions}
         chart={<CountBars data={regionData} title="Applicants by region" />}>
@@ -76,7 +76,7 @@ export default async function AdminPage({ searchParams }: {
         {data.districts.length ? <ExactValues label="Top 10 districts" headers={['District', 'Province', 'Applicants']}
           rows={data.districts.map((row) => [row.district, row.province, row.count])} /> : <p className="muted">No data yet</p>}
       </ChartCard>
-      <ChartCard title="Registrations over time" empty={!hasRegistrations} fullWidth chart={<>
+      <ChartCard title="Registrations over time" empty={!hasRegistrations} stacked chart={<>
         <RegistrationControls query={query} />
         <RegistrationLine data={data.registrations} />
       </>}>
