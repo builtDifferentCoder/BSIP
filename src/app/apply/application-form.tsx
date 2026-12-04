@@ -90,14 +90,14 @@ export function ApplicationForm({ userId, accountCnic, config }: { userId: strin
     </div>}
     {restored && <div className="notebox" role="status">
       We restored changes you had not saved yet.
-      <button className="btn btn-navy" type="button" disabled={busy || expired} onClick={() => app.save()}>Save now</button>
+      <button className="btn btn-primary" type="button" disabled={busy || expired} onClick={() => app.save()}>Save now</button>
       <button className="btn btn-outline" type="button" disabled={busy} onClick={() => void app.discardLocal(conflict)}>
         Discard and load saved version
       </button>
     </div>}
     {conflict && <div className="result warn" role="alert">
       Another tab or device saved a newer version of your application.
-      <button type="button" className="btn btn-navy" disabled={busy} onClick={() => app.save(conflict.application?.version ?? null)}>Keep mine</button>
+      <button type="button" className="btn btn-primary" disabled={busy} onClick={() => app.save(conflict.application?.version ?? null)}>Keep mine</button>
       <button type="button" className="btn btn-outline" disabled={busy} onClick={() => void app.discardLocal(conflict)}>Load saved version</button>
     </div>}
     {error && <div className="result no" role="alert">{error}</div>}
@@ -124,7 +124,7 @@ export function ApplicationForm({ userId, accountCnic, config }: { userId: strin
         </div> : <>
           <h3>Check Eligibility</h3>
           <p className="hint">The form checks your age, qualification, technical licence and experience against the advertisement for each post you ticked — before any payment.</p>
-          <button type="button" className="btn btn-navy" disabled={!ready || busy} onClick={app.check}>Check My Eligibility</button>
+          <button type="button" className="btn btn-primary" disabled={!ready || busy} onClick={app.check}>Check My Eligibility</button>
           <div aria-live="polite">
             {eligibility?.status === 'incomplete' && <div className="result warn">
               <h3>Form incomplete</h3><p>Please complete these before the eligibility check:</p>
@@ -158,7 +158,7 @@ export function ApplicationForm({ userId, accountCnic, config }: { userId: strin
             <input type="checkbox" id="declarationAccepted" disabled={busy} {...app.form.register('declarationAccepted')} />
             <label htmlFor="declarationAccepted">I have read and agree to the terms &amp; conditions of the advertisement, and I declare that all information and documents given above are true and correct. <span className="req" aria-hidden="true">*</span></label>
           </div>
-          <button type="button" className="btn btn-navy" disabled={!values.declarationAccepted || busy || expired} onClick={app.submit}>
+          <button type="button" className="btn btn-primary" disabled={!values.declarationAccepted || busy || expired} onClick={app.submit}>
             Submit Application
           </button>
           </div>}
@@ -167,7 +167,7 @@ export function ApplicationForm({ userId, accountCnic, config }: { userId: strin
       {index > 0 && <p className="muted apply-back"><a href={applicationStepPath(applicationSteps[index - 1])}
         onClick={(event) => follow(event, applicationSteps[index - 1])}>Back</a></p>}
       {step !== 'review' && <>
-        <button type="button" className="btn btn-navy" onClick={() => void advance()} disabled={!ready || busy || expired}>
+        <button type="button" className="btn btn-primary" onClick={() => void advance()} disabled={!ready || busy || expired}>
           {submitted ? 'Update & Continue' : 'Save & Continue'}
         </button>
         {!submitted && <button type="button" className="btn btn-outline" onClick={() => app.save()} disabled={!ready || busy || expired}>

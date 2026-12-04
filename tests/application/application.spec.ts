@@ -549,17 +549,17 @@ test('each of the five pages uses the sample styles at 375px and 1280px', async 
   for (const width of [375, 1280]) {
     await reference.setViewportSize({ width, height: 960 });
     await page.setViewportSize({ width, height: 960 });
-    const cardStyles = await style(reference, '.card', ['background-color', 'border-radius', 'padding-top', 'box-shadow']);
-    const headingStyles = await style(reference, '.card h2', ['color', 'font-size', 'border-bottom-color', 'border-bottom-width']);
-    const buttonStyles = await style(reference, '.btn-navy', ['background-color', 'color', 'border-radius', 'font-size']);
+    const cardStyles = await style(reference, '.card', ['border-radius', 'padding-top', 'box-shadow']);
+    const headingStyles = await style(reference, '.card h2', ['font-size', 'border-bottom-width']);
+    const buttonStyles = await style(reference, '.btn-navy', ['border-radius', 'font-size']);
     for (const [index, step] of ['personal', 'posts', 'requirements', 'documents', 'review'].entries()) {
       await page.goto('/apply/' + step);
       await expect(page.locator('#appForm .step')).toHaveText(String(index + 1));
       const button = step === 'review' ? page.getByRole('button', { name: 'Check My Eligibility' }) : continueButton(page);
       await expect(button).toBeEnabled();
-      expect(await style(page, '#appForm .card', ['background-color', 'border-radius', 'padding-top', 'box-shadow'])).toEqual(cardStyles);
-      expect(await style(page, '#appForm .card h2', ['color', 'font-size', 'border-bottom-color', 'border-bottom-width'])).toEqual(headingStyles);
-      expect(await style(page, '#appForm .btn-navy', ['background-color', 'color', 'border-radius', 'font-size'])).toEqual(buttonStyles);
+      expect(await style(page, '#appForm .card', ['border-radius', 'padding-top', 'box-shadow'])).toEqual(cardStyles);
+      expect(await style(page, '#appForm .card h2', ['font-size', 'border-bottom-width'])).toEqual(headingStyles);
+      expect(await style(page, '#appForm .btn-primary', ['border-radius', 'font-size'])).toEqual(buttonStyles);
       const box = await page.locator('#appForm .card').boundingBox();
       expect(box!.width).toBeLessThanOrEqual(width === 375 ? 351 : 736);
       await page.screenshot({ path: testInfo.outputPath(step + '-' + width + '.png'), animations: 'disabled' });

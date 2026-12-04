@@ -115,7 +115,7 @@ export function ApplicantsPage({ data, query, id, invalidFilter }: {
       {invalidFilter && <p className="result warn">Some applicant filters were invalid. Showing the default list.</p>}
       <div className="admin-controls applicant-tabs" aria-label="Applicant status" role="group">
         {statuses.map((status) => <button type="button" key={status}
-          className={'btn ' + (query.status === status ? 'btn-navy' : 'btn-outline')}
+          className={'btn ' + (query.status === status ? 'btn-primary' : 'btn-outline')}
           aria-pressed={query.status === status}
           onClick={() => { setResult(''); navigate({ status: status === 'all' ? null : status, page: null, view: null, sort: null, id: null }); }}>
           {status === 'all' ? 'All' : statusColors[status].label} ({data.counts[status]})
@@ -123,7 +123,7 @@ export function ApplicantsPage({ data, query, id, invalidFilter }: {
       </div>
       {query.status !== 'unverified' && <div className="admin-controls applicant-views" aria-label="Applicant view" role="group">
         {(['tiles', 'table'] as const).map((view) => <button key={view} type="button"
-          aria-pressed={query.view === view} className={'btn ' + (query.view === view ? 'btn-navy' : 'btn-outline')}
+          aria-pressed={query.view === view} className={'btn ' + (query.view === view ? 'btn-primary' : 'btn-outline')}
           onClick={() => choose('view', view)}>{view === 'tiles' ? 'Tiles' : 'Table'}</button>)}
       </div>}
       <div className="applicant-filters">

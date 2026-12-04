@@ -14,8 +14,10 @@ export default async function AdminLayout({ children }: { children: React.ReactN
 
   return <>
     <header>
-      {admin && <div className="header-session">{admin.email} <AdminLogout /></div>}
-      <div className="gold">{site.agencyName.toUpperCase()}</div>
+      <div className="header-strip">
+        {admin && <div className="header-session">{admin.email} <AdminLogout /></div>}
+        <div className="gold">{site.agencyName.toUpperCase()}</div>
+      </div>
       <h1>Admin Panel</h1>
       <p>{site.organisation} ({site.organisationShort})</p>
     </header>

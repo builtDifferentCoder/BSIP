@@ -91,7 +91,12 @@ ${centerOptions}
   }
   form = replace(form, 'each up to 5 MB', `each up to ${site.maxUploadMb} MB`);
   form = replace(form, 'max="2026"', `max="${site.recruitmentYear}"`);
-  return form;
+  return renamePrimaryButtons(form);
+}
+
+function renamePrimaryButtons(source: string) {
+  return source.replace(/(class="btn )(btn-[a-z]+)"/g, (match, prefix: string, tone: string) =>
+    tone === 'btn-gold' ? match : prefix + 'btn-primary"');
 }
 
 /** Mount the checked-in sample's browser logic on this form only. */
@@ -133,8 +138,8 @@ export function applicationScript() {
   script = replace(script, '<b>Total fee:</b> Rs. ', '<b>Total fee:</b> ');
   script = replace(script, 'age < 18 || age > 25', 'age < config.minimumAge || age > config.maximumAge');
   script = replace(script, 'advertised 18–25 years', 'advertised " + config.minimumAge + "–" + config.maximumAge + " years');
-  script = replace(script, '"1BILL-ETTA-" + String(', 'config.voucherPrefix + String(');
-  script = replace(script, 'and ETTA would download all applications', 'and the agency would download all applications');
+  script = script.replace(/"1BILL-[A-Z]+-"(?= \+ String\()/, 'config.voucherPrefix');
+  script = script.replace(/and [A-Z]+ would download all applications/, 'and the agency would download all applications');
   script = replace(script, '"BASIP-2026-" + String(', 'config.applicationPrefix + String(');
   script = replace(script, 'max="2026"', 'max="\' + config.recruitmentYear + \'"');
   script = replace(script, 'v("qualOther") ? v("qualOther") : "Others — specify"', '$("qualOther").value.trim() || "Others — specify"');
@@ -190,7 +195,7 @@ function htmlMoney(amount) { return esc(money(amount)); }
 const trainingDateError = ${trainingDateError.toString()};
 const trainingDuration = ${trainingDuration.toString()};
 
-${script}
+${renamePrimaryButtons(script)}
 
 function selectedTestCenter() {
   const choice = $("testCenter").value;

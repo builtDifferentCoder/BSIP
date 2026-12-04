@@ -1,10 +1,10 @@
 import { forwardRef, type ComponentPropsWithoutRef } from 'react';
 
-export function buttonClass(tone: 'navy' | 'gold' = 'navy') {
+export function buttonClass(tone: 'primary' | 'gold' = 'primary') {
   return `btn btn-${tone}`;
 }
 
-type ButtonProps = ComponentPropsWithoutRef<'button'> & { tone?: 'navy' | 'gold' };
+type ButtonProps = ComponentPropsWithoutRef<'button'> & { tone?: 'primary' | 'gold' };
 
 export const Button = forwardRef<HTMLButtonElement, ButtonProps>(function Button(
   { tone, type = 'button', className, ...props }, ref,
