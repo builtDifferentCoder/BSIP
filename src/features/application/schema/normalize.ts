@@ -18,12 +18,8 @@ export function withoutInactivePostFields(values: DraftValues, preserveOfficeSlo
     delete normalized.additionalInformation;
   } else if (normalized.technical) {
     const technical = normalized.technical;
-    if (!technical.qualification || technical.qualification === 'None') {
-      delete technical.trainingInstitute;
-      delete technical.supervisor;
-      delete technical.trainingFrom;
-      delete technical.trainingTo;
-      delete technical.certificate;
+    for (const licence of technical.licences ?? []) {
+      if (licence.category !== 'Equivalent' && licence.category !== 'Others') delete licence.speciality;
     }
     if (!technical.pcaa?.holder) {
       if (technical.pcaa) technical.pcaa = { holder: technical.pcaa.holder };

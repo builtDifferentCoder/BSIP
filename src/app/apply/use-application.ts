@@ -27,6 +27,7 @@ import { prepareDocument } from '@/features/uploads/compress';
 import { publicEnv } from '@/lib/env';
 
 type UploadPath = ApplicationFilePath;
+type LicenceRows = NonNullable<NonNullable<DraftValues['technical']>['licences']>;
 type FileStatus = { text: string; error?: boolean };
 const blank: ApplicationView = { application: null };
 
@@ -384,6 +385,50 @@ export function useApplication(userId: string, config: ApplicationConfig) {
     setPending(next);
   }
 
+  async function changeLicences(next: LicenceRows, none: boolean, confirmRemoval = true) {
+    const previous = getValues('technical.licences') ?? [];
+    const pathAt = (index: number): UploadPath => `technical.licences.${index}.certificate`;
+    const moved = previous.flatMap(({ category }, index) => {
+      const destination = next.findIndex((licence) => licence.category === category);
+      return destination === index ? [] : [{ index, destination, path: pathAt(index) }];
+    });
+    const losesData = moved.some(({ index, destination, path }) => destination === -1 &&
+      (Object.entries(previous[index]).some(([key, value]) => key !== 'category' && !!value) ||
+        fileState.current[path]?.length || prepareTasks.current.has(path)));
+    if (confirmRemoval && losesData && !window.confirm('Remove the selected licence and its training details?')) return false;
+
+    if (moved.length) {
+      setBusy(true);
+      try {
+        await Promise.allSettled(moved.map(({ path }) => prepareTasks.current.get(path)));
+        const transfers = moved.flatMap(({ destination, path }) => {
+          const files = fileState.current[path];
+          const refs = uploads.current[path];
+          return destination >= 0 && files?.length ? [{ path: pathAt(destination), files, refs }] : [];
+        });
+        clearPendingFiles(moved.map(({ path }) => path));
+        for (const { path, files, refs } of transfers) {
+          fileState.current = { ...fileState.current, [path]: files };
+          if (refs) uploads.current[path] = refs;
+          hasUnbackedFiles.current.add(path);
+          const writing = (fileWrites.current.get(path) ?? Promise.resolve()).catch(() => {})
+            .then(() => writeFiles(userId, path, files));
+          fileWrites.current.set(path, writing);
+          void writing.then(() => hasUnbackedFiles.current.delete(path))
+            .catch(() => setMessage('Could not update file backups on this device.'));
+        }
+        setPending(fileState.current);
+      } finally {
+        setBusy(false);
+      }
+    }
+    setValue('technical.licences', next, { shouldDirty: true });
+    setValue('technical.none', none, { shouldDirty: true });
+    clearErrors('technical');
+    invalidate();
+    return true;
+  }
+
   async function clearLocal(all = true) {
     await Promise.allSettled(fileWrites.current.values());
     if (all) await clearBackup(userId).catch(() => {});
@@ -557,7 +602,7 @@ export function useApplication(userId: string, config: ApplicationConfig) {
 
   return {
     form, values, ready, busy, submitted, expired, restored, error, conflict, eligibility, pending, statuses, dialog,
-    dialogError, dialogBusy, status, invalidate, pick, clearPendingFiles, check, closeDialog, logOutFromDialog,
+    dialogError, dialogBusy, status, invalidate, pick, clearPendingFiles, changeLicences, check, closeDialog, logOutFromDialog,
     save: (version?: number | null) => void persist('save', version).catch((cause: Error) => setMessage(cause.message)),
     submit: () => void persist('submit').catch((cause: Error) => setMessage(cause.message)),
     discardLocal,

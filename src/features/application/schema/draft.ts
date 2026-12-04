@@ -8,12 +8,8 @@ import { investigations, investigationExperience } from '../data/investigations'
 import { officeSoftware } from '../data/office';
 import { postKeys } from '../data/posts';
 import { qualificationLevels } from '../data/qualification-levels';
-import {
-  hasPostLicenceConflict, licenceMismatchMessages, qualificationOptionsFor,
-  qualificationValues, technicalChoices, visibleBlocks,
-} from '../logic/derive';
+import { licenceCategories, licenceCategoriesFor, licenceDateIssues, qualificationOptionsFor, qualificationValues } from '../logic/derive';
 import { testCentreChoices } from '../test-centers';
-import { trainingDateError } from '../training-duration';
 import { cnicFormat, entry, isoDate, mobileFormat, optionalEntry, optionalNumber } from './common';
 import { fileRefSchema } from './file-ref';
 
@@ -70,8 +66,11 @@ export function draftSchema(config: ApplicationConfig, savedTestCentre?: string)
       percentage: optionalNumber(z.number().min(0).max(100)), ...certificate,
     })).max(100).optional(),
     technical: z.strictObject({
-      qualification: optionalEntry(z.enum(technicalChoices, { error: 'Choose one licence category only.' })),
-      trainingInstitute: company, supervisor: company, trainingFrom: date, trainingTo: date, ...certificate,
+      licences: z.array(z.strictObject({
+        category: z.enum(licenceCategories), institute: entry(120), supervisor: shortText,
+        ...certificate, from: date, to: date, speciality: company,
+      })).max(licenceCategories.length).optional(),
+      none: z.boolean().optional(),
       pcaa: z.strictObject({
         holder: z.boolean().optional(), number: shortText, valid: z.boolean().optional(),
         photo: file, validUptoPhoto: file,
@@ -126,24 +125,28 @@ export function draftSchema(config: ApplicationConfig, savedTestCentre?: string)
 
     const posts = values.posts ?? [];
     if (new Set(posts).size !== posts.length) issue(['posts'], 'Select each post only once.');
-    if (hasPostLicenceConflict(posts)) issue(['posts'], 'B1-only and B2-only posts cannot be selected together.');
     if (posts.length && values.relevantQualification &&
         !qualificationOptionsFor(posts).some((option) => option.value === values.relevantQualification)) {
       issue(['relevantQualification'], 'Select a qualification offered for the selected posts.');
     }
     const technical = values.technical;
-    const visible = visibleBlocks(posts);
-    if (visible.technical && technical?.qualification) {
-      for (const message of licenceMismatchMessages(posts, technical.qualification)) {
-        issue(['technical', 'qualification'], message);
+    const offered = licenceCategoriesFor(posts);
+    if (technical?.none && technical.licences?.length) {
+      issue(['technical', 'none'], 'Select None by itself.');
+    }
+    if (technical?.none && !offered.includes('None')) {
+      issue(['technical', 'none'], 'Select a licence category offered for the selected posts.');
+    }
+    const categories = new Set<string>();
+    technical?.licences?.forEach((licence, index) => {
+      const path = ['technical', 'licences', index];
+      if (!offered.includes(licence.category)) issue([...path, 'category'], 'Select a licence category offered for the selected posts.');
+      if (categories.has(licence.category)) issue([...path, 'category'], 'Select each licence category only once.');
+      categories.add(licence.category);
+      for (const { field, message } of licenceDateIssues(licence.from, licence.to, values.personal?.dateOfBirth, config.today)) {
+        issue([...path, field], message);
       }
-    }
-    if (visible.technical && technical?.qualification !== 'None') {
-      const range = trainingDateError(Date.parse(technical?.trainingFrom ?? ''),
-        Date.parse(technical?.trainingTo ?? ''), Date.parse(config.today));
-      if (range === 'future-start') issue(['technical', 'trainingFrom'], 'Training from date must be today or earlier (Step 3).');
-      if (range === 'date-order') issue(['technical', 'trainingTo'], 'Training to date must be on or after the from date (Step 3).');
-    }
+    });
 
     const rowGroups = ['investigationExperience', 'courses', 'additionalInformation', 'office'] as const;
     for (const group of rowGroups) {

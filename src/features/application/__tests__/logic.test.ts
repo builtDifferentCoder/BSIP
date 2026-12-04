@@ -7,7 +7,7 @@ import {
 } from '../logic/derive';
 import { checkEligibility } from '../logic/eligibility';
 import { percentage, totalExperience, totalInvestigationExperience, totalTechnicalExperience, yearsFromRange } from '../logic/experience';
-import { applicationFixture, config, fileRef } from './fixtures';
+import { applicationFixture, config, fileRef, licenceFixture } from './fixtures';
 
 describe('reference computations', () => {
   it('derives the visible blocks for each group and combines mixed posts', () => {
@@ -87,25 +87,22 @@ describe('eligibility outcomes and field paths', () => {
     });
   });
 
-  it('halts first on missing or incompatible posts', () => {
+  it('halts first on missing posts', () => {
     expect(checkEligibility({}, config).incomplete[0]?.path).toBe('posts');
-    const result = checkEligibility({ posts: ['tech-supt', 'tech-sup-fdr'] }, config);
-    expect(result.status).toBe('not_eligible');
-    expect(result.fails[0]?.path).toBe('posts');
   });
 
   it('returns the exact licence failure and accepts either B1/B2 category', () => {
     const values = applicationFixture();
-    const result = checkEligibility({ ...values, technical: { ...values.technical, qualification: 'B2' } }, config);
+    const result = checkEligibility({ ...values, technical: { licences: [licenceFixture('B2')] } }, config);
     expect(result.fails).toEqual([{
-      path: 'technical.qualification',
+      path: 'technical.licences',
       message: 'The post Technical Superintendent (BPS-15) requires a B1 licence (yours: B2).',
     }]);
     for (const qualification of ['B1', 'B2', 'Equivalent', 'Others'] as const) {
-      expect(checkEligibility({ ...values, posts: ['tech-asst-oproom'], technical: { ...values.technical, qualification } }, config).status).toBe('eligible');
+      expect(checkEligibility({ ...values, posts: ['tech-asst-oproom'], technical: { licences: [licenceFixture(qualification)] } }, config).status).toBe('eligible');
     }
     expect(checkEligibility({
-      ...values, posts: ['tech-asst-oproom'], technical: { ...values.technical, qualification: 'ATC' },
+      ...values, posts: ['tech-asst-oproom'], technical: { licences: [licenceFixture('ATC')] },
     }, config).fails[0]?.message).toContain('requires a B1/B2 licence');
   });
 
@@ -148,12 +145,12 @@ describe('eligibility outcomes and field paths', () => {
 
   it('leaves None advisory and still requires technical experience', () => {
     const values = applicationFixture();
-    const withNone = { ...values, technical: { qualification: 'None' as const } };
+    const withNone = { ...values, technical: { none: true } };
     expect(checkEligibility(withNone, config).status).toBe('eligible_with_warnings');
     const result = checkEligibility({ ...withNone, techExperience: undefined }, config);
     expect(result.incomplete[0]?.path).toBe('techExperience.orgs.0.name');
-    expect(result.warnings[0]?.path).toBe('technical.qualification');
-    expect(checkEligibility({ ...values, technical: undefined }, config).incomplete[0]?.path).toBe('technical.qualification');
+    expect(result.warnings[0]?.path).toBe('technical.none');
+    expect(checkEligibility({ ...values, technical: undefined }, config).incomplete[0]?.path).toBe('technical.licences');
   });
 
   it('validates training dates and PCAA evidence', () => {
@@ -161,8 +158,8 @@ describe('eligibility outcomes and field paths', () => {
     const check = (technical: typeof values.technical) => checkEligibility({
       ...values, technical: { ...values.technical, ...technical },
     }, config);
-    expect(check({ trainingFrom: '2026-05-02' }).fails[0]?.path).toBe('technical.trainingFrom');
-    expect(check({ trainingTo: '2023-01-01' }).fails[0]?.path).toBe('technical.trainingTo');
+    expect(check({ licences: [{ ...licenceFixture(), from: '2026-05-02' }] }).fails[0]?.path).toBe('technical.licences.0.from');
+    expect(check({ licences: [{ ...licenceFixture(), to: '2023-01-01' }] }).fails[0]?.path).toBe('technical.licences.0.to');
     const invalid = check({ pcaa: { holder: true } });
     expect(invalid.fails[0]?.path).toBe('technical.pcaa.valid');
     expect(invalid.incomplete[0]?.path).toBe('technical.pcaa.number');

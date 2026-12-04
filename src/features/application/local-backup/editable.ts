@@ -2,17 +2,12 @@ import type { DraftValues } from '../schema/draft';
 
 export function editableValues(values: DraftValues): DraftValues {
   const personal = values.personal;
-  const technical = values.technical;
   return {
     ...(personal && { personal: {
       passportNumber: personal.passportNumber, mobile: personal.mobile, email: personal.email, address: personal.address,
     } }),
     documents: values.documents,
     academics: values.academics?.length ? [{}, ...values.academics.slice(1)] : undefined,
-    ...(technical && { technical: {
-      trainingInstitute: technical.trainingInstitute, supervisor: technical.supervisor,
-      trainingFrom: technical.trainingFrom, trainingTo: technical.trainingTo,
-    } }),
     techExperience: values.techExperience,
     atc: values.atc,
     investigationExperience: values.investigationExperience,
@@ -31,7 +26,7 @@ export function restoreEditable(saved: DraftValues, backup: DraftValues): DraftV
   return {
     ...saved, ...defined(backup), testCenter: saved.testCenter,
     personal: { ...saved.personal, ...defined(backup.personal) },
-    ...(backup.technical && { technical: { ...saved.technical, ...defined(backup.technical) } }),
+    technical: saved.technical,
     ...(backup.academics && { academics: [saved.academics?.[0] ?? {}, ...backup.academics.slice(1)] }),
   };
 }

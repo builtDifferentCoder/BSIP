@@ -42,7 +42,7 @@ const fileLabels: Record<string, string> = {
   'personal.cnicBack': 'CNIC — back',
   'personal.domicileScan': 'Domicile scan',
   'academics.certificate': 'Educational degree / certificate',
-  'technical.certificate': 'Technical qualification certificate',
+  'technical.licences.certificate': 'Technical qualification certificate',
   'technical.pcaa.photo': 'Licence photograph',
   'technical.pcaa.validUptoPhoto': 'Valid-upto photograph',
   'driving.front': 'Driving licence — front side',

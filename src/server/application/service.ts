@@ -72,7 +72,10 @@ function comparableLocks(values: Record<string, unknown>) {
   if ('personal' in copy) copy.personal = compactFields(copy.personal, ['photo']);
   if ('driving' in copy) copy.driving = compactFields(copy.driving, ['front', 'back']);
   if (copy.technical && typeof copy.technical === 'object' && !Array.isArray(copy.technical)) {
-    const technical = records(compactFields(copy.technical, ['certificate']));
+    const technical = { ...records(copy.technical) };
+    if (Array.isArray(technical.licences)) {
+      technical.licences = technical.licences.map((licence) => compactFields(licence, ['certificate']));
+    }
     if ('pcaa' in technical) technical.pcaa = compactFields(technical.pcaa, ['photo', 'validUptoPhoto']);
     copy.technical = technical;
   }

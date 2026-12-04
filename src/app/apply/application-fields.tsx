@@ -12,7 +12,6 @@ import { postFor, postKeys, type PostKey } from '@/features/application/data/pos
 import { isLockedPath, valueAtPath } from '@/features/application/locked-fields';
 import { ageParts, ageText } from '@/features/application/logic/age';
 import { experienceRequired, licenceCategoriesFor, qualificationOptionsFor, totalFee } from '@/features/application/logic/derive';
-import { blockedPostLicence } from '@/features/application/post-licences';
 import type { DraftValues } from '@/features/application/schema/draft';
 import type { FileRef } from '@/features/application/schema/file-ref';
 import { testCentreGroups, testCentreLabel } from '@/features/application/test-centers';
@@ -175,18 +174,21 @@ const technicalPost = (key: PostKey) => ['tech', 'medical', 'hf'].includes(postF
 
 export function PostsCard({ app, feePerPost, save }: CardSave & { feePerPost: number }) {
   const selected = app.values.posts ?? [];
-  const blocked = blockedPostLicence(selected.map((key) => postFor(key).licCat));
   const { locked, disabled, message } = useField({ app, path: 'posts' });
   const fee = formatMoney(feePerPost);
-  function toggle(key: PostKey, checked: boolean) {
+  async function toggle(key: PostKey, checked: boolean) {
     const next = postKeys.filter((candidate) => candidate === key ? checked : selected.includes(candidate));
+    const offered = licenceCategoriesFor(next);
+    const technical = app.form.getValues('technical');
+    if (technical) {
+      const licences = (technical.licences ?? []).filter(({ category }) => offered.includes(category));
+      if (!await app.changeLicences(licences, !!technical.none && offered.includes('None'))) return;
+    }
     const relevant = app.form.getValues('relevantQualification');
     if (relevant && !qualificationOptionsFor(next).some((option) => option.value === relevant)) {
       app.form.setValue('relevantQualification', '');
       app.form.setValue('relevantQualificationOther', '');
     }
-    const licence = app.form.getValues('technical.qualification');
-    if (licence && !licenceCategoriesFor(next).includes(licence)) app.form.setValue('technical.qualification', undefined);
     app.form.setValue('posts', next.length ? next : undefined, { shouldDirty: true, shouldValidate: true });
     app.invalidate();
   }
@@ -197,7 +199,7 @@ export function PostsCard({ app, feePerPost, save }: CardSave & { feePerPost: nu
         const post = postFor(key);
         return <div className="checkline post-chk-row" key={key}>
           <input type="checkbox" className="post-chk" id={key === postKeys[0] ? 'posts' : 'post-' + key}
-            checked={selected.includes(key)} disabled={disabled || (!!blocked && post.licCat === blocked)}
+            checked={selected.includes(key)} disabled={disabled}
             onChange={(event) => toggle(key, event.currentTarget.checked)} />
           <label htmlFor={key === postKeys[0] ? 'posts' : 'post-' + key}>
             <b>{post.label}</b> — {post.seats} {post.seats > 1 ? 'posts' : 'post'} &nbsp;|&nbsp; Fee: <b>{fee}</b>
@@ -215,9 +217,6 @@ export function PostsCard({ app, feePerPost, save }: CardSave & { feePerPost: nu
     {group(false)}
     {locked && <Locked />}
     <FieldMessage path="posts" message={message} />
-    {(blocked === 'B1' || blocked === 'B2') && !locked && <div className="notebox" role="status">
-      {blocked}-only posts are unavailable while a {blocked === 'B1' ? 'B2' : 'B1'}-only post is selected.
-    </div>}
     <div className="notebox"><b>Example:</b> tick any 2 posts and the total fee becomes {formatMoney(2 * feePerPost)}. Tick 3 posts and it is {formatMoney(3 * feePerPost)} — {fee} for every post you tick.</div>
     {!!selected.length && <div className="reqbox">
       <b>Your selected posts ({selected.length}):</b>

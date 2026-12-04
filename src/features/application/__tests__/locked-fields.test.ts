@@ -7,10 +7,13 @@ it('recognizes exact and nested locks, including the first academic row only', (
   expect(isLockedPath('academics[0].certificate.publicId')).toBe(true);
   expect(isLockedPath('personal.photo.publicId')).toBe(true);
   expect(isLockedPath('technical.pcaa.holder')).toBe(true);
+  expect(isLockedPath('technical.licences[1].certificate')).toBe(true);
+  expect(isLockedPath('technical.licences.0.supervisor')).toBe(true);
+  expect(isLockedPath('technical.none')).toBe(true);
   expect(isLockedPath('posts[1]')).toBe(true);
   for (const path of [
     'academics.1.certificate', 'personal.mobile', 'personal.address', 'personal.photoBackup',
-    'technical.supervisor', 'voucher.receiptPublicId', 'voucher.verifiedAt',
+    'voucher.receiptPublicId', 'voucher.verifiedAt',
   ]) expect(isLockedPath(path)).toBe(false);
 });
 

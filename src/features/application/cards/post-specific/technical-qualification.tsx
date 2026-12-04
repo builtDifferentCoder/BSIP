@@ -1,44 +1,56 @@
-import { FileField, Required } from '@/app/apply/application-fields';
+import { FieldMessage, FileField, Locked, Required, useField } from '@/app/apply/application-fields';
 import type { ApplicationUI } from '@/app/apply/application-form';
 import { licenceCategoriesFor } from '../../logic/derive';
-import { trainingDateError, trainingDuration } from '../../training-duration';
-import { CheckLine, PostInput, RadioLine, setPostField } from './fields';
+import { CheckLine, PostInput, setPostField } from './fields';
 
 const pcaaFiles = ['technical.pcaa.photo', 'technical.pcaa.validUptoPhoto'] as const;
 
 export function TechnicalQualification({ app }: { app: ApplicationUI }) {
   const technical = app.values.technical;
   const choices = licenceCategoriesFor(app.values.posts ?? []);
-  const categories = choices.slice(0, -3).join(' / ');
-  const training = !!technical?.qualification && technical.qualification !== 'None';
-  const from = technical?.trainingFrom ?? '';
-  const to = technical?.trainingTo ?? '';
-  const local = new Date();
-  const today = new Date(Date.UTC(local.getFullYear(), local.getMonth(), local.getDate())).toISOString().slice(0, 10);
-  const dateError = trainingDateError(Date.parse(from), Date.parse(to), Date.parse(today));
-  const duration = dateError ? null : trainingDuration(Date.parse(from), Date.parse(to));
+  const licences = technical?.licences ?? [];
+  const { disabled, locked, message } = useField({ app, path: 'technical.licences' });
+  const noneMessage = useField({ app, path: 'technical.none' }).message;
+  const today = new Date().toLocaleDateString('sv-SE');
   return <div>
     <h3>Technical Qualification <Required /></h3>
-    <p className="hint">Your selected technical post(s) require: {categories}. Only those categories are offered below, plus Equivalent / Others / None.</p>
-    <RadioLine app={app} path="technical.qualification" label="Technical Qualification" choices={choices.map((value) => ({
-      value, label: value === 'ATC' ? 'ATC Course Qualified' : value,
-    }))} />
+    <p className="hint">Tick every licence category you hold. For each one, fill in its training details below.</p>
+    <div className="radioline" role="group" aria-label="Technical Qualification">
+      {choices.map((category, index) => {
+        const checked = category === 'None' ? !!technical?.none : licences.some((licence) => licence.category === category);
+        return <label key={category}>
+          <input type="checkbox" id={category === 'None' ? 'technical.none' : index === 0 ? 'technical.licences' : undefined}
+            checked={checked} disabled={disabled} onChange={(event) => {
+              const selected = event.currentTarget.checked;
+              if (category === 'None') void app.changeLicences([], selected);
+              else {
+                const current = app.form.getValues('technical.licences') ?? [];
+                void app.changeLicences(selected ? [...current, { category }] : current.filter((licence) => licence.category !== category), false);
+              }
+            }} />
+          {' '}{category === 'ATC' ? 'ATC Course Qualified' : category}
+        </label>;
+      })}
+    </div>
+    {locked && <Locked />}
+    <FieldMessage path="technical.licences" message={message} />
+    <FieldMessage path="technical.none" message={noneMessage} />
     <p className="muted">If you select <b>None</b>, your application will still be accepted — but you will be automatically rejected for the examination test.</p>
-    {training && <div>
-      <PostInput app={app} path="technical.trainingInstitute" label="Name of training institute" placeholder="Name of the training institute" required />
-      <PostInput app={app} path="technical.supervisor" label="Name of supervisor" required />
-      <FileField app={app} path="technical.certificate" label="Technical qualification certificate" required />
-      <div className="row2">
-        <PostInput app={app} path="technical.trainingFrom" label="From" type="date" max={to && to < today ? to : today}
-          aria-describedby="techTrainingDuration" required />
-        <PostInput app={app} path="technical.trainingTo" label="To" type="date" min={from || undefined}
-          aria-describedby="techTrainingDuration" required />
-      </div>
-      <p className="muted" id="techTrainingDuration" aria-live="polite">
-        {dateError === 'future-start' ? 'Enter a From date of today or earlier.' :
-          dateError === 'date-order' ? 'Enter a To date on or after the From date.' : duration && 'Duration: ' + duration}
-      </p>
-    </div>}
+    {licences.map((licence, index) => {
+      const path = `technical.licences.${index}` as const;
+      return <div className="orgblock" key={licence.category}>
+        <h4>{licence.category} — training details</h4>
+        <PostInput app={app} path={`${path}.institute`} label="Name of training institute" maxLength={120} required />
+        <PostInput app={app} path={`${path}.supervisor`} label="Name of supervisor" maxLength={80} required />
+        <FileField app={app} path={`${path}.certificate`} label="Technical qualification certificate" required />
+        <div className="row2">
+          <PostInput app={app} path={`${path}.from`} label="From" type="date" max={licence.to || today} required />
+          <PostInput app={app} path={`${path}.to`} label="To" type="date" min={licence.from || undefined} max={today} required />
+        </div>
+        {(licence.category === 'Equivalent' || licence.category === 'Others') &&
+          <PostInput app={app} path={`${path}.speciality`} label="Please specify (speciality in aircraft maintenance)" required />}
+      </div>;
+    })}
     <h3>PCAA Licence</h3>
     <CheckLine app={app} path="technical.pcaa.holder" label="I am a PCAA licence holder." afterChange={(checked) => {
       if (!checked) {

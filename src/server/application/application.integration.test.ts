@@ -137,9 +137,9 @@ it('rejects invalid eligibility and files, trusts server fees, issues one vouche
     await expect(service.submit(owner, { values: { ...values, relevantQualification: 'Primary' } }))
       .rejects.toMatchObject({ status: 422 });
     await expect(service.saveDraft(owner, { version: null, values: {
-      ...values, technical: { qualification: ['B1', 'B2'] },
+      ...values, technical: { licences: values.technical?.licences, none: true },
     } })).rejects.toMatchObject({ status: 422, details: { fields: expect.arrayContaining([
-      { path: 'technical.qualification', message: 'Choose one licence category only.' },
+      { path: 'technical.none', message: 'Select None by itself.' },
     ]) } });
 
     const photo = values.personal!.photo!;
@@ -172,14 +172,16 @@ it('rejects invalid eligibility and files, trusts server fees, issues one vouche
     const card = edited.application!.data as DraftValues;
     const originalAcademic = card.academics![0];
     card.academics!.push({ level: 'Matric', institute: 'Additional institute' });
-    card.technical!.supervisor = 'Updated supervisor';
+    card.technical!.licences![0].supervisor = 'Updated supervisor';
+    await expect(service.updateSubmitted(owner, { values: { technical: card.technical } }))
+      .rejects.toMatchObject({ status: 403, code: 'LOCKED_FIELD' });
     const updatedCard = await service.updateSubmitted(owner, {
       version: edited.application!.version, values: submittedPatch(card),
     });
     expect(updatedCard.application?.data.academics).toEqual([
       originalAcademic, { level: 'Matric', institute: 'Additional institute' },
     ]);
-    expect(updatedCard.application?.data.technical).toMatchObject({ qualification: 'B1', supervisor: 'Updated supervisor' });
+    expect(updatedCard.application?.data.technical).toMatchObject({ licences: [{ category: 'B1', supervisor: 'Demo Supervisor' }] });
     await expect(tx.transaction((nested) => nested.update(applications).set({ cnic: '9999999999999' })
       .where(eq(applications.id, voucher.applicationId)))).rejects.toThrow();
 
