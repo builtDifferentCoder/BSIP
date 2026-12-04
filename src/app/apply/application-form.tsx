@@ -9,7 +9,7 @@ import { postFor } from '@/features/application/data/posts';
 import { termsFor } from '@/features/application/data/terms';
 import { totalFee } from '@/features/application/logic/derive';
 import { focusApplicationField, useApplication } from './use-application';
-import { ApplicationCard, DocumentsCard, PersonalCard, PostsCard, TestCenterCard } from './application-fields';
+import { ApplicationCard, DocumentsCard, PersonalCard, PostsCard } from './application-fields';
 
 export function ApplicationForm({ userId, config }: { userId: string; config: ApplicationConfig }) {
   const app = useApplication(userId, config);
@@ -48,7 +48,6 @@ export function ApplicationForm({ userId, config }: { userId: string; config: Ap
       <PostsCard app={app} feePerPost={config.feePerPost} save={save} />
       <PostSpecificCard app={app} recruitmentYear={config.recruitmentYear} save={save} />
       <DocumentsCard app={app} save={save} />
-      <TestCenterCard app={app} />
       {submitted ? <div className="result ok">
         <h3>Application submitted</h3><a href="/voucher">View voucher</a>
       </div> : <>

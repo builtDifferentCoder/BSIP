@@ -4,10 +4,12 @@ import { districts, type Province } from './districts';
 // https://www.pbs.gov.pk/wp-content/uploads/2020/07/List-of-Administrative-Districts-2023.pdf
 // Headquarters and towns cross-checked against district profiles and the PBS census archive:
 // https://www.pbs.gov.pk/censusarchive/
+// https://khushab.punjab.gov.pk/our_history
+// https://sferp.gos.pk/wp-content/uploads/2025/11/ESMP-Rehabilitation-of-District-Jasmshoro-Road-Package-4.pdf
 const headquarters: Partial<Record<Province, Readonly<Record<string, string>>>> = {
   Punjab: { Khushab: 'Jauharabad', Taunsa: 'Taunsa Sharif' },
   Sindh: {
-    Ghotki: 'Mirpur Mathelo', Jamshoro: 'Kotri', Kashmore: 'Kandhkot',
+    Ghotki: 'Mirpur Mathelo', Kashmore: 'Kandhkot',
     'Karachi Central': 'Karachi', 'Karachi East': 'Karachi', 'Karachi South': 'Karachi',
     'Karachi West': 'Karachi', Keamari: 'Karachi', Korangi: 'Karachi', Malir: 'Karachi',
     'Qambar Shahdadkot': 'Qambar', 'Shaheed Benazirabad (Nawabshah)': 'Nawabshah', Tharparkar: 'Mithi',
@@ -42,7 +44,7 @@ const otherTowns: Partial<Record<Province, readonly string[]>> = {
     'Mailsi', 'Minchinabad', 'Muridke', 'Pasrur', 'Pattoki', 'Pind Dadan Khan', 'Pindi Bhattian', 'Sadiqabad',
     'Sambrial', 'Samundri', 'Shakargarh', 'Shorkot', 'Taxila', 'Timman', 'Wah Cantt', 'Yazman'],
   Sindh: ['Digri', 'Dokri', 'Garhi Khuda Bakhsh', 'Gharo', 'Ghotki', 'Hala', 'Islamkot', 'Jamshoro',
-    'Kamber', 'Kashmore', 'Keti Bandar', 'Khipro', 'Kingri', 'Kunri', 'Mehrabpur', 'Mehar', 'Moro',
+    'Kamber', 'Kashmore', 'Keti Bandar', 'Khipro', 'Kingri', 'Kotri', 'Kunri', 'Mehrabpur', 'Mehar', 'Moro',
     'Nasirabad', 'Naukot', 'Pano Aqil', 'Pir Jo Goth', 'Ranipur', 'Ratodero', 'Rohri', 'Sakrand',
     'Sehwan', 'Shahdadkot', 'Shahdadpur', 'Sinjhoro', 'Tando Adam', 'Tando Bago', 'Tharu Shah'],
   'Khyber Pakhtunkhwa': ['Akora Khattak', 'Balakot', 'Bara', 'Besham', 'Chakdara', 'Dargai', 'Havelian',

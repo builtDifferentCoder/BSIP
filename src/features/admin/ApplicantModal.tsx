@@ -6,6 +6,7 @@ import { ModalDialog } from '@/components/ui/ModalDialog';
 import { formatMoney } from '@/config/site';
 import { valueAtPath } from '@/features/application/locked-fields';
 import { posts, type PostKey } from '@/features/application/data/posts';
+import { testCentreLabel } from '@/features/application/test-centers';
 import type { ApplicantDetail } from '@/server/admin/applicants';
 import { ApprovalSuccess, ApprovePayment } from './ApprovePayment';
 import { adminDate } from './format';
@@ -106,7 +107,7 @@ function ApplicantSections({ detail }: { detail: ApplicantDetail }) {
         <h2>2. Posts Applied For</h2>
         <dl className="admin-detail-values">
           <div><dt>Posts applied for</dt><dd>{selected.map((key) => posts[key].label).join(', ') || '—'}</dd></div>
-          <div><dt>Preferred test centre</dt><dd><DisplayValue value={data.testCenter} /></dd></div>
+          <div><dt>Preferred test centre</dt><dd><DisplayValue value={typeof data.testCenter === 'string' ? testCentreLabel(data.testCenter) : undefined} /></dd></div>
           <div><dt>Total application fee</dt><dd>{detail.application?.fee != null ? formatMoney(detail.application.fee) : '—'}</dd></div>
         </dl>
       </Card>

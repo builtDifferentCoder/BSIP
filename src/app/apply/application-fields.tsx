@@ -15,7 +15,7 @@ import { experienceRequired, licenceCategoriesFor, qualificationOptionsFor, tota
 import { blockedPostLicence } from '@/features/application/post-licences';
 import type { DraftValues } from '@/features/application/schema/draft';
 import type { FileRef } from '@/features/application/schema/file-ref';
-import { testCentreChoices } from '@/features/application/test-centers';
+import { testCentreGroups, testCentreLabel } from '@/features/application/test-centers';
 import type { ApplicationUI, CardSave } from './application-form';
 
 type Path = FieldPath<DraftValues>;
@@ -58,8 +58,9 @@ function InputField({ app, path, label, required, ...input }: Label &
   </div>;
 }
 
-function SelectField({ app, path, label, required, choices, placeholder = '— Select —', unavailable, onChange }: Label & {
+function SelectField({ app, path, label, required, choices, placeholder = '— Select —', unavailable, onChange, groups }: Label & {
   choices: readonly (string | { value: string; label: string })[];
+  groups?: typeof testCentreGroups;
   placeholder?: string; unavailable?: boolean; onChange?: () => void;
 }) {
   const { locked, message, disabled } = useField({ app, path });
@@ -74,6 +75,9 @@ function SelectField({ app, path, label, required, choices, placeholder = '— S
       <option value="">{placeholder}</option>
       {choices.map((choice) => typeof choice === 'string' ? <option key={choice}>{choice}</option> :
         <option key={choice.value} value={choice.value}>{choice.label}</option>)}
+      {groups?.map(({ province, choices }) => <optgroup key={province} label={province}>
+        {choices.map(({ id, label }) => <option key={id} value={id}>{label}</option>)}
+      </optgroup>)}
     </select>
     {locked && <Locked />}
     <FieldMessage path={path} message={message} />
@@ -224,6 +228,7 @@ export function PostsCard({ app, feePerPost, save }: CardSave & { feePerPost: nu
       })}</ul>
       <b>Total fee: {formatMoney(totalFee(selected, feePerPost))}</b> — {fee} per post ticked.
     </div>}
+    <TestCentreField app={app} />
     {save}
   </ApplicationCard>;
 }
@@ -238,9 +243,10 @@ export function DocumentsCard({ app, save }: CardSave) {
   </ApplicationCard>;
 }
 
-export function TestCenterCard({ app }: { app: ApplicationUI }) {
-  return <ApplicationCard step={5} title="Test Centers">
-    <SelectField app={app} path="testCenter" label="Preferred test centre" choices={testCentreChoices(app.values.testCenter)}
-      placeholder="— Select a test center —" required />
-  </ApplicationCard>;
+function TestCentreField({ app }: { app: ApplicationUI }) {
+  const saved = app.submitted ? app.values.testCenter : undefined;
+  const legacy = saved && !testCentreGroups.some(({ choices }) => choices.some(({ id }) => id === saved));
+  return <SelectField app={app} path="testCenter" label="Preferred test centre" required
+    placeholder="— Select a test centre —" groups={testCentreGroups}
+    choices={legacy ? [{ value: saved, label: testCentreLabel(saved) }] : []} />;
 }

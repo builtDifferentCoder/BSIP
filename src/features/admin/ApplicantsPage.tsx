@@ -6,7 +6,7 @@ import { Card, Result } from '@/components/ui';
 import { formatMoney } from '@/config/site';
 import { postFor, postKeys } from '@/features/application/data/posts';
 import { districts } from '@/features/application/data/districts';
-import { testCenters } from '@/features/application/test-centers';
+import { testCenters, testCentreLabel } from '@/features/application/test-centers';
 import type { ApplicantList } from '@/server/admin/applicants';
 import type { ApplicantQuery } from './applicants';
 import { ApplicantModal } from './ApplicantModal';
@@ -77,7 +77,7 @@ function ApplicantsTable({ data, showActions, onOpen, onAction }: {
       <td>{(data.page - 1) * data.pageSize + index + 1}</td>
       <td><button type="button" className="applicant-name" onClick={(event) => { event.stopPropagation(); onOpen(row.userId); }}>{row.fullName}</button></td>
       <td>{row.cnic ?? '—'}</td><td>{row.posts.map((post) => post.label).join(', ') || '—'}</td>
-      <td>{row.testCentre ?? '—'}</td><td>{row.province ?? '—'}</td><td>{row.voucherNo ?? '—'}</td>
+      <td>{row.testCentre ? testCentreLabel(row.testCentre) : '—'}</td><td>{row.province ?? '—'}</td><td>{row.voucherNo ?? '—'}</td>
       <td>{row.amount == null ? '—' : formatMoney(row.amount)}</td><td><StatusBadge status={row.voucherStatus} /></td>
       <td>{adminDate(row.submittedAt)}</td>
       {showActions && <td>{row.voucherId && row.voucherStatus === 'unverified' && <div className="admin-controls receipt-row-actions">
@@ -138,7 +138,7 @@ export function ApplicantsPage({ data, query, id, invalidFilter }: {
           <select id="applicant-centre" value={query.centre ?? ''} onChange={(event) => choose('centre', event.target.value)}>
             <option value="">All centres</option>
             {[...new Set([...testCenters, ...(query.centre ? [query.centre] : [])])].map((centre) =>
-              <option key={centre}>{centre}</option>)}
+              <option key={centre}>{testCentreLabel(centre)}</option>)}
           </select>
         </div>
         <div><label htmlFor="applicant-province">Province</label>

@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { formatMoney, site } from '@/config/site';
 import { blockedPostLicence } from './post-licences';
-import { testCenters } from './test-centers';
+import { testCenters, testCentreLabel } from './test-centers';
 import { trainingDateError, trainingDuration } from './training-duration';
 
 const sample = readFileSync(join(
@@ -73,7 +73,7 @@ export function applicationMarkup() {
     '<div id="postChecks"></div>\n    <div role="status"><div id="postLicenceNote" class="notebox hidden"></div></div>');
   const centerOptions = testCenters.map((center) => {
     const label = escapeHtml(center);
-    return `      <option value="${label}">${label}</option>`;
+    return `      <option value="${label}">${testCentreLabel(center)}</option>`;
   }).join('\n');
   form = replace(form, '<!-- STEP 6 : ELIGIBILITY CHECK -->', `<div class="card">
     <h2><span class="step">5</span> Test Centers</h2>

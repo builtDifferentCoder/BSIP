@@ -36,7 +36,7 @@ The default portal branding is Nobel Training and Assessment Services (NTAS). Ex
 | `NEXT_PUBLIC_MAX_UPLOAD_MB` | Public | `5` | Maximum size of each upload |
 | `NEXT_PUBLIC_ALLOWED_UPLOAD_TYPES` | Public | `.jpg,.jpeg,.png,.pdf` | Allowed extensions, narrowed to images for the passport-size photograph |
 | `NEXT_PUBLIC_APPLICATION_PREFIX` | Public | `BASIP-2026-` | Application reference display prefix. The database application ID is a UUID. |
-| `NEXT_PUBLIC_APPLICATIONS_OPEN` | Public | `true` | Enables the single-page application |
+| `NEXT_PUBLIC_APPLICATIONS_OPEN` | Public | `true` | Enables the application |
 | `NEXT_PUBLIC_ENABLE_STYLEGUIDE` | Public | `true` | Exposes the private development route when enabled. Set false in production. |
 | `NEXT_PUBLIC_CLOUDINARY_CLOUD_NAME` | Public | `etta-recruitment` | Cloudinary cloud used by the direct-upload client. Match the server cloud name. |
 | `NEXT_PUBLIC_LOCAL_BACKUP_DEBOUNCE_MS` | Public | `500` | Milliseconds before buffering form changes to local backup |
@@ -74,7 +74,7 @@ The default portal branding is Nobel Training and Assessment Services (NTAS). Ex
 | `ADMIN_SEED_EMAIL` | `admin@example.invalid` | Admin seed account email |
 | `ADMIN_SEED_PASSWORD` | Generated strong password | Admin seed password |
 
-`NEXT_PUBLIC_TEST_CENTRES` is a comma-separated list for the required Card 5 select. Confirm the example list with NTAS. `ADMIN_SEED_NAME` supplies the initial staff name. The production seed requires at least 12 characters and rejects the development password.
+`NEXT_PUBLIC_TEST_CENTRE_PROVINCES` filters the required Step 2 select by province. Use `"Punjab,Sindh,Islamabad (ICT)"` for all available centres. `ADMIN_SEED_NAME` supplies the initial staff name. The production seed requires at least 12 characters and rejects the development password.
 
 Set `ADMIN_JWT_SECRET` to at least 32 characters and use a different value from `JWT_SECRET`. The admin cookie is `ADMIN_COOKIE_NAME` (default `basip_admin`) and lasts `ADMIN_JWT_EXPIRES_IN` (default `8h`). Its name must differ from the candidate cookie.
 

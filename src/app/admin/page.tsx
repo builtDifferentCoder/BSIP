@@ -30,7 +30,7 @@ export default async function AdminPage({ searchParams }: {
   const query = statsQueryParams.catch({ range: '30d', granularity: 'day' }).parse(await searchParams);
   const data = await getStats(query);
   const statusData = data.statuses.map((row) => ({ ...row, color: statusColors[row.key].color, href: applicantsLink('status', row.key) }));
-  const centreData = data.centres.map((row) => ({ ...row, href: applicantsLink('centre', row.label) }));
+  const centreData = data.centres.map((row) => ({ ...row, href: applicantsLink('centre', row.id) }));
   const postData = data.posts.map((row) => ({ ...row, href: applicantsLink('post', row.key) }));
   const regionData = data.provinces.map((row) => ({ ...row, href: applicantsLink('province', row.label) }));
   const hasSubmissions = data.totals.submitted > 0;
@@ -54,10 +54,13 @@ export default async function AdminPage({ searchParams }: {
           row.count, (hasRegistrations ? 100 * row.count / data.totals.registered : 0).toFixed(1) + '%',
         ])} />
       </ChartCard>
-      <ChartCard title="Applicants by test centre" empty={!hasSubmissions}
-        chart={<CountBars data={centreData} title="Applicants by test centre" />}>
+      <ChartCard title="Applicants by test centre" empty={!centreData.some(({ count }) => count > 0)} stacked
+        chart={<CountBars data={centreData.filter(({ count }) => count > 0).slice(0, 15)} title="Applicants by test centre" />}>
+        <h3>By province</h3>
+        <ExactValues label="Test centre counts by province" headers={['Province', 'Applicants']}
+          rows={data.centreProvinces.map(({ label, count }) => [label, count])} />
         <ExactValues label="Test centre counts" headers={['Test centre', 'Applicants']} rows={centreData.map((row) => [
-          <Link key={row.label} href={row.href}>{row.label}</Link>, row.count,
+          <Link key={row.id} href={row.href}>{row.label}</Link>, row.count,
         ])} />
       </ChartCard>
       <ChartCard title="Applications per post" empty={!hasSubmissions}

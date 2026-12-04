@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { testCentreProvinces } from '@/features/application/data/test-centres';
 
 const text = z.string().trim().min(1);
 const integer = z.coerce.number().int();
@@ -47,9 +48,9 @@ export const publicEnvSchema = z.object({
   NEXT_PUBLIC_VOUCHER_PREFIX: text.transform((prefix) => prefix === '1BILL-ETTA-' ? '1BILL-NTAS-' : prefix).default('1BILL-NTAS-'),
   NEXT_PUBLIC_APPLICATION_PREFIX: text.default('BASIP-2026-'),
   NEXT_PUBLIC_PAYMENT_METHODS: z.preprocess((value) => value ?? '1bill,jazzcash', csv.pipe(z.array(z.enum(['1bill', 'jazzcash'])).min(1))),
-  NEXT_PUBLIC_TEST_CENTRES: text.optional().transform((value) =>
-    value ? [...new Set(value.split(',').map((item) => item.trim()).filter(Boolean))] : undefined,
-  ).refine((value) => value === undefined || value.length > 0, 'Supply at least one test centre.'),
+  NEXT_PUBLIC_TEST_CENTRE_PROVINCES: text.transform((value) =>
+    [...new Set(value.split(',').map((item) => item.trim()))],
+  ).pipe(z.array(z.enum(testCentreProvinces)).min(1)).prefault('Punjab,Sindh,Islamabad (ICT)'),
   NEXT_PUBLIC_APPLICATIONS_OPEN: boolean.default(true),
   NEXT_PUBLIC_USE_MOCK_API: boolean.default(true),
   NEXT_PUBLIC_ENABLE_STYLEGUIDE: boolean.default(false),
@@ -115,7 +116,7 @@ export const publicEnv = readEnv(publicEnvSchema, {
   NEXT_PUBLIC_VOUCHER_PREFIX: process.env.NEXT_PUBLIC_VOUCHER_PREFIX,
   NEXT_PUBLIC_APPLICATION_PREFIX: process.env.NEXT_PUBLIC_APPLICATION_PREFIX,
   NEXT_PUBLIC_PAYMENT_METHODS: process.env.NEXT_PUBLIC_PAYMENT_METHODS,
-  NEXT_PUBLIC_TEST_CENTRES: process.env.NEXT_PUBLIC_TEST_CENTRES || undefined,
+  NEXT_PUBLIC_TEST_CENTRE_PROVINCES: process.env.NEXT_PUBLIC_TEST_CENTRE_PROVINCES || undefined,
   NEXT_PUBLIC_APPLICATIONS_OPEN: process.env.NEXT_PUBLIC_APPLICATIONS_OPEN,
   NEXT_PUBLIC_USE_MOCK_API: process.env.NEXT_PUBLIC_USE_MOCK_API,
   NEXT_PUBLIC_ENABLE_STYLEGUIDE: process.env.NEXT_PUBLIC_ENABLE_STYLEGUIDE,

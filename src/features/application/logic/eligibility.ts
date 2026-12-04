@@ -197,7 +197,7 @@ export function checkEligibility(values: DraftValues, config: EligibilityConfig)
   checks.require(values.personal?.photo, 'personal.photo', 'Photograph (Step 1)');
   checks.require(values.documents?.degrees?.length, 'documents.degrees', 'Academic degrees / result cards (Step 4)');
   checks.require(values.academics?.[0]?.certificate, 'academics.0.certificate', 'Educational degree / certificate (Step 3)');
-  checks.require(values.testCenter, 'testCenter', 'Test center (Step 5)');
+  checks.require(values.testCenter, 'testCenter', 'Preferred test centre (Step 2)');
 
   if (incomplete.length) return result('incomplete');
   if (fails.length) return result('not_eligible');
