@@ -1,48 +1,59 @@
 # Application form specification
 
-The application is one page at `/apply`. Read [Eligibility rules](eligibility-rules.md) for gating and [Open questions](open-questions.md) for implementation defaults. Use the approved reference for the form layout and copy where this specification gives no revisions.
+The application has five pages under /apply/[step]. Read [Eligibility rules](eligibility-rules.md) for gating and [Open questions](open-questions.md) for implementation defaults. Use the approved reference for the form layout and copy where this specification gives no revisions.
+
+## Client change log — 2026-12-04
+
+- Personal Information keeps the required locked passport-size photograph and removes the CNIC front, CNIC back and domicile scan uploads. The CNIC number and Domicile fields remain.
+- Postal address collects permanent address, tehsil, province, province-filtered city and district, domicile and temporary address. The same-address checkbox copies and continuously recomputes the permanent address on the client and server. The postal address stays editable after submission.
+- Preferred test centre moves to Posts Applied For. Offer district headquarters in Punjab and Sindh plus Islamabad, filtered by configured provinces. Store a stable centre ID and lock it on submission. Admin statistics show the top 15, province totals and a full table with zero counts.
+- Technical qualification accepts B1, B2 and ATC together where offered, with Equivalent, Others and exclusive None. Each selected licence has its own locked training details and certificate. The PCAA section and per-organisation certificates retain their rules.
+- Academic qualifications collect qualification, institute and obtained and total marks or CGPA, with two decimal places. Remove grade, percentage and certificates. The first row remains tied to the relevant qualification and locks on submission.
+- All MS Office certificates and supporting experience certificates become optional. Remove the supporting degrees and result cards upload.
+- Divide the form into Personal Information, Posts Applied For, Post-Specific Requirements, Supporting Documents and Review. Add page validation, Save & Continue, Back, draft Save, restored progress, offline continuation and syncing, linked review errors and submitted Update & Continue.
+- Convert saved drafts and submitted applications to the revised data shape. Retain submitted historical files in the admin audit view and grandfather missing historical training details and unmapped submitted centre labels.
 
 ## Flow changes approved by the client
 
 - The form flow is Eligibility → Declaration & Submit → Voucher → Receipt. Remove the original in-form Payment card. The server issues a voucher when submission succeeds, and the browser opens `/voucher`. The applicant pays outside the site and returns to upload a receipt.
-- Keep seven numbered cards. Cards 1–4 cover Personal Information, Posts Applied For, Post-Specific Requirements and Supporting Documents. Keep Test Centers as Card 5, Check Eligibility as Card 6 and Declaration & Submit as Card 7. An eligible result, with or without warnings, reveals Card 7. Edits to Cards 1–5 reset eligibility and declaration before submission.
-- Add one navy “Save” button at the bottom of each of Cards 1–4. Each button saves the entire current draft, including the test center when selected. Show the muted “Saved at …” line or the appropriate saving, unsaved or offline status. Back up unsaved changes on the device and restore them after refresh, offline use or session expiry. See [backend contract](backend.md#h-local-backup-and-sessions).
-- On a submitted application, show locked fields as read-only, keep permitted fields editable and change the Save actions to “Update application”. Replace the eligibility and declaration cards with a confirmation and a voucher link. See [locked fields](backend.md#d-fields-locked-after-submission).
-- Keep the approved licence exclusion, required test center and Technical Qualification fields and date rules specified below. Use these section names and requirements when an example in a later implementation prompt uses older numbering or fields.
+- Use the routes /apply/personal, /apply/posts, /apply/requirements, /apply/documents and /apply/review. /apply resumes an allowed saved step or opens the first incomplete page.
+- Show step number, name and navigation above each numbered card. Mark completed steps with a check and allow navigation up to the first incomplete step.
+- Save & Continue validates the current page against its shared submit rules, links errors to fields, uploads pending files and saves the draft before moving forward. Offline saves keep a local copy and continue, then sync on reconnect. Preserve the local copy on authentication expiry.
+- Back keeps locally backed-up edits. Save writes a partial draft and stays on the page. Keep save status, reload recovery, beforeunload and logout protection across routes.
+- After submission, locked fields are read-only. Update & Continue uses PATCH. Review shows the submitted summary and voucher link.
 
 Unless marked otherwise, text inputs are optional, trimmed for presence checks and have no sample pattern or length restriction. “Required” means the sample eligibility or submission handler checks it, unless a row explicitly describes a label-only requirement. Image/PDF uploads accept `.jpg,.jpeg,.png,.pdf`. The Step 4 hint advertises a 5 MB per-file limit. The sample does not check size or inspect content. The portal enforces the configured type and size limits. Uploads are single-file unless marked multiple.
 
 ## 1. Personal Information
 
-All fields show for every candidate except the district detail field.
+City and district detail fields appear when their corresponding selection is Other.
 
 | Label | Input, in display order | Required and validation |
 |---|---|---|
 | Full name | Text with name autocomplete | Required |
-| Passport-size photograph — white background | File | Required. Images only (`.jpg,.jpeg,.png`). |
+| Passport-size photograph | File | Required. Images only (`.jpg,.jpeg,.png`). |
 | Father / husband name (as per CNIC) | Text | Required |
 | Date of birth (DD/MM/YYYY) | Date | Required. The stored value is a date in YYYY-MM-DD. |
 | CNIC number (13 digits, without dashes) | Text with numeric keypad, maximum 13 characters | Required. Exactly 13 digits. |
 | Passport number (optional) | Text | Optional |
-| CNIC — front | Image/PDF file | Required |
-| CNIC — back | Image/PDF file | Required |
 | Gender | Select with a blank initial choice, then Male, Female, Transgender | Required |
 | Mobile number | Telephone input with numeric keypad, maximum 11 characters | Required. Exactly 11 digits starting with 03. |
 | Email (optional) | Email with email autocomplete | Optional. Use the native email input. The sample eligibility handler does not check it. |
-| House no. | Text | Required |
-| Street no. | Text | Optional |
+| Permanent address | Text, max 200, placeholder “House no., street, area / mohallah” | Required |
 | Tehsil / suburb | Text | Required |
-| City | Text | Required |
 | Province | Select in appendix order, initially blank | Required |
+| City | Province-filtered select and conditional Other detail (max 60) | Required |
 | District | Select, initially disabled | Required. Use the selected province's list. |
 | Please specify your district | Text | Visible and required only for Other. |
 | Domicile | Text | Required |
-| Domicile — scanned picture | Image/PDF file | Required |
+| Temporary / current address | Text, max 300, preceded by “Same as permanent address” checkbox | Required |
 
-The postal-address hint reads “In the order given in the specification: House No., Street No., Tehsil / Suburb, City, Province, District, Domicile. Province is asked before District so the district list for that province appears automatically.”
+The postal-address hint describes this order: permanent address, tehsil, province, city, district, domicile and temporary address.
 
 - When province is blank → disable district and show “— Select province first —”.
 - When a province is selected or changed → reset district and its detail, and populate “— Select district —”, then districts in appendix order, then “Other — specify district” (value `Other`).
+- The city must come from the selected province's city list or use “Other — specify city” with a city name.
+- When “Same as permanent address” is checked, the temporary field is read-only and contains the permanent address, tehsil, resolved city, resolved district and province, separated by commas. Unchecking keeps the last value and restores editing. Store both the flag and final text, recomputing the text on the server when the flag is set.
 - When district is Other → show and require “Please specify your district”. The entered value becomes the district in the submitted summary.
 - When DOB is empty or unparseable → show “Your age will appear here once you enter your date of birth.”
 - When DOB is set → render “Your age as of {today or closing date (YYYY-MM-DD)}: {X} years, {Y} months, {Z} days.” Use the configured closing date at local midnight, or today at local midnight. Subtract DOB year, month and day separately. If day is negative, decrement months and add the number of days in the month before the reference month. If month is now negative, decrement years and add 12 to months. Use the resulting whole years for the warning. Preserve the reference arithmetic even when its borrow yields an unusual day value near a short month.
@@ -51,11 +62,10 @@ The postal-address hint reads “In the order given in the specification: House 
 
 Each post has its own checkbox. At least one post is needed for eligibility. “Technical posts (BPS-15 to BPS-11)” contains tech, medical and hf, in catalogue order. “Non-technical posts (BPS-15 to BPS-04)” contains nontech, it and driver, in catalogue order. Each row shows the exact label, seats, fee, skill test and the technical licence category when present. The typing and shorthand figures are catalogue data.
 
-- Selecting any B1-only post disables all B2-only checkboxes. Selecting any B2-only post disables all B1-only checkboxes. Removing the last selection in the blocking category re-enables the other category. B1/B2 posts can be selected alone or with either exclusive category, and do not disable either category by themselves. Other post categories are unaffected.
-- Display a sample-style notice in this card explaining which licence category is unavailable. Eligibility and submission reject a selection containing both exclusive categories.
+- B1-only and B2-only posts can be selected together. A required Preferred test centre select groups alphabetical headquarters by configured province and stores the centre ID. Punjab and Sindh each supply one centre per district. Islamabad supplies one centre.
 - When one or more posts are selected → show the count, each selected label with fee, skill test, advertised education and technical licence category if present, and the total. Calculate the total from the configured per-post fee × count, and derive the examples for two and three posts from that same fee.
 - When no post is selected → hide the selected-post summary and all conditional Step 3 blocks. The post-specific walkthrough starts after at least one is selected.
-- When posts change → recompute Step 3 options and requirements, and reset eligibility and declaration. Rebuild the qualification choices, technical radios and office table as in the sample.
+- When posts change → recompute Step 3 options and requirements, and reset eligibility and declaration. Rebuild the qualification choices, technical licence checkboxes and office table as in the sample.
 
 ## 3. Post-Specific Requirements
 
@@ -81,19 +91,20 @@ Show each applicable block once. Combine visibility across selected groups.
 |---|---|---|
 | Qualification | Locked label in row 1, select and conditional text in extra rows | The separate relevant qualification select supplies row 1. |
 | Institute / Board | Text | Optional |
-| Grade / GPA | Text | Optional |
-| Marks Obtained | Number, minimum 0, default integer step | Optional |
-| Total Marks | Number, minimum 0, default integer step | Optional |
-| % | Read-only text | Show `(obtained / total × 100)` to one decimal plus `%` whenever both numbers are positive. Otherwise blank. |
-| Certificate | Image/PDF file | Required in row 1 only. |
+| Obtained Marks / CGPA | Number, min 0, step 0.01, placeholder “e.g. 850 or 3.45” | Required on row 1 and on extra rows with a qualification. |
+| Total Marks / CGPA | Number, min 0, step 0.01, placeholder “e.g. 1100 or 4.00” | Required on the same rows and must be positive. |
+
+Use up to two decimal places. Obtained must be at most total. Use “Obtained marks / CGPA cannot be more than the total” for that error.
+
+The hint reads “Add every qualification you hold, from Matric to your highest degree. The first row is the qualification relevant to this post (chosen above). For CGPA, write e.g. 3.45 out of 4.00.”
 
 ### Technical Qualification
 
-- When any tech post is selected → show the block. Build required radios from technical `licCat` in selected catalogue order. Expand B1/B2 to B1 then B2 and deduplicate. Display ATC as “ATC Course Qualified”. Append Equivalent, Others and None. The hint names the selected categories separated by ` / `.
-- When a technical qualification other than None is selected → show and require “Name of training institute” (text with placeholder “Name of the training institute”), “Name of supervisor” (text), “Technical qualification certificate” (image/PDF file), “From” (date), and “To” (date), in that order. Equivalent and Others use the same fields.
-- Limit the From date to today in the applicant's local time. If To is entered, use the earlier of today and To as the latest From date. The To date may equal the From date and must not precede it. Show the duration beneath the dates in calendar years, months and days when both dates are valid.
-- Before a technical qualification is selected, or when None is selected → hide and disable all five training fields.
-- When None is selected → use the consequence text “If you select None, your application will still be accepted — but you will be automatically rejected for the examination test.” The eligibility check skips training and PCAA evidence, but still checks technical experience and courses.
+- Offer checkboxes for the union of selected posts' licence categories, expanding B1/B2 to B1 and B2. Append Equivalent, Others and None. At least one choice is required. None clears the other choices and any other choice clears None.
+- The hint reads “Tick every licence category you hold. For each one, fill in its training details below.”
+- Show one training block per selected category, except None. Require institute (max 120), supervisor (max 80), certificate, From and To. Equivalent and Others also require “Please specify (speciality in aircraft maintenance)”. Require date of birth < From ≤ To ≤ today.
+- Unticking removes that category's data after confirmation when populated. The next save removes its draft certificate. Store unique category blocks in technical.licences and the exclusive flag in technical.none. Lock both after submission.
+- Preserve the None consequence: “If you select None, your application will still be accepted — but you will be automatically rejected for the examination test.” Keep the technical experience and course checks.
 
 ### PCAA Licence
 
@@ -153,26 +164,16 @@ Start with three rows. Columns are “Organisation / Institution” (text), “D
 - When “+ Add another experience row” is used → append a blank row.
 - When both years parse and To ≥ From → set Years to To minus From. Otherwise the sample leaves the previous value intact. Editing Years directly remains possible.
 - When any row's years change → show “Total experience: {total} years”, summing positive Years values and rounding to the nearest tenth.
-- When a medical or HF post is selected → require a rounded total above zero and a Step 4 experience certificate. For other groups with this table visible, entries are optional.
+- When a medical or HF post is selected → require a rounded total above zero. For other groups with this table visible, entries are optional.
 
 ## 4. Supporting Documents
 
-| Label | Input | Validation |
-|---|---|---|
-| Academic degrees / result cards | Multiple image/PDF files | At least one required, independently of the first academic row certificate. |
-| Experience certificate(s) | Multiple image/PDF files | Mark required when any selected catalogue post advertises experience (`exp > 0`). Eligibility checks this upload for medical and HF. See open questions for technical-only selections. |
+Show the optional multiple-file “Experience certificate(s) (optional)” control with a hint that candidates may attach relevant experience evidence.
 
-Show the note that the photograph, both CNIC sides and domicile scan are attached in Step 1.
+## 5. Review, Check Eligibility, Declaration & Submit
 
-## 5. Test Centers
+Summarize pages 1–4 in read-only groups with an Edit link for each. “Check My Eligibility” runs the shared rules and shows the sample result boxes. Incomplete items navigate to their page and focus the exact field. Eligible outcomes, including warnings, reveal the declaration. Edits reset eligibility and declaration before submission.
 
-Show a required, single-choice “Test center” dropdown below Supporting Documents. Start with an empty “— Select a test center —” option, followed by the configured test centres in order. A valid selection is required for eligibility. Changing the selection before submission invalidates prior eligibility and declaration. Save the selection with the application and show it in the submission confirmation.
-
-## 6. Check Eligibility
-
-The sample button “Check My Eligibility” runs the rules in [eligibility-rules.md](eligibility-rules.md). Show incomplete items, reasons for ineligibility, warnings with permission to proceed, or success. Declaration becomes available after eligibility with or without warnings.
-
-## 7. Declaration & Submit
 
 Show the 19 terms in appendix order. Use the configured fee in Term 19. The required checkbox reads “I have read and agree to the terms & conditions of the advertisement, and I declare that all information and documents given above are true and correct.”
 

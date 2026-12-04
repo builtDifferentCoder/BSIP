@@ -44,13 +44,13 @@ The shared list in `src/features/application/locked-fields.ts` is the code contr
 
 | Area | Locked fields |
 |---|---|
-| Identity | Full name, passport-size photograph, father/husband name, date of birth, CNIC number and front/back images, gender, domicile and domicile scan. |
+| Identity | Full name, passport-size photograph, father/husband name, date of birth, CNIC number; gender and domicile. |
 | Posts and fee | Posts applied for across all groups, preferred test centre, fee per post and total fee. |
-| Eligibility basis | Relevant qualification and academic row 1 including its certificate, technical qualification/licence category and its certificate, PCAA licence number, validity and photos, driving licence type and front/back images. A change to a governing option must not clear or rewrite locked data. |
+| Eligibility basis | Relevant qualification and academic row 1, technical.licences including all certificates and technical.none, PCAA licence number, validity and photos, driving licence type and front/back images. A change to a governing option must not clear or rewrite locked data. |
 | Declaration | Declaration acceptance, submission status and time. |
 | Payment | Voucher contents and snapshots. The one-time receipt fields and permitted status transitions follow Section C. Admin verification fields belong to Phase 2. |
 
-Before submission all fields are editable. After submission, passport number, mobile, email, postal address (house, street, tehsil, city, province and district), extra academic rows, training institute, supervisor and training dates, experience, investigation experience/courses/additional information, MS Office and Card 4 documents stay editable. The server revalidates the full submission and reruns eligibility for every post-submission update. Reject incomplete or ineligible edits; write `application_edits` for successful changes.
+Before submission all fields are editable. After submission, passport number, mobile, email, postal address (permanent address, tehsil, province, city, district and temporary address), extra academic rows, experience, investigation experience/courses/additional information, MS Office and Card 4 documents stay editable. The server revalidates edits and reruns eligibility, allowing stored legacy centre labels and missing historical locked training or academic details on migrated submissions. Reject incomplete or ineligible edits; write `application_edits` for successful changes.
 
 In the application trigger, block updates to extracted locked values and reverting `submitted` to `draft`. In the document trigger, reject inserts, edits, moves or deletions involving locked `field_path` rows once the parent is submitted. Save the required documents before flipping the application to `submitted` in the same transaction. Keep the SQL path list synchronized with the shared list. In the voucher trigger, protect issued values, including amount, posts, due date and bank details. Record the receipt fields only in the transition to `unverified`. Verification records the time and an admin user in the transition to `verified`. All six tables maintain `updated_at` on update.
 
@@ -102,11 +102,11 @@ After an online visit to `/apply`, a service worker retains the page shell and i
 
 ## I. Server verification
 
-The shared domain lives under `src/features/application/`. Browser and server construct `draftSchema(config)`, `submitSchema(config)` and `receiptSchema(config)` from trusted settings and explicit ISO calendar dates. Drafts omit unanswered fields. The browser keeps picked files separately as `LocalFile` values until Cloudinary returns a `FileRef`. Run `normalizeForPosts` on parsed values for a clean write payload. Use `deriveApplicationTotals` for age, aggregate experience and fee, which the write schemas do not accept from the browser. Row percentages and date-based experience are recomputed at normalization.
+The shared domain lives under `src/features/application/`. Browser and server construct `draftSchema(config)`, `submitSchema(config)` and `receiptSchema(config)` from trusted settings and explicit ISO calendar dates. Drafts omit unanswered fields. The browser keeps picked files separately as `LocalFile` values until Cloudinary returns a `FileRef`. Run `normalizeForPosts` on parsed values for a clean write payload. Use `deriveApplicationTotals` for age, aggregate experience and fee, which the write schemas do not accept from the browser. The server recomputes same-as-permanent temporary addresses and date-based experience at normalization.
 
-- On save and submit, trim and strictly parse objects. Reject unknown keys and supplied values outside authoritative choices, including post keys, province and district pairs, test centers, relevant qualifications, licence category, software names, courses, investigation counts, sector, gender, driving licence and receipt payment channel.
-- Require a single technical qualification value when applicable. Reject arrays, simultaneous B1 and B2, or a category outside the options derived from the selected posts. A B1/B2 post accepts either B1 or B2. B1-only and B2-only posts cannot coexist in one application. Validate the chosen licence against each selected technical post.
-- Normalize inactive blocks and derived values on the server. Strip values and document rows for hidden blocks before storing. Remove their draft assets after commit. Derive age, percentages, experience totals and fees from validated inputs and trusted configuration.
+- On save and submit, trim and strictly parse objects. Reject unknown keys and supplied values outside authoritative choices, including post keys, province-linked city and district values, test-centre IDs, relevant qualifications, licence category, software names, courses, investigation counts, sector, gender, driving licence and receipt payment channel.
+- Require offered, unique licence categories and an exclusive None flag. Validate matching per post; B1/B2 accepts either category. Verify each block's institute, supervisor, certificate, date range and speciality when required. Return indexed field paths on error.
+- Normalize inactive blocks and derived values on the server. Strip values and document rows for hidden blocks before storing. Remove their draft assets after commit. Derive age, experience totals and fees from validated inputs and trusted configuration.
 - Save uses the draft schema and allows incomplete fields. Submit requires full validation, required evidence, declaration acceptance, and server eligibility. Run the same shared validation and eligibility after submitted edits. Only eligible results with or without warnings can submit.
 
 ## J. Image compression
@@ -138,3 +138,6 @@ The staff-only verify and reject endpoints accept an empty JSON object and requi
 ### Admin dashboard statistics
 
 GET /api/admin/stats returns one aggregate result and applies a 60-second cache. POST /api/admin/stats invalidates it. Both require the staff session and POST checks the origin. Applicant status counts include all registered candidates. Test centres, posts, province and district count submitted applications. Each application counts once per selected post. Registration buckets use APP_TIMEZONE, count candidate account creation and fill gaps in SQL with generate_series.
+
+
+Submitted documents retired by the December revision remain in the database and appear under Older documents in the admin modal. The migration removes retired draft documents and queues deletion of their Cloudinary assets after commit. The test-centre chart shows the top 15, province totals and a full table sorted by count including zero-count centres.

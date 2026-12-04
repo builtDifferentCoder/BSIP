@@ -7,7 +7,7 @@ These decisions are accepted for the indicated phase. Record any new dependency 
 | 001 | Next.js App Router with strict TypeScript | Use one app structure for the candidate routes and later route handlers, with typed boundaries. |
 | 002 | Tailwind CSS v4 utilities without Preflight | Preserve the approved sample’s native defaults, exact CSS and system fonts. |
 | 003 | Native form controls and Zod | Preserve native controls and share Zod form validators between browser and API. |
-| 004 | Single-page application at `/apply` | Use the approved sample layout with Test Centers as Section 5. Keep seven cards, show Declaration & Submit only after eligibility and place payment on the voucher page. |
+| 004 | Five application pages under /apply/[step] | The December 2026 client revision restores pagination with shared page validation, draft recovery and a final review. |
 | 005 | Real Phase 1 user backend | Save and validate candidates’ applications in Neon, store their files in Cloudinary and issue vouchers after submission. |
 | 006 | Drizzle ORM in Phase 1 | Define and migrate the Neon schema in TypeScript. |
 | 007 | jose for JWT in Phase 1 | Use the same token library for signing and verification. |
@@ -40,3 +40,4 @@ These decisions are accepted for the indicated phase. Record any new dependency 
 | 034 | Recharts | Render responsive, keyboard-accessible bar and line charts with one theme and exact-value HTML tables. |
 | 035 | PGlite as test tooling | Exercise migrations and administrative SQL in isolated PostgreSQL without a shared Neon database. |
 | 036 | Axe Playwright integration | Run the admin accessibility checks against the rendered Chrome pages and open dialogs. |
+| 037 | Allow simultaneous technical licence categories | The December 2026 client revision reverses B1/B2 exclusion. Check each technical post against the held categories and retain separate evidence per licence. |
