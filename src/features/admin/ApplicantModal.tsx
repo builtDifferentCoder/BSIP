@@ -59,20 +59,21 @@ function labelFor(path: string) {
   return (parts.at(-1) ?? '').replace(/([a-z])([A-Z])/g, '$1 $2').replace(/^./, (letter) => letter.toUpperCase());
 }
 
-function DisplayValue({ value }: { value: unknown }) {
+function DisplayValue({ value, legacy }: { value: unknown; legacy?: boolean }) {
   if (value == null || value === '') return '—';
   if (typeof value === 'boolean') return value ? 'Yes' : 'No';
   if (typeof value === 'string' || typeof value === 'number') return String(value);
   if (Array.isArray(value)) {
     if (!value.length) return '—';
-    return <ol>{value.map((entry, index) => <li key={index}><DisplayValue value={entry} /></li>)}</ol>;
+    return <ol>{value.map((entry, index) => <li key={index}><DisplayValue value={entry} legacy={legacy} /></li>)}</ol>;
   }
   if (typeof value === 'object') {
     if ('originalFilename' in value && typeof value.originalFilename === 'string') return value.originalFilename;
     const entries = Object.entries(value);
     if (!entries.length) return '—';
     return <dl className="admin-detail-values">{entries.map(([key, child]) => <div key={key}>
-      <dt>{labelFor(key)}</dt><dd><DisplayValue value={child} /></dd>
+      <dt>{labelFor(key)}</dt><dd>{legacy && 'category' in value && ['supervisor', 'from', 'to'].includes(key) &&
+        (child == null || child === '') ? '— (not collected)' : <DisplayValue value={child} legacy={legacy} />}</dd>
     </div>)}</dl>;
   }
   return '—';
@@ -117,7 +118,7 @@ function ApplicantSections({ detail }: { detail: ApplicantDetail }) {
         <h2>3. Post-Specific Requirements</h2>
         <dl className="admin-detail-values">
           {Object.entries(sectionLabels).filter(([key]) => data[key] !== undefined).map(([key, label]) => <div key={key}>
-            <dt>{label}</dt><dd><DisplayValue value={data[key]} /></dd>
+            <dt>{label}</dt><dd><DisplayValue value={data[key]} legacy={data.legacy === true} /></dd>
           </div>)}
         </dl>
       </Card>

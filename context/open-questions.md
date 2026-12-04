@@ -33,3 +33,4 @@
 - Tehsil, city, province and district describe the permanent address. The temporary address is a single free-text field.
 - Confirm city lists with client.
 - Confirm the headquarters labels for the seven Karachi metropolitan districts, Jamshoro (the Sindh project report names Jamshoro and several district offices are in Kotri), and whether to label Taunsa as Taunsa Sharif.
+- The old unqualified Karachi centre label does not identify one of seven districts. Keep it on submitted records and ask affected draft applicants to select a centre.

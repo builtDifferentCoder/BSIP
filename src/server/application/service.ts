@@ -3,6 +3,7 @@ import { and, desc, eq, inArray, sql } from 'drizzle-orm';
 import type { z } from 'zod';
 import type { ApplicationConfig } from '@/features/application/config';
 import { diffLockedPaths, diffValuePaths, isLockedPath, valueAtPath } from '@/features/application/locked-fields';
+import { editableValues, restoreEditable } from '@/features/application/local-backup/editable';
 import { checkEligibility } from '@/features/application/logic/eligibility';
 import { draftSchema, type DraftValues } from '@/features/application/schema/draft';
 import { deriveApplicationTotals, normalizeForPosts } from '@/features/application/schema/normalize';
@@ -41,6 +42,22 @@ function mergePatch(previous: Record<string, unknown>, patch: Record<string, unk
       prior && typeof prior === 'object' && !Array.isArray(prior)
       ? mergePatch(records(prior), records(value)) : value];
   })) };
+}
+
+function omitKeys(values: Record<string, unknown>, keys: readonly string[]) {
+  return Object.fromEntries(Object.entries(values).filter(([key]) => !keys.includes(key)));
+}
+
+function editableLegacyInput(values: Record<string, unknown>) {
+  const result = omitKeys(values, ['testCenter', 'declarationAccepted', 'driving', 'relevantQualification', 'relevantQualificationOther']);
+  if (Object.hasOwn(result, 'technical') && result.technical && typeof result.technical === 'object' && !Array.isArray(result.technical)) {
+    result.technical = omitKeys(records(result.technical), ['licences', 'none', 'pcaa']);
+  }
+  if (Object.hasOwn(result, 'personal') && result.personal && typeof result.personal === 'object' && !Array.isArray(result.personal)) {
+    result.personal = omitKeys(records(result.personal), ['fullName', 'fatherName', 'dateOfBirth', 'cnic', 'gender', 'photo', 'domicile']);
+  }
+  if (Array.isArray(result.academics) && result.academics.length) result.academics = [{}, ...result.academics.slice(1)];
+  return result;
 }
 
 function extractedLocation(values: DraftValues) {
@@ -127,12 +144,15 @@ export function createApplicationService(
     const files = await previousFiles(tx, row);
     const [voucher] = await tx.select().from(vouchers)
       .where(and(eq(vouchers.applicationId, row.id), eq(vouchers.userId, userId)));
-    const data = withDocuments(row.data, files);
-    const totals = deriveApplicationTotals(draftSchema(config, savedTestCentre(row.data)).parse(data), { ...config, feePerPost: row.feePerPost ?? config.feePerPost });
+    const stored = omitKeys(row.data, ['legacy']);
+    const data = withDocuments(stored, files);
+    const values = row.status === 'submitted' && row.data.legacy === true ? data as DraftValues :
+      draftSchema(config, savedTestCentre(stored)).parse(data);
+    const totals = deriveApplicationTotals(values, { ...config, feePerPost: row.feePerPost ?? config.feePerPost });
     const documents = files.map(({ fieldPath, position, file }) => ({
       fieldPath, position, file: { ...file, secureUrl: storage.signedUrl(file) },
     }));
-    return { application: { ...row, data: withDocuments(row.data, documents), totals }, documents, voucher: voucher ?? null };
+    return { application: { ...row, data: withDocuments(stored, documents), totals }, documents, voucher: voucher ?? null };
   }
 
   async function checkVersion(tx: Transaction, userId: string, current: Application | undefined, version: number | null | undefined) {
@@ -314,13 +334,15 @@ export function createApplicationService(
         const row = await mine(tx, userId, 'update');
         if (row?.status !== 'submitted') throw new RouteError(409, 'NOT_SUBMITTED', 'Submit the application before updating it.');
         await checkVersion(tx, userId, row, input.version);
-        const previous = withDocuments(row.data, await previousFiles(tx, row));
+        const legacy = row.data.legacy === true;
+        const previous = withDocuments(omitKeys(row.data, ['legacy']), await previousFiles(tx, row));
         const merged = mergePatch(previous, withoutClientFees(input.values));
-        const parsed = draftSchema(config, savedTestCentre(row.data)).safeParse(merged);
-        const prospective = parsed.success ? normalizeForPosts(parsed.data) : merged;
+        const parsed = legacy ? draft.safeParse(editableLegacyInput(merged)) : draftSchema(config, savedTestCentre(row.data)).safeParse(merged);
+        const prospective = !legacy && parsed.success ? normalizeForPosts(parsed.data) : merged;
         const locked = diffLockedPaths(comparableLocks(previous), comparableLocks(prospective));
         if (locked.length) throw lockError(locked);
-        const values = parse(merged, true, row);
+        if (!parsed.success) throw invalidFields(parsed.error.issues);
+        const values = legacy ? restoreEditable(previous as DraftValues, editableValues(normalizeForPosts(parsed.data))) : parse(merged, true, row);
         const files = await replaceFiles(tx, userId, row, values);
         const current = withDocuments(files.data, files.canonical);
         const changedPaths = diffValuePaths(previous, current);
@@ -328,7 +350,8 @@ export function createApplicationService(
         const snapshot = (values: Record<string, unknown>) =>
           Object.fromEntries(changedPaths.map((path) => [path, valueAtPath(values, path) ?? null]));
         const [saved] = await tx.update(applications).set({
-          data: files.data, ...extractedLocation(values), version: row.version + 1, lastSavedAt: new Date(),
+          data: legacy ? { ...files.data, legacy: true } : files.data,
+          ...extractedLocation(values), version: row.version + 1, lastSavedAt: new Date(),
         }).where(and(eq(applications.id, row.id), eq(applications.userId, userId))).returning();
         await tx.insert(applicationEdits).values({
           applicationId: row.id, userId, changedPaths, before: snapshot(previous), after: snapshot(current),

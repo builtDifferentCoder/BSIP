@@ -141,3 +141,5 @@ GET /api/admin/stats returns one aggregate result and applies a 60-second cache.
 
 
 Submitted documents retired by the December revision remain in the database and appear under Older documents in the admin modal. The migration removes retired draft documents and queues deletion of their Cloudinary assets after commit. The test-centre chart shows the top 15, province totals and a full table sorted by count including zero-count centres.
+
+Run the saved-form conversion with `node --conditions=react-server --import tsx scripts/migrate-form-2026-12-04.ts --dry-run` against the development database. The explicitly enabled `--apply` mode updates compatible centre IDs and stored certificate paths in one transaction, preserves older submitted documents, and queues retired draft assets for deletion after commit. Production apply is disabled.

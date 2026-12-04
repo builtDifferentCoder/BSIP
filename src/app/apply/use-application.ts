@@ -520,7 +520,9 @@ export function useApplication(userId: string, config: ApplicationConfig) {
       }));
       const current = withoutInactivePostFields(withUploads(input, uploads.current), true);
       const schema = mode === 'submit' ? submit : submitted ? draftSchema(config, input.testCenter) : draft;
-      const parsed = schema.safeParse(current);
+      const candidate = submitted ? { ...submittedPatch(current), posts: current.posts,
+        academics: current.academics?.length ? [{}, ...current.academics.slice(1)] : undefined } : current;
+      const parsed = schema.safeParse(candidate);
       if (!parsed.success) {
         applyErrors(parsed.error.issues.map(({ path, message }) => ({ path: path.join('.'), message })), !inDialog);
         throw new Error('Check the highlighted fields.');

@@ -17,6 +17,7 @@ const genders = ['Male', 'Female', 'Transgender'] as const;
 const sectors = ['Civil', 'Military'] as const;
 const drivingLicences = ['LTV', 'HTV', 'LTV & HTV'] as const;
 const date = optionalEntry(isoDate);
+const trainingDate = z.preprocess((value) => value === null ? undefined : value, date);
 const years = optionalNumber(z.number().min(0).max(100));
 const months = optionalNumber(z.number().int().min(0).max(11));
 const marks = optionalNumber(z.number().min(0).max(1_000_000).multipleOf(0.01, 'Enter up to two decimal places.'));
@@ -50,12 +51,17 @@ export function draftSchema(config: ApplicationConfig, savedTestCentre?: string)
       email: optionalEntry(z.string().max(254).pipe(z.email())),
       photo: fileRefSchema(config, ['jpg', 'jpeg', 'png']).optional(),
       domicile: company,
-      address: z.strictObject({
+      address: z.preprocess((input) => {
+        if (input && typeof input === 'object' && 'sameAsPermanent' in input && input.sameAsPermanent === true) {
+          return { ...input, temporaryAddress: undefined };
+        }
+        return input;
+      }, z.strictObject({
         permanentAddress: entry(200), tehsil: company, city: entry(60), cityOther: entry(60),
         temporaryAddress: entry(300), sameAsPermanent: z.boolean().optional(),
         province: optionalEntry(z.enum(provinces)), district: optionalEntry(z.enum(districtOptions)),
         districtOther: company,
-      }).optional(),
+      })).optional(),
     }).optional(),
     posts: z.array(z.enum(postKeys)).min(1, 'Select at least one post.').max(postKeys.length).optional(),
     relevantQualification: optionalEntry(z.enum(qualificationValues)),
@@ -67,7 +73,7 @@ export function draftSchema(config: ApplicationConfig, savedTestCentre?: string)
     technical: z.strictObject({
       licences: z.array(z.strictObject({
         category: z.enum(licenceCategories), institute: entry(120), supervisor: shortText,
-        ...certificate, from: date, to: date, speciality: company,
+        ...certificate, from: trainingDate, to: trainingDate, speciality: company,
       })).max(licenceCategories.length).optional(),
       none: z.boolean().optional(),
       pcaa: z.strictObject({

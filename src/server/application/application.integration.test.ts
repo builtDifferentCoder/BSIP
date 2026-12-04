@@ -254,3 +254,27 @@ it('extracts the submitted test centre and refreshes the postal location on edit
     expect(updated.application).toMatchObject({ testCentre: values.testCenter, district: 'New district' });
   });
 });
+
+
+it('preserves migrated historical training fields when an applicant updates their address', async () => {
+  await isolated(async (tx) => {
+    const owner = await createUser(tx);
+    const service = createApplicationService(tx, fakeStorage(), config, () => settings);
+    const voucher = await service.submit(owner, { values: fixture(owner, 'tech-driver') });
+    const [row] = await tx.select().from(applications).where(eq(applications.id, voucher.applicationId));
+    const original = row.data as DraftValues;
+    const licence = { ...original.technical!.licences![0], supervisor: '', from: null, to: null };
+    await tx.update(applications).set({ data: {
+      ...row.data, legacy: true, technical: { ...original.technical, licences: [licence] },
+    } }).where(eq(applications.id, row.id));
+    const view = await service.getMine(owner);
+    expect(view.application?.data).not.toHaveProperty('legacy');
+    expect(view.application?.data.technical).toMatchObject({ licences: [{ from: null, to: null }] });
+    const updated = await service.updateSubmitted(owner, { values: { personal: { address: { tehsil: 'Model Town' } } } });
+    expect(updated.application?.data.personal).toMatchObject({ address: {
+      temporaryAddress: 'House 1, Model Town, Lahore, Lahore, Punjab',
+    } });
+    const [migrated] = await tx.select().from(applications).where(eq(applications.id, row.id));
+    expect(migrated.data).toMatchObject({ legacy: true, technical: { licences: [{ supervisor: '', from: null, to: null }] } });
+  });
+});
