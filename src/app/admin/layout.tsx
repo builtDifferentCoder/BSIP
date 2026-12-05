@@ -1,3 +1,4 @@
+import { PortalHeader } from '@/components/ui/PortalHeader';
 import { headers } from 'next/headers';
 import { redirect } from 'next/navigation';
 import { site } from '@/config/site';
@@ -13,14 +14,10 @@ export default async function AdminLayout({ children }: { children: React.ReactN
   if (pathname !== '/admin/login' && !admin) redirect(adminLoginPath(pathname));
 
   return <>
-    <header>
-      <div className="header-strip">
-        {admin && <div className="header-session">{admin.email} <AdminLogout /></div>}
-        <div className="gold">{site.agencyName.toUpperCase()}</div>
-      </div>
+    <PortalHeader session={admin && <>{admin.email} <AdminLogout /></>}>
       <h1>Admin Panel</h1>
       <p>{site.organisation} ({site.organisationShort})</p>
-    </header>
+    </PortalHeader>
     <div className="wrap admin-wrap">
       {admin && <AdminNavigation />}
       <main>

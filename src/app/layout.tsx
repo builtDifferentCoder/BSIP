@@ -1,3 +1,4 @@
+import { PortalHeader } from '@/components/ui/PortalHeader';
 import { headers } from 'next/headers';
 import type { Metadata } from 'next';
 import { LogoutLink } from '@/components/auth/logout-link';
@@ -21,15 +22,11 @@ export default async function RootLayout({ children }: Readonly<{ children: Reac
   return (
     <html lang="en-PK">
       <body>
-        <header>
-          <div className="header-strip">
-            {user && <div className="header-session">{user.fullName} <LogoutLink className="header-logout" /></div>}
-            <div className="gold">{site.agencyName.toUpperCase()}</div>
-          </div>
+        <PortalHeader session={user && <>{user.fullName} <LogoutLink className="header-logout" /></>}>
           <h1>{site.name}</h1>
           <p>{`${site.organisation} (${site.organisationShort}) — ${site.seats} Posts (${site.postRange})`}</p>
           <p>{`Screening Test ${site.recruitmentYear}${separator}${site.websiteLabel}${separator}${site.contactPhone}`}</p>
-        </header>
+        </PortalHeader>
         {site.noticeText && (
           <div className="samplebar">
             {site.noticeTitle ? <><b>{site.noticeTitle}</b>{` ${site.noticeText}`}</> : site.noticeText}
