@@ -4,7 +4,7 @@ import { checkEligibility } from '../logic/eligibility';
 import { draftSchema, type DraftValues } from './draft';
 
 export function submitSchema(config: ApplicationConfig, submitted?: { testCentre?: string }) {
-  return draftSchema(config, submitted?.testCentre).pipe(z.custom<DraftValues>().superRefine((values, ctx) => {
+  return draftSchema(config, submitted?.testCentre, { allowIncompleteLicences: true }).pipe(z.custom<DraftValues>().superRefine((values, ctx) => {
     const eligibility = checkEligibility(values, config);
     for (const item of [...eligibility.incomplete, ...eligibility.fails]) {
       if (submitted && !submitted.testCentre && item.path === 'testCenter') continue;

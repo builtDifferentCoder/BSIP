@@ -19,7 +19,6 @@ export function fileRef(name = 'certificate', format: FileRef['format'] = 'jpg')
 export function licenceFixture(category: LicenceCategory = 'B1') {
   return { category, institute: 'Demo Institute', supervisor: 'Demo Supervisor',
     from: '2024-01-01', to: '2025-03-05', certificate: fileRef('training-' + category),
-    ...((category === 'Equivalent' || category === 'Others') && { speciality: 'Airframe' }),
   };
 }
 

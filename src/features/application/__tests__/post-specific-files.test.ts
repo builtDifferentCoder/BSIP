@@ -12,7 +12,7 @@ it('uses the same upload paths for Card 3 activity and API validation', () => {
   expect(isActiveApplicationFile('technical.licences.0.certificate', values)).toBe(true);
   expect(isActiveApplicationFile('driving.back', values)).toBe(true);
   expect(isActiveApplicationFile('technical.pcaa.photo', values)).toBe(false);
-  values.technical = { none: true };
+  values.technical = {};
   expect(isActiveApplicationFile('technical.licences.0.certificate', values)).toBe(false);
   expect(isActiveApplicationFile('techExperience.orgs.0.certificate', values)).toBe(true);
 });

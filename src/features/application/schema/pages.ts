@@ -7,7 +7,7 @@ import { draftSchema, type DraftValues } from './draft';
 import { submitSchema } from './submit';
 
 export function pageSchemas(config: ApplicationConfig) {
-  const draft = draftSchema(config);
+  const draft = draftSchema(config, undefined, { allowIncompleteLicences: true });
   function page(step: EditableStep) {
     return z.preprocess((input) => {
       if (!input || typeof input !== 'object') return input;

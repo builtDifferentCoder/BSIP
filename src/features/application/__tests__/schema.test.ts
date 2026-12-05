@@ -43,9 +43,10 @@ describe('draft and submission payloads', () => {
     const values = { ...applicationFixture(), posts: ['tech-supt', 'tech-sup-fdr', 'tech-asst-oproom'] };
     const b1 = licenceFixture('B1');
     const b2 = licenceFixture('B2');
-    expect(submit.parse({ ...values, technical: { licences: [b1, b2] } }).technical?.none).toBe(false);
+    expect(submit.parse({ ...values, technical: { licences: [b1, b2] } }).technical?.licences).toEqual([b1, b2]);
     for (const [technical, path] of [
-      [{ licences: [b1], none: true }, ['technical', 'none']],
+      [{ licences: [b1], none: true }, ['technical']],
+      ...['Equivalent', 'Others', 'None'].map((category) => [{ licences: [{ ...b1, category }] }, ['technical', 'licences', 0, 'category']] as const),
       [{ licences: [b1, b1] }, ['technical', 'licences', 1, 'category']],
       [{ licences: [b1, { ...b2, supervisor: undefined }] }, ['technical', 'licences', 1, 'supervisor']],
       [{ licences: [b1, { ...b2, to: '2020-01-01' }] }, ['technical', 'licences', 1, 'to']],
@@ -64,7 +65,7 @@ describe('draft and submission payloads', () => {
     expect(submit.safeParse({ ...applicationFixture('driver'), technical: { licences: [licenceFixture()] } }).success).toBe(false);
     expect(submit.safeParse({
       ...values, technical: { none: true },
-    }).success).toBe(true);
+    }).success).toBe(false);
     expect(submit.safeParse({ ...values, testCenter: undefined, declarationAccepted: false }).error?.issues
       .map((issue) => issue.path)).toEqual([['testCenter'], ['declarationAccepted']]);
     expect(submit.safeParse({ ...values, academics: [...values.academics ?? [], { level: 'Other', obtained: 1, total: 2 }] })
@@ -125,12 +126,11 @@ describe('normalization', () => {
   it('drops hidden specified fields and dependant technical evidence', () => {
     const values = applicationFixture();
     values.technical = {
-      none: true,
       pcaa: { holder: false, number: 'hidden', valid: true, photo: fileRef() },
     };
     values.relevantQualificationOther = 'hidden';
     values.personal = { ...values.personal, address: { ...values.personal?.address, districtOther: 'hidden' } };
-    expect(normalizeForPosts(values)).toMatchObject({ technical: { none: true, pcaa: { holder: false } } });
+    expect(normalizeForPosts(values)).toMatchObject({ technical: { pcaa: { holder: false } } });
     expect(normalizeForPosts(values).technical).not.toHaveProperty('certificate');
     expect(normalizeForPosts(values)).not.toHaveProperty('relevantQualificationOther');
     expect(normalizeForPosts(values).personal?.address).not.toHaveProperty('districtOther');

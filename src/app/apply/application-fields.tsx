@@ -185,7 +185,7 @@ export function PostsCard({ app, feePerPost }: { app: ApplicationUI; feePerPost:
   }
   function group(technical: boolean) {
     return <>
-      <h3>{technical ? 'Technical posts (BPS-15 to BPS-11)' : 'Non-technical posts (BPS-15 to BPS-04)'}</h3>
+      <h3>{technical ? 'Technical posts' : 'Non-technical posts'} ({site.postRange})</h3>
       {postKeys.filter((key) => technicalPost(key) === technical).map((key) => {
         const post = postFor(key);
         return <div className="checkline post-chk-row" key={key}>

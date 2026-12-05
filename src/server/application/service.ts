@@ -7,6 +7,7 @@ import { editableValues, restoreEditable } from '@/features/application/local-ba
 import { checkEligibility } from '@/features/application/logic/eligibility';
 import { draftSchema, type DraftValues } from '@/features/application/schema/draft';
 import { deriveApplicationTotals, normalizeForPosts } from '@/features/application/schema/normalize';
+import { recoverDraftLicences } from '@/features/application/schema/licence-drafts';
 import { submitSchema } from '@/features/application/schema/submit';
 import * as cloudinary from '../cloudinary';
 import { RouteError } from '../auth/errors';
@@ -22,7 +23,9 @@ type Storage = cloudinary.AssetStorage;
 
 function invalidFields(issues: z.ZodIssue[]) {
   return new RouteError(422, 'VALIDATION_ERROR', 'Check the highlighted fields.', undefined,
-    { fields: issues.map(({ path, message }) => ({ path: path.join('.'), message })) });
+    { fields: issues.flatMap((issue) => issue.code === 'unrecognized_keys' ?
+      issue.keys.map((key) => ({ path: [...issue.path, key].join('.'), message: issue.message })) :
+      [{ path: issue.path.join('.'), message: issue.message }]) });
 }
 
 function lockError(paths: string[]) {
@@ -152,14 +155,22 @@ export function createApplicationService(
     const [voucher] = await tx.select().from(vouchers)
       .where(and(eq(vouchers.applicationId, row.id), eq(vouchers.userId, userId)));
     const stored = withAccountCnic(omitKeys(row.data, ['legacy']), cnic);
-    const data = withDocuments(stored, files);
-    const values = row.status === 'submitted' && row.data.legacy === true ? data as DraftValues :
-      draftSchema(config, savedTestCentre(stored)).parse(data);
+    const recovered = row.status === 'draft' ? recoverDraftLicences(stored) : undefined;
+    const activeFiles = files.flatMap((file) => {
+      if (fileField(file.fieldPath)?.kind !== 'application') return [];
+      const match = recovered && /^technical\.licences\.(\d+)\.certificate$/.exec(file.fieldPath);
+      if (!match) return [file];
+      const index = recovered.indices.get(Number(match[1]));
+      return index === undefined ? [] : [{ ...file, fieldPath: `technical.licences.${index}.certificate` }];
+    });
+    const data = withDocuments(recovered?.data ?? stored, activeFiles);
+    const values = row.status === 'submitted' ? data as DraftValues :
+      draftSchema(config, savedTestCentre(stored), { allowIncompleteLicences: true }).parse(data);
     const totals = deriveApplicationTotals(values, { ...config, feePerPost: row.feePerPost ?? config.feePerPost });
-    const documents = files.filter(({ fieldPath }) => fileField(fieldPath)?.kind === 'application').map(({ fieldPath, position, file }) => ({
+    const documents = activeFiles.map(({ fieldPath, position, file }) => ({
       fieldPath, position, file: { ...file, secureUrl: storage.signedUrl(file) },
     }));
-    return { application: { ...row, data: withDocuments(stored, documents), totals }, documents, voucher: voucher ?? null };
+    return { application: { ...row, data: withDocuments(recovered?.data ?? stored, documents), totals }, documents, voucher: voucher ?? null };
   }
 
   async function checkVersion(tx: Transaction, userId: string, current: Application | undefined, version: number | null | undefined, cnic: string) {
@@ -345,8 +356,14 @@ export function createApplicationService(
         const row = await mine(tx, userId, 'update');
         if (row?.status !== 'submitted') throw new RouteError(409, 'NOT_SUBMITTED', 'Submit the application before updating it.');
         await checkVersion(tx, userId, row, input.version, cnic);
-        const legacy = row.data.legacy === true;
         const previous = withDocuments(withAccountCnic(omitKeys(row.data, ['legacy']), cnic), await previousFiles(tx, row));
+        const submittedDraft = draftSchema(config, savedTestCentre(row.data));
+        const existing = submittedDraft.safeParse(previous);
+        const licencePath = (path: string) => path.startsWith('technical.licences');
+        const legacy = row.data.legacy === true || (!existing.success ?
+          existing.error.issues.some(({ path, code, ...issue }) => licencePath(path.join('.')) ||
+            (code === 'unrecognized_keys' && path.join('.') === 'technical' && 'keys' in issue && issue.keys.includes('none'))) :
+          checkEligibility(existing.data, config).incomplete.some(({ path }) => licencePath(path)));
         const merged = withAccountCnic(mergePatch(previous, withoutClientFees(input.values)), cnic);
         const parsed = legacy ? draft.safeParse(editableLegacyInput(merged)) : draftSchema(config, savedTestCentre(row.data)).safeParse(merged);
         const prospective = !legacy && parsed.success ? normalizeForPosts(parsed.data) : merged;
@@ -361,7 +378,7 @@ export function createApplicationService(
         const snapshot = (values: Record<string, unknown>) =>
           Object.fromEntries(changedPaths.map((path) => [path, valueAtPath(values, path) ?? null]));
         const [saved] = await tx.update(applications).set({
-          data: legacy ? { ...files.data, legacy: true } : files.data,
+          data: row.data.legacy === true ? { ...files.data, legacy: true } : files.data,
           ...extractedLocation(values), cnic, version: row.version + 1, lastSavedAt: new Date(),
         }).where(and(eq(applications.id, row.id), eq(applications.userId, userId))).returning();
         await tx.insert(applicationEdits).values({

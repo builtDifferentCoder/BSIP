@@ -1,10 +1,11 @@
 import type { EligibilityConfig } from '../config';
 import { postFor, postKeys, type PostKey } from '../data/posts';
 import type { DraftValues } from '../schema/draft';
+import { licenceRowsFor } from '../schema/licence-drafts';
 import { mobileFormat } from '../schema/common';
 import { composePermanentAddress } from './address';
 import { ageParts, ageText } from './age';
-import { licenceDateIssues, licenceMismatchMessages, otherQualificationValue, visibleBlocks } from './derive';
+import { licenceDateIssues, licenceFields, licenceHasDetails, missingLicenceFields, otherQualificationValue, requiredLicenceBlocks, visibleBlocks } from './derive';
 import { totalExperience } from './experience';
 
 export type EligibilityItem = { path: string; message: string };
@@ -75,28 +76,15 @@ function checkQualification(values: DraftValues, posts: readonly PostKey[], chec
 function checkTechnicalQualification(
   values: DraftValues, posts: readonly PostKey[], config: EligibilityConfig, checks: Checks,
 ) {
-  const { licences = [], none, pcaa } = values.technical ?? {};
-  if (none) {
-    checks.warn('technical.none',
-      "You selected 'None' for technical qualification — your application will be accepted, but you will be automatically rejected for the examination test (as per the specification).");
-    return;
-  }
-  if (!licences.length) {
-    checks.require(false, 'technical.licences', 'Technical qualification (Step 3)');
-    return;
-  }
-  for (const message of licenceMismatchMessages(posts, licences.map(({ category }) => category))) {
-    checks.fail('technical.licences', message);
-  }
-  licences.forEach((licence, index) => {
+  const { licences, pcaa } = values.technical ?? {};
+  const { required, either } = requiredLicenceBlocks(posts);
+  const rows = licenceRowsFor(posts, licences);
+  const firstAlternative = either && !rows.some((row) => row.category !== 'ATC' && licenceHasDetails(row))
+    ? rows.findIndex((row) => row.category !== 'ATC') : -1;
+  rows.forEach((licence, index) => {
     const path = 'technical.licences.' + index;
-    checks.require(licence.institute, path + '.institute', 'Name of training institute (Step 3)');
-    checks.require(licence.supervisor, path + '.supervisor', 'Name of supervisor (Step 3)');
-    checks.require(licence.certificate, path + '.certificate', 'Technical qualification certificate (Step 3)');
-    checks.require(licence.from, path + '.from', 'Training from date (Step 3)');
-    checks.require(licence.to, path + '.to', 'Training to date (Step 3)');
-    if (licence.category === 'Equivalent' || licence.category === 'Others') {
-      checks.require(licence.speciality, path + '.speciality', 'Please specify (speciality in aircraft maintenance)');
+    if (required.includes(licence.category) || licenceHasDetails(licence) || index === firstAlternative) {
+      for (const field of missingLicenceFields(licence)) checks.require(false, path + '.' + field, licenceFields[field]);
     }
     for (const { field, message } of licenceDateIssues(licence.from, licence.to, values.personal?.dateOfBirth, config.today)) {
       checks.fail(path + '.' + field, message);

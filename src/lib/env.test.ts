@@ -7,6 +7,13 @@ async function configuration(values: Record<string, string | undefined>) {
 }
 
 describe('portal configuration', () => {
+  it.each([undefined, ['Bureau of Aircraft Safety', 'and', 'Investigation Pakistan'].join(' ')])(
+    'uses the revised client name for %s',
+    async (name) => {
+      const { publicEnv } = await configuration({ NEXT_PUBLIC_CLIENT_ORG_NAME: name }).finally(() => vi.unstubAllEnvs());
+      expect(publicEnv.NEXT_PUBLIC_CLIENT_ORG_NAME).toBe('Bureau of Aircraft Safety Investigation Pakistan');
+    },
+  );
   it('rebrands the legacy agency settings from existing deployments', async () => {
     const { publicEnv } = await configuration({
       NEXT_PUBLIC_AGENCY_NAME: 'EXPLORE TALENT TESTING & EXAM AGENCY (ETTA)',

@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 import { expect as browserExpect, test as base, type Page } from '@playwright/test';
 import { eq } from 'drizzle-orm';
-import { requireDatabaseUrl } from '../../src/lib/env';
+import { publicEnv, requireDatabaseUrl } from '../../src/lib/env';
 import { createDatabase } from '../../src/server/db/connection';
 import { applications, loginAttempts, users } from '../../src/server/db/schema';
 import { candidateCnic } from '../candidate-cnic';
@@ -324,7 +324,7 @@ test('submitted Card 3 locks eligibility evidence and keeps other rows editable'
   const input = (path: string) => page.locator('[id="' + path + '"]');
   await expect(input('relevantQualification')).toBeDisabled();
   await expect(input('academics.0.institute')).toBeDisabled();
-  await expect(input('technical.licences')).toBeDisabled();
+  await expect(page.getByRole('heading', { name: 'B1 — training details' })).toBeVisible();
   await expect(input('technical.licences.0.certificate').getByRole('link', { name: 'View' })).toBeVisible();
   await expect(input('technical.pcaa.holder')).toBeDisabled();
   await expect(input('technical.pcaa.number')).toBeDisabled();
@@ -440,8 +440,10 @@ test('a new candidate submits both B1 and B2, a CGPA, and no supporting document
   await field(page, 'academics.0.institute').fill('Example University');
   await field(page, 'academics.0.obtained').fill('3.45');
   await field(page, 'academics.0.total').fill('4.00');
-  await page.getByRole('checkbox', { name: 'B1', exact: true }).check();
-  await page.getByRole('checkbox', { name: 'B2', exact: true }).check();
+  await expect(page.getByText('Fill in at least one: B1 or B2.')).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'B1 — training details' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'B2 — training details' })).toBeVisible();
+  await expect(page.getByRole('checkbox', { name: 'B1', exact: true })).toHaveCount(0);
   for (const [index, category] of ['B1', 'B2'].entries()) {
     const path = 'technical.licences.' + index;
     await field(page, path + '.institute').fill(category + ' Training Institute');
@@ -569,10 +571,10 @@ test('each of the five pages uses the sample styles at 375px and 1280px', async 
 });
 
 
-test('removing a licence preserves the other block and its pending upload', async ({ page, email }) => {
+test('unticking a post removes its licence and preserves the other pending upload', async ({ page, email }) => {
   expect(email).toBeTruthy();
   const values = applicationFixture();
-  values.posts = ['tech-asst-oproom'];
+  values.posts = ['tech-supt', 'tech-sup-fdr'];
   values.technical = { licences: [licenceFixture('B1'), licenceFixture('B2')] };
   await page.route('**/api/application', (route) => route.fulfill({ json: draftView(values) }));
   let saved: DraftValues | undefined;
@@ -588,11 +590,15 @@ test('removing a licence preserves the other block and its pending upload', asyn
     expect.stringMatching(/:technical\.licences\.1\.certificate$/),
   ]));
 
+  await page.getByRole('link', { name: 'Back', exact: true }).click();
+  const b1Post = page.getByRole('checkbox', { name: /Technical Superintendent/ });
   page.once('dialog', (dialog) => dialog.dismiss());
-  await page.getByRole('checkbox', { name: 'B1', exact: true }).click();
-  await expect(page.getByRole('checkbox', { name: 'B1', exact: true })).toBeChecked();
+  await b1Post.click();
+  await expect(b1Post).toBeChecked();
   page.once('dialog', (dialog) => dialog.accept());
-  await page.getByRole('checkbox', { name: 'B1', exact: true }).click();
+  await b1Post.click();
+  await expect(b1Post).not.toBeChecked();
+  await page.getByRole('link', { name: /Post-Specific Requirements/ }).click();
   await expect(page.getByRole('heading', { name: 'B1 — training details' })).toHaveCount(0);
   await expect(page.getByRole('heading', { name: 'B2 — training details' })).toBeVisible();
   await expect(page.getByText(/replacement-B2\.pdf ·/)).toBeVisible();
@@ -600,4 +606,52 @@ test('removing a licence preserves the other block and its pending upload', asyn
   await expect.poll(() => saved?.technical?.licences).toMatchObject([
     { category: 'B2', certificate: { originalFilename: 'replacement-B2.pdf' } },
   ]);
+});
+
+test('shows only the licence blocks needed by each selected post', async ({ page, email }) => {
+  expect(email).toBeTruthy();
+  const values = applicationFixture();
+  delete values.technical;
+  await page.route('**/api/application/draft', (route) => route.fulfill({
+    json: draftView(route.request().postDataJSON().values, 2),
+  }));
+  for (const [posts, required, optional] of [
+    [['tech-supt'], ['B1'], []],
+    [['tech-sup-fdr'], ['B2'], []],
+    [['tech-supt', 'tech-sup-fdr'], ['B1', 'B2'], []],
+    [['tech-asst-oproom'], [], ['B1', 'B2']],
+    [['tech-asst-oproom', 'tech-supt'], ['B1'], []],
+    [['tech-sup-ats'], ['ATC'], []],
+  ] as const) {
+    await page.route('**/api/application', (route) => route.fulfill({ json: draftView({ ...values, posts: [...posts] }) }));
+    await page.goto('/apply/requirements');
+    await expect(saveButton(page)).toBeEnabled();
+    await expect(page.getByText('Fill in the training details for the licence required by the posts you ticked.')).toBeVisible();
+    await expect(page.getByText('Fill in at least one: B1 or B2.')).toHaveCount(optional.length ? 1 : 0);
+    for (const category of ['B1', 'B2', 'ATC']) {
+      const mandatory = (required as readonly string[]).includes(category);
+      const shown = mandatory || (optional as readonly string[]).includes(category);
+      const block = page.locator('.orgblock').filter({ has: page.getByRole('heading', { name: category + ' — training details' }) });
+      await expect(block).toHaveCount(shown ? 1 : 0);
+      if (shown) await expect(block.getByRole('textbox', { name: 'Name of supervisor' })).toHaveAttribute('aria-required', String(mandatory));
+    }
+    await page.unroute('**/api/application');
+  }
+});
+
+test('the styleguide preview uses the same post-driven licence choices and revised wording', async ({ page, email }) => {
+  test.skip(!publicEnv.NEXT_PUBLIC_ENABLE_STYLEGUIDE, 'Requires the styleguide to be enabled.');
+  expect(email).toBeTruthy();
+  await page.goto('/styleguide');
+  await expect(page.getByRole('banner')).toContainText('Bureau of Aircraft Safety Investigation Pakistan (BASIP)');
+  await expect(page.getByRole('heading', { name: 'Technical posts (BPS-15 or below)', exact: true })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Non-technical posts (BPS-15 or below)', exact: true })).toBeVisible();
+  await page.locator('.post-chk[value="tech-asst-oproom"]').check();
+  await expect(page.getByText('Fill in at least one: B1 or B2.')).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'B1 — training details' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'B2 — training details' })).toBeVisible();
+  await page.locator('.post-chk[value="tech-sup-fdr"]').check();
+  await expect(page.getByText('Fill in at least one: B1 or B2.')).toBeHidden();
+  await expect(page.getByRole('heading', { name: 'B1 — training details' })).toBeHidden();
+  await expect(page.getByRole('heading', { name: 'B2 — training details' })).toBeVisible();
 });

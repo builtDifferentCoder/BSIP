@@ -1,4 +1,4 @@
-import { officeRowsFor, visibleBlocks } from '../logic/derive';
+import { officeRowsFor, requiredLicenceBlocks, visibleBlocks } from '../logic/derive';
 import type { DraftValues } from './draft';
 
 export type ApplicationFilePath =
@@ -31,7 +31,8 @@ export function isActiveApplicationFile(path: ApplicationFilePath, values: Draft
   if (group === 'technical') {
     const technical = values.technical;
     if (index === 'pcaa') return visible.technical && !!technical?.pcaa?.holder && !!technical.pcaa.valid;
-    return visible.technical && !technical?.none && !!technical?.licences?.[Number(licenceIndex)];
+    const category = technical?.licences?.[Number(licenceIndex)]?.category;
+    return !!category && requiredLicenceBlocks(posts).shown.includes(category);
   }
   if (['techExperience', 'atc', 'investigationExperience', 'courses'].includes(group)) return visible.technical;
   return true;

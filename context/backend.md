@@ -46,7 +46,7 @@ The shared list in `src/features/application/locked-fields.ts` is the code contr
 |---|---|
 | Identity | Full name, passport-size photograph, father/husband name, date of birth, CNIC number; gender and domicile. |
 | Posts and fee | Posts applied for across all groups, preferred test centre, fee per post and total fee. |
-| Eligibility basis | Relevant qualification and academic row 1, technical.licences including all certificates and technical.none, PCAA licence number, validity and photos, driving licence type and front/back images. A change to a governing option must not clear or rewrite locked data. |
+| Eligibility basis | Relevant qualification and academic row 1, technical.licences including all certificates and historical technical.none values, PCAA licence number, validity and photos, driving licence type and front/back images. A change to a governing option must not clear or rewrite locked data. |
 | Declaration | Declaration acceptance, submission status and time. |
 | Payment | Voucher contents and snapshots. The one-time receipt fields and permitted status transitions follow Section C. Admin verification fields belong to Phase 2. |
 
@@ -105,7 +105,8 @@ After an online visit to the application, a service worker retains the page shel
 The shared domain lives under `src/features/application/`. Browser and server construct `draftSchema(config)`, `submitSchema(config)` and `receiptSchema(config)` from trusted settings and explicit ISO calendar dates. Drafts omit unanswered fields. The browser keeps picked files separately as `LocalFile` values until Cloudinary returns a `FileRef`. Run `normalizeForPosts` on parsed values for a clean write payload. Use `deriveApplicationTotals` for age, aggregate experience and fee, which the write schemas do not accept from the browser. The server recomputes same-as-permanent temporary addresses and date-based experience at normalization.
 
 - On save and submit, trim and strictly parse objects. Reject unknown keys and supplied values outside authoritative choices, including post keys, province-linked city and district values, test-centre IDs, relevant qualifications, licence category, software names, courses, investigation counts, sector, gender, driving licence and receipt payment channel.
-- Require offered, unique licence categories and an exclusive None flag. Validate matching per post; B1/B2 accepts either category. Verify each block's institute, supervisor, certificate, date range and speciality when required. Return indexed field paths on error.
+- Derive licence categories from submitted post keys. Reject duplicate, extra, and retired categories and populated blocks with missing fields. Drafts may omit an entire block. Submission requires each mandatory block and at least one complete alternative when applicable. Return indexed paths and validate date of birth < From ≤ To ≤ today.
+- On read, recover older drafts by dropping retired or inapplicable blocks and remapping the remaining certificate slots. The next save removes obsolete files through the existing deletion queue. Submitted records retain historical blocks and attachments, and those fields remain locked during editable updates.
 - Normalize inactive blocks and derived values on the server. Strip values and document rows for hidden blocks before storing. Remove their draft assets after commit. Derive age, experience totals and fees from validated inputs and trusted configuration.
 - Save uses the draft schema and allows incomplete fields. Submit requires full validation, required evidence, declaration acceptance, and server eligibility. Run the same shared validation and eligibility after submitted edits. Only eligible results with or without warnings can submit.
 

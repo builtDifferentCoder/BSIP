@@ -136,7 +136,7 @@ it('rejects invalid eligibility and files, trusts server fees, issues one vouche
     await expect(service.saveDraft(owner, { version: null, values: {
       ...values, technical: { licences: values.technical?.licences, none: true },
     } })).rejects.toMatchObject({ status: 422, details: { fields: expect.arrayContaining([
-      { path: 'technical.none', message: 'Select None by itself.' },
+      expect.objectContaining({ path: 'technical.none' }),
     ]) } });
 
     const photo = values.personal!.photo!;
@@ -300,12 +300,17 @@ it('validates each licence block before issuing a voucher and stores both certif
       { technical: { licences: [b1, b1] }, path: 'technical.licences.1.category' },
       { technical: { licences: [b1, { ...b2, supervisor: undefined }] }, path: 'technical.licences.1.supervisor' },
       { technical: { licences: [b1, { ...b2, to: '2023-12-31' }] }, path: 'technical.licences.1.to' },
-      { technical: { licences: [b2] }, path: 'technical.licences' },
+      { technical: { licences: [b2] }, path: 'technical.licences.1.institute' },
+      { technical: { licences: [b1, licenceFixture('ATC')] }, path: 'technical.licences.1.category' },
+      ...['Equivalent', 'Others', 'None'].map((category) => ({
+        technical: { licences: [{ ...b1, category }] }, path: 'technical.licences.0.category',
+      })),
     ];
     for (const { technical, path } of attempts) {
-      await expect(service.submit(owner, { values: { ...values, technical } })).rejects.toMatchObject({
-        status: 422, details: { fields: expect.arrayContaining([expect.objectContaining({ path })]) },
-      });
+      const input = { values: { ...values, technical } };
+      const error = { status: 422, details: { fields: expect.arrayContaining([expect.objectContaining({ path })]) } };
+      await expect(service.submit(owner, input)).rejects.toMatchObject(error);
+      if (path !== 'technical.licences.1.institute') await expect(service.saveDraft(owner, input)).rejects.toMatchObject(error);
     }
     const voucher = await service.submit(owner, { values: { ...values, technical: { licences: [b1, b2] } } });
     const view = await service.getMine(owner);
@@ -313,5 +318,62 @@ it('validates each licence block before issuing a voucher and stores both certif
     expect(view.documents.map(({ fieldPath }) => fieldPath)).toEqual(expect.arrayContaining([
       'technical.licences.0.certificate', 'technical.licences.1.certificate',
     ]));
+  });
+});
+
+it('recovers only the applicable draft licence and removes obsolete certificates on the next save', async () => {
+  await isolated(async (tx) => {
+    const owner = await createUser(tx);
+    const storage = fakeStorage();
+    const service = createApplicationService(tx, storage, config, () => settings);
+    const values = fixture(owner, 'tech');
+    const b1 = values.technical!.licences![0];
+    const b2 = { ...licenceFixture('B2'), certificate: { ...fileRef('b2'), publicId: `basip/${owner}/b2` } };
+    const saved = await service.saveDraft(owner, {
+      values: { ...values, posts: ['tech-supt', 'tech-sup-fdr'], technical: { licences: [b1, b2] } },
+    });
+    const row = saved.application!;
+    const [stored] = await tx.select().from(applications).where(eq(applications.id, row.id));
+    const technical = (stored.data as DraftValues).technical!;
+    const [first, second] = technical.licences!;
+    await tx.update(applications).set({ data: {
+      ...stored.data, posts: ['tech-sup-fdr'], technical: { none: false, licences: [
+        { ...first, category: 'Equivalent', speciality: 'Airframe' }, second,
+        { category: 'B1' }, { category: 'Others' }, { category: 'None' },
+      ] },
+    } }).where(eq(applications.id, row.id));
+    const recovered = await service.getMine(owner);
+    expect(recovered.application?.data.technical).toEqual({ licences: [
+      expect.objectContaining({ category: 'B2', certificate: expect.objectContaining({ publicId: b2.certificate.publicId }) }),
+    ] });
+    expect(recovered.documents).toContainEqual(expect.objectContaining({
+      fieldPath: 'technical.licences.0.certificate', file: expect.objectContaining({ publicId: b2.certificate.publicId }),
+    }));
+    await service.saveDraft(owner, { version: row.version, values: recovered.application!.data });
+    const retired = await tx.select().from(applicationDocuments).where(eq(applicationDocuments.applicationId, row.id));
+    expect(retired.map(({ cloudinaryPublicId }) => cloudinaryPublicId)).not.toContain(b1.certificate!.publicId);
+    expect(storage.deleteAsset).toHaveBeenCalledWith(expect.objectContaining({ publicId: b1.certificate!.publicId }));
+    expect(storage.deleteAsset).not.toHaveBeenCalledWith(expect.objectContaining({ publicId: b2.certificate.publicId }));
+  });
+});
+
+it('preserves submitted legacy categories and their certificates without a pre-existing legacy marker', async () => {
+  await isolated(async (tx) => {
+    const owner = await createUser(tx);
+    const service = createApplicationService(tx, fakeStorage(), config, () => settings);
+    const voucher = await service.submit(owner, { values: fixture(owner, 'tech') });
+    const id = voucher.applicationId;
+    const [row] = await tx.select().from(applications).where(eq(applications.id, id));
+    const [licence] = (row.data as DraftValues).technical!.licences!;
+    const legacy = { none: false, licences: [{ ...licence, category: 'Equivalent', speciality: 'Airframe' }] };
+    await tx.update(applications).set({ data: { ...row.data, technical: legacy } }).where(eq(applications.id, id));
+    const view = await service.getMine(owner);
+    expect(view.application?.data.technical).toMatchObject({ licences: [
+      { category: 'Equivalent', speciality: 'Airframe', certificate: expect.objectContaining({ publicId: expect.any(String) }) },
+    ] });
+    await expect(service.updateSubmitted(owner, { values: { technical: { licences: [] } } })).rejects.toMatchObject({ status: 403 });
+    await service.updateSubmitted(owner, { values: { personal: { address: { tehsil: 'Model Town' } } } });
+    const [updated] = await tx.select().from(applications).where(eq(applications.id, id));
+    expect(updated.data.technical).toEqual(legacy);
   });
 });

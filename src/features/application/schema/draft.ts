@@ -8,7 +8,7 @@ import { investigations, investigationExperience } from '../data/investigations'
 import { officeSoftware } from '../data/office';
 import { postKeys } from '../data/posts';
 import { qualificationLevels } from '../data/qualification-levels';
-import { licenceCategories, licenceCategoriesFor, licenceDateIssues, qualificationOptionsFor, qualificationValues } from '../logic/derive';
+import { licenceCategories, licenceDateIssues, licenceFields, licenceHasDetails, missingLicenceFields, requiredLicenceBlocks, qualificationOptionsFor, qualificationValues } from '../logic/derive';
 import { testCentreChoices } from '../test-centers';
 import { entry, isoDate, mobileFormat, optionalEntry, optionalNumber } from './common';
 import { cnicSchema } from './cnic';
@@ -25,7 +25,7 @@ const marks = optionalNumber(z.number().min(0).multipleOf(0.01, 'Enter up to two
 const company = entry(160);
 const shortText = entry(80);
 
-export function draftSchema(config: ApplicationConfig, savedTestCentre?: string) {
+export function draftSchema(config: ApplicationConfig, savedTestCentre?: string, options?: { allowIncompleteLicences: boolean }) {
   const file = fileRefSchema(config).optional();
   const year = optionalNumber(z.number().int().min(1980).max(config.recruitmentYear));
   const certificate = { certificate: file };
@@ -74,9 +74,8 @@ export function draftSchema(config: ApplicationConfig, savedTestCentre?: string)
     technical: z.strictObject({
       licences: z.array(z.strictObject({
         category: z.enum(licenceCategories), institute: entry(120), supervisor: shortText,
-        ...certificate, from: trainingDate, to: trainingDate, speciality: company,
+        ...certificate, from: trainingDate, to: trainingDate,
       })).max(licenceCategories.length).optional(),
-      none: z.boolean().optional(),
       pcaa: z.strictObject({
         holder: z.boolean().optional(), number: shortText, valid: z.boolean().optional(),
         photo: file, validUptoPhoto: file,
@@ -138,19 +137,16 @@ export function draftSchema(config: ApplicationConfig, savedTestCentre?: string)
       issue(['relevantQualification'], 'Select a qualification offered for the selected posts.');
     }
     const technical = values.technical;
-    const offered = licenceCategoriesFor(posts);
-    if (technical?.none && technical.licences?.length) {
-      issue(['technical', 'none'], 'Select None by itself.');
-    }
-    if (technical?.none && !offered.includes('None')) {
-      issue(['technical', 'none'], 'Select a licence category offered for the selected posts.');
-    }
+    const { shown } = requiredLicenceBlocks(posts);
     const categories = new Set<string>();
     technical?.licences?.forEach((licence, index) => {
       const path = ['technical', 'licences', index];
-      if (!offered.includes(licence.category)) issue([...path, 'category'], 'Select a licence category offered for the selected posts.');
+      if (!shown.includes(licence.category)) issue([...path, 'category'], 'Select a licence category offered for the selected posts.');
       if (categories.has(licence.category)) issue([...path, 'category'], 'Select each licence category only once.');
       categories.add(licence.category);
+      if (!options?.allowIncompleteLicences && licenceHasDetails(licence)) {
+        for (const field of missingLicenceFields(licence)) issue([...path, field], licenceFields[field]);
+      }
       for (const { field, message } of licenceDateIssues(licence.from, licence.to, values.personal?.dateOfBirth, config.today)) {
         issue([...path, field], message);
       }
@@ -169,8 +165,6 @@ export function draftSchema(config: ApplicationConfig, savedTestCentre?: string)
     const address = values.personal?.address;
     if (address?.sameAsPermanent) address.temporaryAddress = composePermanentAddress(address) || undefined;
     if (address?.temporaryAddress) address.sameAsPermanent ??= false;
-    if (values.technical?.none) values.technical.licences ??= [];
-    if (values.technical?.licences?.length) values.technical.none ??= false;
     return values;
   });
 }

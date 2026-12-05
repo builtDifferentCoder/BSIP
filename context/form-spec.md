@@ -2,7 +2,14 @@
 
 The application has five pages under /apply/[step]. Read [Eligibility rules](eligibility-rules.md) for gating and [Open questions](open-questions.md) for implementation defaults. Use the approved reference for the form layout and copy where this specification gives no revisions.
 
-## Client change log — 2026-12-04
+## Client change log
+
+### 2026-12-05
+
+- Derive Technical Qualification training blocks from the selected posts. Remove category selection, speciality and the None warning. Keep the training evidence locked on submission and retain historical values.
+- Use “Bureau of Aircraft Safety Investigation Pakistan” as the client name. Use “BPS-15 or below” for the recruitment range and both post group headings. Individual grades stay as advertised.
+
+### 2026-12-04
 
 ### 2026-12-04: CNIC login
 
@@ -66,12 +73,12 @@ The postal-address hint lists permanent address, tehsil, province, city, distric
 
 ## 2. Posts Applied For
 
-Each post has its own checkbox. At least one post is needed for eligibility. “Technical posts (BPS-15 to BPS-11)” contains tech, medical and hf, in catalogue order. “Non-technical posts (BPS-15 to BPS-04)” contains nontech, it and driver, in catalogue order. Each row shows the exact label, seats, fee, skill test and the technical licence category when present. The typing and shorthand figures are catalogue data.
+Each post has its own checkbox. At least one post is needed for eligibility. “Technical posts (BPS-15 or below)” contains tech, medical and hf, in catalogue order. “Non-technical posts (BPS-15 or below)” contains nontech, it and driver, in catalogue order. Each row shows the exact label, seats, fee, skill test and the technical licence category when present. The typing and shorthand figures are catalogue data.
 
 - B1-only and B2-only posts can be selected together. A required Preferred test centre select groups alphabetical headquarters by configured province and stores the centre ID. Punjab and Sindh each supply one centre per district. Islamabad supplies one centre.
 - When one or more posts are selected → show the count, each selected label with fee, skill test, advertised education and technical licence category if present, and the total. Calculate the total from the configured per-post fee × count, and derive the examples for two and three posts from that same fee.
 - When no post is selected → hide the selected-post summary and all conditional Step 3 blocks. The post-specific walkthrough starts after at least one is selected.
-- When posts change → recompute Step 3 options and requirements, and reset eligibility and declaration. Rebuild the qualification choices, technical licence checkboxes and office table as in the sample.
+- When posts change → recompute Step 3 options and requirements, and reset eligibility and declaration. Rebuild the qualification choices, licence training blocks and office table.
 
 ## 3. Post-Specific Requirements
 
@@ -106,15 +113,15 @@ The hint reads “Add every qualification you hold, from Matric to your highest 
 
 ### Technical Qualification
 
-- Offer checkboxes for the union of selected posts' licence categories, expanding B1/B2 to B1 and B2. Append Equivalent, Others and None. At least one choice is required. None clears the other choices and any other choice clears None.
-- The hint reads “Tick every licence category you hold. For each one, fill in its training details below.”
-- Show one training block per selected category, except None. Require institute (max 120), supervisor (max 80), certificate, From and To. Equivalent and Others also require “Please specify (speciality in aircraft maintenance)”. Require date of birth < From ≤ To ≤ today.
-- Unticking removes that category's data after confirmation when populated. The next save removes its draft certificate. Store unique category blocks in technical.licences and the exclusive flag in technical.none. Lock both after submission.
-- Preserve the None consequence: “If you select None, your application will still be accepted — but you will be automatically rejected for the examination test.” Keep the technical experience and course checks.
+- Show the hint “Fill in the training details for the licence required by the posts you ticked.”
+- Each dedicated B1, B2 or ATC requirement shows one compulsory block. A B1/B2 post is covered by a dedicated B1 or B2 requirement. Otherwise show both alternatives with “Fill in at least one: B1 or B2.” At least one must be complete, and either alternative can be left entirely empty.
+- Each completed block requires name of training institute (max 120), name of supervisor (max 80), technical qualification certificate, From and To. Require date of birth < From ≤ To ≤ today.
+- Unticking a post retires any block no remaining post requires. Confirm if it has data. The next save removes its draft certificate. Keep unique B1, B2 and ATC entries in technical.licences and lock their fields after submission.
+- Drop retired and inapplicable licence blocks from older drafts. Preserve submitted values, including retired categories and their evidence, for staff review.
 
 ### PCAA Licence
 
-- When the optional “I am a PCAA licence holder.” checkbox is checked → show “PCAA licence number” (text) and “My licence is valid & PCAA certified.” (checkbox). Both are checked for eligibility when the technical qualification is a non-None selection. An unchecked validity box fails eligibility.
+- When the optional “I am a PCAA licence holder.” checkbox is checked → show “PCAA licence number” (text) and “My licence is valid & PCAA certified.” (checkbox). Both are checked for eligibility for technical posts. An unchecked validity box fails eligibility.
 - When validity is checked for a holder → show “Licence photograph” and “Valid-upto photograph” (image/PDF files), both required in the applicable eligibility branch.
 - When holder is unchecked → hide number, validity and both files. Reset the validity checkbox as in the sample.
 

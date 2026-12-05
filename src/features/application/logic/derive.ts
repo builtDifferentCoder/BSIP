@@ -3,7 +3,7 @@ import { postFor, postKeys, type PostKey } from '../data/posts';
 
 export const otherQualification = 'Others — specify';
 export const otherQualificationValue = 'others';
-export const licenceCategories = ['B1', 'B2', 'ATC', 'Equivalent', 'Others'] as const;
+export const licenceCategories = ['B1', 'B2', 'ATC'] as const;
 export type LicenceCategory = typeof licenceCategories[number];
 export type TechnicalQualification = LicenceCategory | 'None';
 
@@ -23,27 +23,38 @@ export function qualificationOptionsFor(selected: readonly PostKey[]) {
 
 export const qualificationValues = [...new Set(qualificationOptionsFor(postKeys).map((option) => option.value))];
 
-export function licenceCategoriesFor(selected: readonly PostKey[]): TechnicalQualification[] {
-  const categories = new Set<TechnicalQualification>();
-  for (const { licCat } of inCatalogueOrder(selected)) {
-    if (licCat === 'B1/B2') {
-      categories.add('B1');
-      categories.add('B2');
-    } else if (licCat) categories.add(licCat);
-  }
-  if (!groupsFor(selected).includes('tech')) return [];
-  return [...categories, 'Equivalent', 'Others', 'None'];
+export function requiredLicenceBlocks(posts: readonly PostKey[]) {
+  return licenceBlocksForCategories(inCatalogueOrder(posts).map(({ licCat }) => licCat), licenceCategories);
 }
 
-export function licenceMismatchMessages(selected: readonly PostKey[], categories: readonly LicenceCategory[]) {
-  if (categories.includes('Equivalent') || categories.includes('Others')) return [];
-  const failures: string[] = [];
-  for (const { label, licCat } of inCatalogueOrder(selected)) {
-    if (!licCat) continue;
-    const matches = licCat === 'B1/B2' ? categories.includes('B1') || categories.includes('B2') : categories.includes(licCat);
-    if (!matches) failures.push(`The post ${label} requires a ${licCat} licence (yours: ${categories.join(', ')}).`);
-  }
-  return failures;
+export function licenceBlocksForCategories(categories: readonly (LicenceCategory | 'B1/B2' | undefined)[], available: readonly LicenceCategory[]) {
+  const required = available.filter((category) => categories.includes(category));
+  const either = categories.includes('B1/B2') && !required.includes('B1') && !required.includes('B2');
+  const shown = available.filter((category) => required.includes(category) || (either && category !== 'ATC'));
+  return { required, shown, either };
+}
+
+export const licenceFields = {
+  institute: 'Name of training institute (Step 3)',
+  supervisor: 'Name of supervisor (Step 3)',
+  certificate: 'Technical qualification certificate (Step 3)',
+  from: 'Training from date (Step 3)',
+  to: 'Training to date (Step 3)',
+} as const;
+
+export type LicenceDetails = Partial<Record<keyof typeof licenceFields, unknown>>;
+const licenceFieldNames = Object.keys(licenceFields) as Array<keyof typeof licenceFields>;
+
+function hasLicenceValue(value: unknown) {
+  return typeof value === 'string' ? !!value.trim() : !!value;
+}
+
+export function licenceHasDetails(licence: LicenceDetails) {
+  return licenceFieldNames.some((field) => hasLicenceValue(licence[field]));
+}
+
+export function missingLicenceFields(licence: LicenceDetails) {
+  return licenceFieldNames.filter((field) => !hasLicenceValue(licence[field]));
 }
 
 export function licenceDateIssues(from: string | undefined, to: string | undefined, birth: string | undefined, today: string) {
