@@ -2,6 +2,7 @@ import type { MouseEvent, ReactNode } from 'react';
 import { TechnicalQualificationDetails } from '@/features/application/cards/post-specific/technical-qualification-details';
 import { readTechnicalQualification } from '@/features/application/schema/licence-drafts';
 import { fileRefShape } from '@/features/application/schema/file-ref';
+import { postKeys } from '@/features/application/data/posts';
 import { postLabel } from '@/features/application/data/post-streams';
 import { formatCnic } from '@/features/application/schema/cnic';
 import type { DraftValues } from '@/features/application/schema/draft';
@@ -66,7 +67,7 @@ export function ReviewSummary({ values, follow }: {
   return <>{editableSteps.map((step) => {
     const data = Object.fromEntries(stepFields[step].map((key) => [key, values[key]]));
     if (step === 'posts') {
-      data.posts = values.posts?.map((post) => postLabel(post, values.postLicenceStreams)).join(', ');
+      data.posts = values.posts?.filter((post) => postKeys.includes(post)).map((post) => postLabel(post, values.postLicenceStreams)).join(', ');
       delete data.postLicenceStreams;
     }
     const review = summary('', step === 'personal' ? values.personal : step === 'documents' ? values.documents : data);
