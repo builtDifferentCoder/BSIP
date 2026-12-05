@@ -21,7 +21,7 @@ export const publicEnvSchema = z.object({
   NEXT_PUBLIC_AGENCY_NAME: text.transform((name) =>
     /^Explore Talent Testing & Exam Agency \(ETTA\)$/i.test(name) ? agencyName : name,
   ).default(agencyName),
-  NEXT_PUBLIC_AGENCY_ADDRESS: text.default('Gulbela Stop, Main Charsadda Road, Peshawar'),
+  NEXT_PUBLIC_AGENCY_ADDRESS: text.default('Office 303, 3rd Floor, Sunrise Building, near COMSATS University, Park Road, Islamabad'),
   NEXT_PUBLIC_FOOTER_CREDIT: text.transform((credit) =>
     /^Developed by ETTA — Explore Talent Testing & Exam Agency \(Pvt\.\) Ltd\.$/i.test(credit) ? footerCredit : credit,
   ).default(footerCredit),

@@ -19,7 +19,7 @@ The default portal branding is Nobel Training and Assessment Services (NTAS). Ex
 | `NEXT_PUBLIC_APP_URL` | Public | `http://localhost:3000` | Portal origin. On Vercel production, an unset or loopback URL falls back to Vercel’s project production domain. |
 | `NEXT_PUBLIC_APP_NAME` | Public | `Online Application Form` | Portal title |
 | `NEXT_PUBLIC_AGENCY_NAME` | Public | `Nobel Training and Assessment Services (NTAS)` | Agency display name |
-| `NEXT_PUBLIC_AGENCY_ADDRESS` | Public | `Gulbela Stop, Main Charsadda Road, Peshawar` | Footer address |
+| `NEXT_PUBLIC_AGENCY_ADDRESS` | Public | `Office 303, 3rd Floor, Sunrise Building, near COMSATS University, Park Road, Islamabad` | Footer address |
 | `NEXT_PUBLIC_FOOTER_CREDIT` | Public | `Developed by Nobel Training and Assessment Services (NTAS)` | Footer attribution before the agency address |
 | `NEXT_PUBLIC_NOTICE_TITLE` | Public | Empty or `SAMPLE v10 — for testing the flow only.` | Optional bold text at the start of the notice |
 | `NEXT_PUBLIC_NOTICE_TEXT` | Public | Empty or configured notice copy | Notice bar body. An empty value hides the bar. |
