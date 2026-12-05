@@ -1,9 +1,11 @@
 'use client';
 
-import { useCallback, useEffect, useId, useState } from 'react';
+import { Fragment, useCallback, useEffect, useId, useState } from 'react';
 import { Card, Result } from '@/components/ui';
 import { ModalDialog } from '@/components/ui/ModalDialog';
 import { formatMoney } from '@/config/site';
+import { TechnicalQualificationDetails } from '@/features/application/cards/post-specific/technical-qualification-details';
+import { readTechnicalQualification, recoverDraftLicences, recoveredLicenceFilePath } from '@/features/application/schema/licence-drafts';
 import { valueAtPath } from '@/features/application/locked-fields';
 import { posts, type PostKey } from '@/features/application/data/posts';
 import { isRetiredApplicationFilePath } from '@/features/application/schema/file-fields';
@@ -43,6 +45,7 @@ const fileLabels: Record<string, string> = {
   'personal.cnicBack': 'CNIC — back',
   'personal.domicileScan': 'Domicile scan',
   'academics.certificate': 'Educational degree / certificate',
+  'technical.certificate': 'Technical qualification certificate',
   'technical.licences.certificate': 'Technical qualification certificate',
   'technical.pcaa.photo': 'Licence photograph',
   'technical.pcaa.validUptoPhoto': 'Valid-upto photograph',
@@ -80,10 +83,18 @@ function DisplayValue({ value, legacy }: { value: unknown; legacy?: boolean }) {
 }
 
 function ApplicantSections({ detail }: { detail: ApplicantDetail }) {
-  const data = detail.application?.data;
+  const stored = detail.application?.data;
+  const draft = stored && detail.application?.status === 'draft' ? recoverDraftLicences(stored) : undefined;
+  const data = draft?.data ?? stored;
+  const documents = draft ? detail.documents.flatMap((file) => {
+    const path = recoveredLicenceFilePath(file.path, draft);
+    return path ? [{ ...file, path }] : [];
+  }) : detail.documents;
+  const technical = readTechnicalQualification(data?.technical);
+  const technicalCertificate = documents.find(({ path }) => path === 'technical.certificate');
   const olderDocuments = detail.application?.status === 'submitted' ?
-    detail.documents.filter(({ path }) => isRetiredApplicationFilePath(path)) : [];
-  const currentDocuments = detail.documents.filter(({ path }) => !isRetiredApplicationFilePath(path));
+    documents.filter(({ path }) => isRetiredApplicationFilePath(path)) : [];
+  const currentDocuments = documents.filter(({ path }) => !isRetiredApplicationFilePath(path));
   const selected = Array.isArray(data?.posts) ? data.posts.filter((key): key is PostKey =>
     typeof key === 'string' && Object.hasOwn(posts, key)) : [];
   return <>
@@ -119,9 +130,12 @@ function ApplicantSections({ detail }: { detail: ApplicantDetail }) {
       <Card>
         <h2>3. Post-Specific Requirements</h2>
         <dl className="admin-detail-values">
-          {Object.entries(sectionLabels).filter(([key]) => data[key] !== undefined).map(([key, label]) => <div key={key}>
-            <dt>{label}</dt><dd><DisplayValue value={data[key]} legacy={data.legacy === true} /></dd>
-          </div>)}
+          {Object.entries(sectionLabels).filter(([key]) => data[key] !== undefined).map(([key, label]) =>
+            key === 'technical' && technical ? <Fragment key={key}>
+              <TechnicalQualificationDetails technical={technical} certificate={technicalCertificate} />
+              {valueAtPath(data, 'technical.pcaa') != null &&
+                <div><dt>PCAA licence</dt><dd><DisplayValue value={valueAtPath(data, 'technical.pcaa')} /></dd></div>}
+            </Fragment> : <div key={key}><dt>{label}</dt><dd><DisplayValue value={data[key]} legacy={data.legacy === true} /></dd></div>)}
         </dl>
       </Card>
       <Card>

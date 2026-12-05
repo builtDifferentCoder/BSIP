@@ -23,47 +23,23 @@ export function qualificationOptionsFor(selected: readonly PostKey[]) {
 
 export const qualificationValues = [...new Set(qualificationOptionsFor(postKeys).map((option) => option.value))];
 
-export function requiredLicenceBlocks(posts: readonly PostKey[]) {
-  return licenceBlocksForCategories(inCatalogueOrder(posts).map(({ licCat }) => licCat), licenceCategories);
+export const technicalQualifications = ['B1', 'B2', 'B1/B2', 'Equivalent/Military', 'Others', 'None'] as const;
+export type TechnicalQualificationChoice = typeof technicalQualifications[number];
+
+export function needsLicenceSpeciality(choice: unknown) {
+  return choice === 'Equivalent/Military' || choice === 'Others';
 }
 
-export function licenceBlocksForCategories(categories: readonly (LicenceCategory | 'B1/B2' | undefined)[], available: readonly LicenceCategory[]) {
-  const required = available.filter((category) => categories.includes(category));
-  const either = categories.includes('B1/B2') && !required.includes('B1') && !required.includes('B2');
-  const shown = available.filter((category) => required.includes(category) || (either && category !== 'ATC'));
-  return { required, shown, either };
+export function selectedLicenceCategories(posts: readonly PostKey[]) {
+  return [...new Set(inCatalogueOrder(posts).flatMap(({ licCat }) => licCat ? [licCat] : []))];
 }
 
-export const licenceFields = {
-  institute: 'Name of training institute (Step 3)',
-  supervisor: 'Name of supervisor (Step 3)',
-  certificate: 'Technical qualification certificate (Step 3)',
-  from: 'Training from date (Step 3)',
-  to: 'Training to date (Step 3)',
-} as const;
-
-export type LicenceDetails = Partial<Record<keyof typeof licenceFields, unknown>>;
-const licenceFieldNames = Object.keys(licenceFields) as Array<keyof typeof licenceFields>;
-
-function hasLicenceValue(value: unknown) {
-  return typeof value === 'string' ? !!value.trim() : !!value;
-}
-
-export function licenceHasDetails(licence: LicenceDetails) {
-  return licenceFieldNames.some((field) => hasLicenceValue(licence[field]));
-}
-
-export function missingLicenceFields(licence: LicenceDetails) {
-  return licenceFieldNames.filter((field) => !hasLicenceValue(licence[field]));
-}
-
-export function licenceDateIssues(from: string | undefined, to: string | undefined, birth: string | undefined, today: string) {
-  const issues: { field: 'from' | 'to'; message: string }[] = [];
-  if (from && birth && from <= birth) issues.push({ field: 'from', message: 'Training from date must be after the date of birth.' });
-  if (from && from > today) issues.push({ field: 'from', message: 'Training from date must be today or earlier (Step 3).' });
-  if (to && to > today) issues.push({ field: 'to', message: 'Training to date must be today or earlier (Step 3).' });
-  if (from && to && to < from) issues.push({ field: 'to', message: 'Training to date must be on or after the from date (Step 3).' });
-  return issues;
+export function licenceMismatchMessages(posts: readonly PostKey[], qualification: TechnicalQualificationChoice) {
+  if (qualification === 'None' || needsLicenceSpeciality(qualification)) return [];
+  return inCatalogueOrder(posts).flatMap(({ label, licCat }) => {
+    if (!licCat || licCat === 'ATC' || licCat === 'B1/B2' || qualification === 'B1/B2' || qualification === licCat) return [];
+    return [`The post ${label} requires a ${licCat} licence (yours: ${qualification}).`];
+  });
 }
 
 export function visibleBlocks(selected: readonly PostKey[]) {

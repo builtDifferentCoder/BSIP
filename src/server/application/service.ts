@@ -7,7 +7,7 @@ import { editableValues, restoreEditable } from '@/features/application/local-ba
 import { checkEligibility } from '@/features/application/logic/eligibility';
 import { draftSchema, type DraftValues } from '@/features/application/schema/draft';
 import { deriveApplicationTotals, normalizeForPosts } from '@/features/application/schema/normalize';
-import { recoverDraftLicences } from '@/features/application/schema/licence-drafts';
+import { recoverDraftLicences, recoveredLicenceFilePath } from '@/features/application/schema/licence-drafts';
 import { submitSchema } from '@/features/application/schema/submit';
 import * as cloudinary from '../cloudinary';
 import { RouteError } from '../auth/errors';
@@ -52,10 +52,7 @@ function omitKeys(values: Record<string, unknown>, keys: readonly string[]) {
 }
 
 function editableLegacyInput(values: Record<string, unknown>) {
-  const result = omitKeys(values, ['testCenter', 'declarationAccepted', 'driving', 'relevantQualification', 'relevantQualificationOther']);
-  if (Object.hasOwn(result, 'technical') && result.technical && typeof result.technical === 'object' && !Array.isArray(result.technical)) {
-    result.technical = omitKeys(records(result.technical), ['licences', 'none', 'pcaa']);
-  }
+  const result = omitKeys(values, ['testCenter', 'declarationAccepted', 'driving', 'relevantQualification', 'relevantQualificationOther', 'technical']);
   if (Object.hasOwn(result, 'personal') && result.personal && typeof result.personal === 'object' && !Array.isArray(result.personal)) {
     result.personal = omitKeys(records(result.personal), ['fullName', 'fatherName', 'dateOfBirth', 'cnic', 'gender', 'photo', 'domicile']);
   }
@@ -98,7 +95,7 @@ function comparableLocks(values: Record<string, unknown>) {
   if ('personal' in copy) copy.personal = compactFields(copy.personal, ['photo']);
   if ('driving' in copy) copy.driving = compactFields(copy.driving, ['front', 'back']);
   if (copy.technical && typeof copy.technical === 'object' && !Array.isArray(copy.technical)) {
-    const technical = { ...records(copy.technical) };
+    const technical = records(compactFields(copy.technical, ['certificate']));
     if (Array.isArray(technical.licences)) {
       technical.licences = technical.licences.map((licence) => compactFields(licence, ['certificate']));
     }
@@ -157,15 +154,12 @@ export function createApplicationService(
     const stored = withAccountCnic(omitKeys(row.data, ['legacy']), cnic);
     const recovered = row.status === 'draft' ? recoverDraftLicences(stored) : undefined;
     const activeFiles = files.flatMap((file) => {
-      if (fileField(file.fieldPath)?.kind !== 'application') return [];
-      const match = recovered && /^technical\.licences\.(\d+)\.certificate$/.exec(file.fieldPath);
-      if (!match) return [file];
-      const index = recovered.indices.get(Number(match[1]));
-      return index === undefined ? [] : [{ ...file, fieldPath: `technical.licences.${index}.certificate` }];
+      const fieldPath = recovered ? recoveredLicenceFilePath(file.fieldPath, recovered) : file.fieldPath;
+      return fieldPath && fileField(fieldPath)?.kind === 'application' ? [{ ...file, fieldPath }] : [];
     });
     const data = withDocuments(recovered?.data ?? stored, activeFiles);
     const values = row.status === 'submitted' ? data as DraftValues :
-      draftSchema(config, savedTestCentre(stored), { allowIncompleteLicences: true }).parse(data);
+      draftSchema(config, savedTestCentre(stored), { allowIncompleteTechnical: true }).parse(data);
     const totals = deriveApplicationTotals(values, { ...config, feePerPost: row.feePerPost ?? config.feePerPost });
     const documents = activeFiles.map(({ fieldPath, position, file }) => ({
       fieldPath, position, file: { ...file, secureUrl: storage.signedUrl(file) },
@@ -265,7 +259,7 @@ export function createApplicationService(
 
     async issueUpload(userId: string, input: { fieldPath: string; fileName: string; fileType: string; bytes: number }) {
       const field = fileField(input.fieldPath);
-      if (!field) throw new RouteError(422, 'INVALID_FILE_FIELD', 'Choose an upload field from the application.');
+      if (!field || input.fieldPath.startsWith('technical.licences.')) throw new RouteError(422, 'INVALID_FILE_FIELD', 'Choose an upload field from the application.');
       const format = uploadFormat(input.fileName, input.fileType);
       const allowedFormats = config.allowedUploadTypes.map((value) => value === '.jpeg' ? 'jpg' : value.slice(1));
       if (input.bytes > config.maxUploadBytes || !allowedFormats.includes(format) || (field.photo && format === 'pdf')) {
@@ -357,13 +351,9 @@ export function createApplicationService(
         if (row?.status !== 'submitted') throw new RouteError(409, 'NOT_SUBMITTED', 'Submit the application before updating it.');
         await checkVersion(tx, userId, row, input.version, cnic);
         const previous = withDocuments(withAccountCnic(omitKeys(row.data, ['legacy']), cnic), await previousFiles(tx, row));
-        const submittedDraft = draftSchema(config, savedTestCentre(row.data));
-        const existing = submittedDraft.safeParse(previous);
-        const licencePath = (path: string) => path.startsWith('technical.licences');
-        const legacy = row.data.legacy === true || (!existing.success ?
-          existing.error.issues.some(({ path, code, ...issue }) => licencePath(path.join('.')) ||
-            (code === 'unrecognized_keys' && path.join('.') === 'technical' && 'keys' in issue && issue.keys.includes('none'))) :
-          checkEligibility(existing.data, config).incomplete.some(({ path }) => licencePath(path)));
+        const technical = records(previous.technical);
+        const legacy = row.data.legacy === true || Array.isArray(technical.licences) || Object.hasOwn(technical, 'none') ||
+          technical.qualification === 'ATC' || technical.qualification === 'Equivalent';
         const merged = withAccountCnic(mergePatch(previous, withoutClientFees(input.values)), cnic);
         const parsed = legacy ? draft.safeParse(editableLegacyInput(merged)) : draftSchema(config, savedTestCentre(row.data)).safeParse(merged);
         const prospective = !legacy && parsed.success ? normalizeForPosts(parsed.data) : merged;

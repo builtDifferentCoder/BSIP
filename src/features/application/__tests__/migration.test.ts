@@ -1,3 +1,4 @@
+import { recoverDraftLicences, recoveredLicenceFilePath } from '../schema/licence-drafts';
 import { expect, it } from 'vitest';
 import { migrateSavedForm, migratedTechnicalCertificatePath } from '../migrate-form-2026-12-04';
 import { isRetiredApplicationFilePath } from '../schema/file-fields';
@@ -40,4 +41,22 @@ it('clears ambiguous draft centres, preserves legacy labels and moves unknown ci
     technical: { none: true } });
   expect(migrateSavedForm(original, true, 'Karachi').data).toMatchObject({ legacy: true, testCenter: 'Karachi' });
   expect(migrateSavedForm(draft.data, false).changes).toEqual([]);
+});
+
+it('recovers single-choice draft qualifications and keeps only the first certificate slot', () => {
+  const first = { category: 'B1', institute: 'First institute', certificate: { publicId: 'first' }, supervisor: 'Old', from: '2024-01-01' };
+  const second = { category: 'B2', institute: 'Second institute', certificate: { publicId: 'second' } };
+  const recovered = recoverDraftLicences({ technical: { licences: [first, second] } });
+  expect(recovered.data.technical).toEqual({
+    qualification: 'B1/B2', trainingInstitute: 'First institute', certificate: { publicId: 'first' },
+  });
+  expect(recoveredLicenceFilePath('technical.licences.0.certificate', recovered)).toBe('technical.certificate');
+  expect(recoveredLicenceFilePath('technical.licences.1.certificate', recovered)).toBeUndefined();
+  for (const [old, qualification, speciality] of [
+    ['B1', 'B1', undefined], ['B2', 'B2', undefined], ['ATC', 'Others', 'ATC'],
+    ['Equivalent', 'Equivalent/Military', 'Airframe'], ['Others', 'Others', 'Airframe'], ['None', 'None', undefined],
+  ]) {
+    const legacy = recoverDraftLicences({ technical: { licences: [{ category: old, speciality: 'Airframe' }] } });
+    expect(legacy.data.technical).toEqual(speciality ? { qualification, speciality } : { qualification });
+  }
 });

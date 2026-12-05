@@ -17,8 +17,10 @@ Match the source evaluation order and item wording. Use the configured ages, ref
 3. Calculate full-year age from Step 1. If valid and outside the inclusive configured range → WARN “Your age is outside the advertised 18–25 years (yours: {X years, Y months, Z days} as of {today or closing date (YYYY-MM-DD)}). Age relaxation is as per Government rules — this does not block your application; the department will decide on relaxation.”
 4. Missing relevant qualification → INCOMPLETE “Qualification relevant to the selected posts (Step 3)”. Otherwise, Others without text → INCOMPLETE “Please specify your qualification (Step 3 — Others)”. For a choice besides Others, loop through selected posts in catalogue order. Each post without the choice in its options → FAIL “Your qualification does not match the required qualification for {label} ({eduText}).”
 5. If any technical post is selected, check the technical qualification:
-   - Derive the mandatory B1, B2 and ATC blocks from the selected posts. A B1/B2 post is covered by a dedicated B1 or B2 requirement. Otherwise require one complete B1 or B2 block and require any started alternative to be complete.
-   - Missing institute, supervisor, certificate, From or To → INCOMPLETE with the indexed field path in technical.licences. Require date of birth < From ≤ To ≤ today.
+   - Missing choice → INCOMPLETE “Technical qualification (Step 3)”. Equivalent/Military and Others also require their speciality. All choices except None require a technical qualification certificate.
+   - B1 accepts B1 or B1/B2. B2 accepts B2 or B1/B2. B1/B2 accepts B1, B2 or B1/B2. ATC accepts any choice except None. Equivalent/Military and Others satisfy every category.
+   - None → WARN “You selected 'None' for technical qualification — your application will be accepted, but you will be automatically rejected for the examination test (as per the specification).”
+   - A mismatch → FAIL “The post {label} requires a {licCat} licence (yours: {value}).”
    - PCAA holder with missing number → INCOMPLETE “PCAA licence number (Step 3)”.
    - PCAA holder with validity unchecked → FAIL “Your B1 / B2 / ATC licence must be valid and PCAA-certified.” If checked, missing attachments → INCOMPLETE “Licence photograph (Step 3)” then “Valid-upto photograph (Step 3)”.
 6. For any technical post, check experience and courses:

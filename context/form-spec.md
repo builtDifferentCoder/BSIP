@@ -6,6 +6,8 @@ The application has five pages under /apply/[step]. Read [Eligibility rules](eli
 
 ### 2026-12-05
 
+- 2026-12-05: technical qualification restored to the sample layout with options B1, B2, B1/B2, Equivalent/Military, Others, None; per-licence blocks removed.
+
 - Derive Technical Qualification training blocks from the selected posts. Remove category selection, speciality and the None warning. Keep the training evidence locked on submission and retain historical values.
 - Use “Bureau of Aircraft Safety Investigation Pakistan” as the client name. Use “BPS-15 or below” for the recruitment range and both post group headings. Individual grades stay as advertised.
 
@@ -78,7 +80,7 @@ Each post has its own checkbox. At least one post is needed for eligibility. “
 - B1-only and B2-only posts can be selected together. A required Preferred test centre select groups alphabetical headquarters by configured province and stores the centre ID. Punjab and Sindh each supply one centre per district. Islamabad supplies one centre.
 - When one or more posts are selected → show the count, each selected label with fee, skill test, advertised education and technical licence category if present, and the total. Calculate the total from the configured per-post fee × count, and derive the examples for two and three posts from that same fee.
 - When no post is selected → hide the selected-post summary and all conditional Step 3 blocks. The post-specific walkthrough starts after at least one is selected.
-- When posts change → recompute Step 3 options and requirements, and reset eligibility and declaration. Rebuild the qualification choices, licence training blocks and office table.
+- When posts change → recompute Step 3 options and requirements, and reset eligibility and declaration. Refresh the qualification choices, technical licence hint and office table.
 
 ## 3. Post-Specific Requirements
 
@@ -113,11 +115,10 @@ The hint reads “Add every qualification you hold, from Matric to your highest 
 
 ### Technical Qualification
 
-- Show the hint “Fill in the training details for the licence required by the posts you ticked.”
-- Each dedicated B1, B2 or ATC requirement shows one compulsory block. A B1/B2 post is covered by a dedicated B1 or B2 requirement. Otherwise show both alternatives with “Fill in at least one: B1 or B2.” At least one must be complete, and either alternative can be left entirely empty.
-- Each completed block requires name of training institute (max 120), name of supervisor (max 80), technical qualification certificate, From and To. Require date of birth < From ≤ To ≤ today.
-- Unticking a post retires any block no remaining post requires. Confirm if it has data. The next save removes its draft certificate. Keep unique B1, B2 and ATC entries in technical.licences and lock their fields after submission.
-- Drop retired and inapplicable licence blocks from older drafts. Preserve submitted values, including retired categories and their evidence, for staff review.
+- Use a radio group with B1, B2, B1/B2, Equivalent/Military, Others and None in that order. A selected technical post requires one choice. The hint reads “Your selected technical post(s) require: {categories}.”
+- Equivalent/Military and Others require “Please specify (speciality in aircraft maintenance)” with the placeholder “e.g. Airframe / Avionics speciality”. Switching to another option clears the field.
+- Show the original None advisory and the optional “Training institute” with the placeholder “Name of the training institute”. Each choice except None requires one “Technical qualification certificate”. None hides the file field and removes its draft file on the next save.
+- Keep qualification, speciality, training institute and certificate in technical, and lock them after submission. Recover older drafts from their previous licence values and keep evidence from the first block. Preserve submitted records and their historical evidence. Show the single qualification and its saved details in Review, on the voucher page and in the admin modal.
 
 ### PCAA Licence
 

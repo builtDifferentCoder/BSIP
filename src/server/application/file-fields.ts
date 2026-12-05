@@ -1,9 +1,9 @@
 import { RouteError } from '../auth/errors';
-import { isApplicationFilePath, isMultipleApplicationFile } from '@/features/application/schema/file-fields';
+import { isApplicationFilePath, isMultipleApplicationFile, legacyLicenceCertificateIndex } from '@/features/application/schema/file-fields';
 
 export function fileField(path: string) {
   if (path === 'receipt') return { multiple: false, photo: false, kind: 'receipt' as const };
-  if (isApplicationFilePath(path)) return {
+  if (isApplicationFilePath(path) || (!path.includes('[') && legacyLicenceCertificateIndex(path) !== undefined)) return {
     multiple: isMultipleApplicationFile(path), photo: path === 'personal.photo', kind: 'application' as const,
   };
   return null;

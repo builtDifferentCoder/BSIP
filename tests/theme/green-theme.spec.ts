@@ -66,7 +66,6 @@ test('captures the green theme and checks contrast across the candidate and admi
     const values = applicationFixture('tech');
     values.personal = { ...values.personal, fullName: candidateName, cnic };
     values.posts = ['tech-asst-oproom'];
-    values.technical!.licences!.push({ ...values.technical!.licences![0], category: 'B2' });
     await page.route('**/api/application', (route) => route.fulfill({
       json: { application: { data: values, version: 1, status: 'draft', lastSavedAt: new Date().toISOString() } },
     }));

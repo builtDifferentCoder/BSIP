@@ -1,11 +1,10 @@
 import type { EligibilityConfig } from '../config';
 import { postFor, postKeys, type PostKey } from '../data/posts';
 import type { DraftValues } from '../schema/draft';
-import { licenceRowsFor } from '../schema/licence-drafts';
 import { mobileFormat } from '../schema/common';
 import { composePermanentAddress } from './address';
 import { ageParts, ageText } from './age';
-import { licenceDateIssues, licenceFields, licenceHasDetails, missingLicenceFields, otherQualificationValue, requiredLicenceBlocks, visibleBlocks } from './derive';
+import { licenceMismatchMessages, needsLicenceSpeciality, otherQualificationValue, visibleBlocks } from './derive';
 import { totalExperience } from './experience';
 
 export type EligibilityItem = { path: string; message: string };
@@ -74,22 +73,20 @@ function checkQualification(values: DraftValues, posts: readonly PostKey[], chec
 }
 
 function checkTechnicalQualification(
-  values: DraftValues, posts: readonly PostKey[], config: EligibilityConfig, checks: Checks,
+  values: DraftValues, posts: readonly PostKey[], checks: Checks,
 ) {
-  const { licences, pcaa } = values.technical ?? {};
-  const { required, either } = requiredLicenceBlocks(posts);
-  const rows = licenceRowsFor(posts, licences);
-  const firstAlternative = either && !rows.some((row) => row.category !== 'ATC' && licenceHasDetails(row))
-    ? rows.findIndex((row) => row.category !== 'ATC') : -1;
-  rows.forEach((licence, index) => {
-    const path = 'technical.licences.' + index;
-    if (required.includes(licence.category) || licenceHasDetails(licence) || index === firstAlternative) {
-      for (const field of missingLicenceFields(licence)) checks.require(false, path + '.' + field, licenceFields[field]);
+  const { qualification, speciality, certificate, pcaa } = values.technical ?? {};
+  checks.require(qualification, 'technical.qualification', 'Technical qualification (Step 3)');
+  if (qualification === 'None') {
+    checks.warn('technical.qualification',
+      "You selected 'None' for technical qualification — your application will be accepted, but you will be automatically rejected for the examination test (as per the specification).");
+  } else if (qualification) {
+    if (needsLicenceSpeciality(qualification)) {
+      checks.require(speciality, 'technical.speciality', 'Please specify (speciality in aircraft maintenance)');
     }
-    for (const { field, message } of licenceDateIssues(licence.from, licence.to, values.personal?.dateOfBirth, config.today)) {
-      checks.fail(path + '.' + field, message);
-    }
-  });
+    checks.require(certificate, 'technical.certificate', 'Technical qualification certificate (Step 3)');
+    for (const message of licenceMismatchMessages(posts, qualification)) checks.fail('technical.qualification', message);
+  }
 
   if (pcaa?.holder) {
     checks.require(pcaa.number, 'technical.pcaa.number', 'PCAA licence number (Step 3)');
@@ -166,7 +163,7 @@ export function checkEligibility(values: DraftValues, config: EligibilityConfig,
   }
   const visible = visibleBlocks(posts);
   if (visible.technical) {
-    checkTechnicalQualification(values, posts, config, checks);
+    checkTechnicalQualification(values, posts, checks);
     checkTechnicalExperience(values, checks);
   }
   if (posts.some((key) => ['medical', 'hf'].includes(postFor(key).group))) {

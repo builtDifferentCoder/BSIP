@@ -1,4 +1,7 @@
 import type { MouseEvent, ReactNode } from 'react';
+import { TechnicalQualificationDetails } from '@/features/application/cards/post-specific/technical-qualification-details';
+import { readTechnicalQualification } from '@/features/application/schema/licence-drafts';
+import { fileRefShape } from '@/features/application/schema/file-ref';
 import { postFor, postKeys, type PostKey } from '@/features/application/data/posts';
 import { formatCnic } from '@/features/application/schema/cnic';
 import type { DraftValues } from '@/features/application/schema/draft';
@@ -26,6 +29,19 @@ function summary(key: string, value: unknown): ReactNode {
   if (key === 'testCenter' && typeof value === 'string') return testCentreLabel(value);
   if (key === 'posts' && Array.isArray(value)) {
     return value.filter((post): post is PostKey => postKeys.some((choice) => choice === post)).map((post) => postFor(post).label).join(', ');
+  }
+  if (key === 'technical') {
+    const technical = readTechnicalQualification(value);
+    if (technical) {
+      const file = fileRefShape.safeParse((value as { certificate?: unknown }).certificate).data;
+      return <dl>
+        <TechnicalQualificationDetails technical={technical} certificate={file && {
+          filename: file.originalFilename, url: file.publicId === 'pending' ? undefined : file.secureUrl,
+        }} />
+        {(value as { pcaa?: unknown }).pcaa != null &&
+          <div><dt><b>PCAA licence</b></dt><dd>{summary('pcaa', (value as { pcaa?: unknown }).pcaa)}</dd></div>}
+      </dl>;
+    }
   }
   if (typeof value === 'boolean') return value ? 'Yes' : 'No';
   if (typeof value === 'string' || typeof value === 'number') return String(value);

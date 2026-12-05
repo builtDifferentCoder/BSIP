@@ -78,6 +78,13 @@
       "when": 1796407787650,
       "tag": "0010_candidate_mobile",
       "breakpoints": true
+    },
+    {
+      "idx": 11,
+      "version": "7",
+      "when": 1796407787651,
+      "tag": "0011_lock_technical_qualification_certificate",
+      "breakpoints": true
     }
   ]
 }

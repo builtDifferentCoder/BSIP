@@ -9,11 +9,11 @@ it('uses the same upload paths for Card 3 activity and API validation', () => {
   expect(isApplicationFilePath('courses.9.certificate')).toBe(false);
   const values = applicationFixture('tech-driver');
   expect(isApplicationFilePath('training.certificate')).toBe(false);
-  expect(isActiveApplicationFile('technical.licences.0.certificate', values)).toBe(true);
+  expect(isActiveApplicationFile('technical.certificate', values)).toBe(true);
   expect(isActiveApplicationFile('driving.back', values)).toBe(true);
   expect(isActiveApplicationFile('technical.pcaa.photo', values)).toBe(false);
-  values.technical = {};
-  expect(isActiveApplicationFile('technical.licences.0.certificate', values)).toBe(false);
+  values.technical = { qualification: 'None' };
+  expect(isActiveApplicationFile('technical.certificate', values)).toBe(false);
   expect(isActiveApplicationFile('techExperience.orgs.0.certificate', values)).toBe(true);
 });
 
@@ -33,7 +33,7 @@ it('backs up only editable Card 3 fields and preserves the first academic row in
   const saved = applicationFixture('tech-driver');
   const updated = structuredClone(saved);
   updated.academics!.push({ level: 'Matric', obtained: 900, total: 1100 });
-  updated.technical!.licences![0].institute = 'Updated training institute';
+  updated.technical!.trainingInstitute = 'Updated training institute';
   const backup = editableValues(updated);
   expect(backup.academics?.[0]).toEqual({});
   expect(backup).not.toHaveProperty('technical');

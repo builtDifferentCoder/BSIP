@@ -7,7 +7,7 @@ import { createDatabase } from '../../src/server/db/connection';
 import { applications, loginAttempts, users } from '../../src/server/db/schema';
 import { candidateCnic } from '../candidate-cnic';
 import type { DraftValues } from '../../src/features/application/schema/draft';
-import { applicationFixture, fileRef, licenceFixture } from '../../src/features/application/__tests__/fixtures';
+import { applicationFixture, fileRef, technicalFixture } from '../../src/features/application/__tests__/fixtures';
 
 const expect = browserExpect.configure({ timeout: 25_000 });
 const password = 'CandidateFixture123';
@@ -324,15 +324,14 @@ test('submitted Card 3 locks eligibility evidence and keeps other rows editable'
   const input = (path: string) => page.locator('[id="' + path + '"]');
   await expect(input('relevantQualification')).toBeDisabled();
   await expect(input('academics.0.institute')).toBeDisabled();
-  await expect(page.getByRole('heading', { name: 'B1 — training details' })).toBeVisible();
-  await expect(input('technical.licences.0.certificate').getByRole('link', { name: 'View' })).toBeVisible();
+  await expect(page.getByRole('radio', { name: 'B1', exact: true })).toBeDisabled();
+  await expect(input('technical.certificate').getByRole('link', { name: 'View' })).toBeVisible();
   await expect(input('technical.pcaa.holder')).toBeDisabled();
   await expect(input('technical.pcaa.number')).toBeDisabled();
   await expect(input('technical.pcaa.photo').getByRole('link', { name: 'View' })).toBeVisible();
   await expect(input('driving.licenceType')).toBeDisabled();
   await expect(input('driving.front').getByRole('link', { name: 'View' })).toBeVisible();
-  await expect(input('technical.licences.0.institute')).toBeDisabled();
-  await expect(input('technical.licences.0.from')).toBeDisabled();
+  await expect(input('technical.trainingInstitute')).toBeDisabled();
   await expect(input('techExperience.orgs.0.name')).toBeEditable();
   await expect(input('experience.0.organisation')).toBeEditable();
   await input('academics.1.institute').fill('Updated board');
@@ -373,7 +372,7 @@ async function attachPdf(page: Page, path: string, name: string) {
   await expect(page.getByText(name, { exact: false }).first()).toBeVisible();
 }
 
-test('a new candidate submits both B1 and B2, a CGPA, and no supporting documents', async ({ page, email }) => {
+test('a new candidate submits a B1/B2 qualification, a CGPA, and no supporting documents', async ({ page, email }) => {
   expect(email).toBeTruthy();
   let saved: ReturnType<typeof draftView> | undefined;
   await page.route('**/api/application', (route) => route.fulfill({ json: saved ?? { application: null } }));
@@ -440,29 +439,20 @@ test('a new candidate submits both B1 and B2, a CGPA, and no supporting document
   await field(page, 'academics.0.institute').fill('Example University');
   await field(page, 'academics.0.obtained').fill('3.45');
   await field(page, 'academics.0.total').fill('4.00');
-  await expect(page.getByText('Fill in at least one: B1 or B2.')).toBeVisible();
-  await expect(page.getByRole('heading', { name: 'B1 — training details' })).toBeVisible();
-  await expect(page.getByRole('heading', { name: 'B2 — training details' })).toBeVisible();
-  await expect(page.getByRole('checkbox', { name: 'B1', exact: true })).toHaveCount(0);
-  for (const [index, category] of ['B1', 'B2'].entries()) {
-    const path = 'technical.licences.' + index;
-    await field(page, path + '.institute').fill(category + ' Training Institute');
-    await field(page, path + '.supervisor').fill('Supervisor ' + category);
-    await field(page, path + '.from').fill('2024-01-05');
-    await field(page, path + '.to').fill('2025-03-15');
-    await attachPdf(page, path + '.certificate', category + '-training.pdf');
-  }
+  await page.getByRole('radio', { name: 'B1/B2', exact: true }).check();
+  await field(page, 'technical.trainingInstitute').fill('Example Training Institute');
+  await attachPdf(page, 'technical.certificate', 'training.pdf');
   await field(page, 'techExperience.orgs.0.name').fill('Maintenance Organisation');
   await attachPdf(page, 'techExperience.orgs.0.certificate', 'organisation.pdf');
   await page.getByRole('radio', { name: 'Word — Trained' }).check();
   await expect.poll(() => localKeys(page)).toEqual(expect.arrayContaining([
-    expect.stringMatching(/:technical\.licences\.1\.certificate$/),
+    expect.stringMatching(/:technical\.certificate$/),
   ]));
   await expect.poll(() => localKeys(page)).toEqual(expect.arrayContaining([expect.stringMatching(/^basip:draft:/)]));
   await page.reload();
   await expect(page).toHaveURL(/\/apply\/requirements$/);
-  await expect(field(page, 'technical.licences.1.supervisor')).toHaveValue('Supervisor B2');
-  await expect(page.getByText(/B2-training\.pdf ·/)).toBeVisible();
+  await expect(field(page, 'technical.trainingInstitute')).toHaveValue('Example Training Institute');
+  await expect(page.getByText(/training\.pdf ·/)).toBeVisible();
   await continueButton(page).click();
   await expect(page).toHaveURL(/\/apply\/documents$/);
   await expect(page.getByLabel('Experience certificate(s) (optional)')).toBeVisible();
@@ -486,7 +476,7 @@ test('a new candidate submits both B1 and B2, a CGPA, and no supporting document
   expect(submitted).toMatchObject({
     declarationAccepted: true, testCenter: 'lahore',
     academics: [{ obtained: 3.45, total: 4 }],
-    technical: { licences: [{ category: 'B1' }, { category: 'B2' }] },
+    technical: { qualification: 'B1/B2', trainingInstitute: 'Example Training Institute' },
   });
   expect(submitted?.documents?.experience).toBeUndefined();
 });
@@ -571,87 +561,43 @@ test('each of the five pages uses the sample styles at 375px and 1280px', async 
 });
 
 
-test('unticking a post removes its licence and preserves the other pending upload', async ({ page, email }) => {
+test('technical qualification radios clear conditional draft evidence', async ({ page, email }) => {
   expect(email).toBeTruthy();
   const values = applicationFixture();
-  values.posts = ['tech-supt', 'tech-sup-fdr'];
-  values.technical = { licences: [licenceFixture('B1'), licenceFixture('B2')] };
+  values.technical = { ...technicalFixture('Others'), speciality: 'Avionics' };
   await page.route('**/api/application', (route) => route.fulfill({ json: draftView(values) }));
   let saved: DraftValues | undefined;
   await page.route('**/api/application/draft', (route) => {
     saved = route.request().postDataJSON().values;
     return route.fulfill({ json: draftView(saved!, 2) });
   });
-  await mockUploads(page);
   await page.goto('/apply/requirements');
-  await expect(saveButton(page)).toBeEnabled();
-  await attachPdf(page, 'technical.licences.1.certificate', 'replacement-B2.pdf');
-  await expect.poll(() => localKeys(page)).toEqual(expect.arrayContaining([
-    expect.stringMatching(/:technical\.licences\.1\.certificate$/),
-  ]));
-
-  await page.getByRole('link', { name: 'Back', exact: true }).click();
-  const b1Post = page.getByRole('checkbox', { name: /Technical Superintendent/ });
-  page.once('dialog', (dialog) => dialog.dismiss());
-  await b1Post.click();
-  await expect(b1Post).toBeChecked();
-  page.once('dialog', (dialog) => dialog.accept());
-  await b1Post.click();
-  await expect(b1Post).not.toBeChecked();
-  await page.getByRole('link', { name: /Post-Specific Requirements/ }).click();
-  await expect(page.getByRole('heading', { name: 'B1 — training details' })).toHaveCount(0);
-  await expect(page.getByRole('heading', { name: 'B2 — training details' })).toBeVisible();
-  await expect(page.getByText(/replacement-B2\.pdf ·/)).toBeVisible();
+  const qualification = page.getByRole('radiogroup', { name: 'Technical Qualification' });
+  await expect(qualification.getByRole('radio')).toHaveCount(6);
+  expect(await qualification.getByRole('radio').evaluateAll((radios) => radios.map((radio) => radio.getAttribute('value'))))
+    .toEqual(['B1', 'B2', 'B1/B2', 'Equivalent/Military', 'Others', 'None']);
+  await expect(page.getByText('Your selected technical post(s) require: B1.')).toBeVisible();
+  const speciality = page.getByPlaceholder('e.g. Airframe / Avionics speciality');
+  await expect(speciality).toHaveValue('Avionics');
+  await qualification.getByRole('radio', { name: 'B1', exact: true }).check();
+  await expect(speciality).toBeHidden();
+  await qualification.getByRole('radio', { name: 'Equivalent/Military', exact: true }).check();
+  await expect(speciality).toHaveValue('');
+  await qualification.getByRole('radio', { name: 'None', exact: true }).check();
+  await expect(page.getByText('Technical qualification certificate', { exact: false })).toHaveCount(0);
   await saveButton(page).click();
-  await expect.poll(() => saved?.technical?.licences).toMatchObject([
-    { category: 'B2', certificate: { originalFilename: 'replacement-B2.pdf' } },
-  ]);
+  await expect.poll(() => saved?.technical).toEqual({ qualification: 'None', trainingInstitute: 'Demo Institute' });
 });
 
-test('shows only the licence blocks needed by each selected post', async ({ page, email }) => {
-  expect(email).toBeTruthy();
-  const values = applicationFixture();
-  delete values.technical;
-  await page.route('**/api/application/draft', (route) => route.fulfill({
-    json: draftView(route.request().postDataJSON().values, 2),
-  }));
-  for (const [posts, required, optional] of [
-    [['tech-supt'], ['B1'], []],
-    [['tech-sup-fdr'], ['B2'], []],
-    [['tech-supt', 'tech-sup-fdr'], ['B1', 'B2'], []],
-    [['tech-asst-oproom'], [], ['B1', 'B2']],
-    [['tech-asst-oproom', 'tech-supt'], ['B1'], []],
-    [['tech-sup-ats'], ['ATC'], []],
-  ] as const) {
-    await page.route('**/api/application', (route) => route.fulfill({ json: draftView({ ...values, posts: [...posts] }) }));
-    await page.goto('/apply/requirements');
-    await expect(saveButton(page)).toBeEnabled();
-    await expect(page.getByText('Fill in the training details for the licence required by the posts you ticked.')).toBeVisible();
-    await expect(page.getByText('Fill in at least one: B1 or B2.')).toHaveCount(optional.length ? 1 : 0);
-    for (const category of ['B1', 'B2', 'ATC']) {
-      const mandatory = (required as readonly string[]).includes(category);
-      const shown = mandatory || (optional as readonly string[]).includes(category);
-      const block = page.locator('.orgblock').filter({ has: page.getByRole('heading', { name: category + ' — training details' }) });
-      await expect(block).toHaveCount(shown ? 1 : 0);
-      if (shown) await expect(block.getByRole('textbox', { name: 'Name of supervisor' })).toHaveAttribute('aria-required', String(mandatory));
-    }
-    await page.unroute('**/api/application');
-  }
-});
-
-test('the styleguide preview uses the same post-driven licence choices and revised wording', async ({ page, email }) => {
+test('the styleguide preview shows the technical qualification radios in the sample layout', async ({ page, email }) => {
   test.skip(!publicEnv.NEXT_PUBLIC_ENABLE_STYLEGUIDE, 'Requires the styleguide to be enabled.');
   expect(email).toBeTruthy();
   await page.goto('/styleguide');
-  await expect(page.getByRole('banner')).toContainText('Bureau of Aircraft Safety Investigation Pakistan (BASIP)');
-  await expect(page.getByRole('heading', { name: 'Technical posts (BPS-15 or below)', exact: true })).toBeVisible();
-  await expect(page.getByRole('heading', { name: 'Non-technical posts (BPS-15 or below)', exact: true })).toBeVisible();
   await page.locator('.post-chk[value="tech-asst-oproom"]').check();
-  await expect(page.getByText('Fill in at least one: B1 or B2.')).toBeVisible();
-  await expect(page.getByRole('heading', { name: 'B1 — training details' })).toBeVisible();
-  await expect(page.getByRole('heading', { name: 'B2 — training details' })).toBeVisible();
-  await page.locator('.post-chk[value="tech-sup-fdr"]').check();
-  await expect(page.getByText('Fill in at least one: B1 or B2.')).toBeHidden();
-  await expect(page.getByRole('heading', { name: 'B1 — training details' })).toBeHidden();
-  await expect(page.getByRole('heading', { name: 'B2 — training details' })).toBeVisible();
+  await expect(page.getByText('Your selected technical post(s) require: B1/B2.')).toBeVisible();
+  await expect(page.locator('#techQualRadios input')).toHaveCount(6);
+  await page.getByRole('radio', { name: 'Equivalent/Military', exact: true }).check();
+  await expect(page.getByPlaceholder('e.g. Airframe / Avionics speciality')).toBeVisible();
+  await page.getByRole('radio', { name: 'None', exact: true }).check();
+  await expect(page.locator('#docTechQual')).toBeHidden();
 });
