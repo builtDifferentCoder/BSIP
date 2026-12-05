@@ -119,7 +119,7 @@ export function applicationScript() {
       }
     }
 `);
-  script = script.replace(/^\s*\+ \(p\.licCat \? [^\n]*Licence: [^\n]*? : (?:''|"")\)/gm, '');
+  script = script.replace(/p\.licCat \? (['"]) &nbsp;\|&nbsp; Licence: /g, 'p.licCat && p.licCat !== "B1/B2" ? $1 &nbsp;|&nbsp; ');
   script = replace(script, '  return div;\n}\nfunction buildPostChecks()', '  return withStreamChoices(div, k, p);\n}\nfunction buildPostChecks()');
   script = replace(script, '  if (!v("mobile"))', '  if (!v("email")) incomplete.push("Email");\n  else if (! $("email").validity.valid) fails.push("Enter a valid email address.");\n  if (!v("mobile"))');
   script = replace(script, 'document.getElementById(id)', 'root.querySelector("#" + id)');
@@ -228,7 +228,7 @@ function selectedStreams(key) {
 function withStreamChoices(row, key, post) {
   if (post.licCat !== 'B1/B2') return row;
   const group = document.createElement('div');
-  group.className = 'checkline ml-6';
+  group.className = 'checkline ml-[24px]';
   group.classList.add('hidden');
   group.dataset.postStreams = key;
   group.setAttribute('role', 'group');

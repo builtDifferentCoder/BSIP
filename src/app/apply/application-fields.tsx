@@ -200,9 +200,10 @@ export function PostsCard({ app, feePerPost }: { app: ApplicationUI; feePerPost:
           <label htmlFor={key === postKeys[0] ? 'posts' : 'post-' + key}>
             <b>{post.label}</b> — {post.seats} {post.seats > 1 ? 'posts' : 'post'} &nbsp;|&nbsp; Fee: <b>{fee}</b>
             {' '}&nbsp;|&nbsp; Skill test: {post.skill}
+            {post.licCat && !requiresStreams(key) && <> &nbsp;|&nbsp; <b>{post.licCat}</b></>}
           </label>
         </div>
-          {requiresStreams(key) && selected.includes(key) && <div className="ml-6">
+          {requiresStreams(key) && selected.includes(key) && <div className="ml-[24px]">
             <div className="checkline" role="group" aria-label={'Licence streams for ' + post.label}>
               {licenceStreams.map((stream, index) => <label key={stream}>
                 <input type="checkbox" id={index ? undefined : streamPath} checked={streams.includes(stream)}
@@ -235,7 +236,8 @@ export function PostsCard({ app, feePerPost }: { app: ApplicationUI; feePerPost:
       <b>Your selected posts ({selected.length}):</b>
       <ul>{selected.map((key) => {
         const post = postFor(key);
-        return <li key={key}><b>{postLabel(key, app.values.postLicenceStreams)}</b> — Fee {fee} &nbsp;|&nbsp; {post.skill} &nbsp;|&nbsp; {post.eduText}</li>;
+        return <li key={key}><b>{postLabel(key, app.values.postLicenceStreams)}</b> — Fee {fee} &nbsp;|&nbsp; {post.skill} &nbsp;|&nbsp; {post.eduText}
+          {post.licCat && !requiresStreams(key) && <> &nbsp;|&nbsp; <b>{post.licCat}</b></>}</li>;
       })}</ul>
       <b>Total fee: {formatMoney(totalFee(selected, feePerPost))}</b> — {fee} per post ticked.
     </div>}
