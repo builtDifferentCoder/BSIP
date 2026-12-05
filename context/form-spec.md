@@ -4,6 +4,15 @@ The application has five pages under /apply/[step]. Read [Eligibility rules](eli
 
 ## Client change log
 
+### Client change log — 2026-12-06
+
+- Use the shared green header with the BASIP logo on the left and the Government of Pakistan emblem on the right. The home screening card shows the post and seat counts, mandatory-field notice and age-relaxation notice. Repeat the mandatory-field notice under application progress.
+- Prefill editable mobile and email from the account when loading the application or a local backup. Both are required and email uses sign-up validation. Save and submit also fill blank contacts from the account. Form edits do not change account details.
+- Use file rows with the name, size and View action. Editable uploads offer Choose file, Replace for single files, Delete, and Add another certificate for multiple files. Preserve local additions and deletions across reloads and remove obsolete saved assets after a successful write. Receipt upload uses the same control. Locked rows retain View.
+- Remove the licence category from all post rows. When either B1/B2 post is selected, require one or both of B1 and B2 in `postLicenceStreams`. Clear its streams on deselection and lock them at submission. Show streams in Review, voucher PDFs and staff views. The stats table counts each chosen stream and the chart counts applications per post.
+- Offer B1, B2, Equivalent/Military, Others and None as technical qualifications. Check the chosen qualification against each selected post's category or selected streams. Clear historical B1/B2 qualifications in drafts and display submitted values as stored.
+- Use the client's 17 terms, fee paragraph and three numbered notes in the scrollable declaration box. See [Open questions](open-questions.md) for the wording to confirm.
+
 ### 2026-12-05
 
 - 2026-12-05: technical qualification restored to the sample layout with options B1, B2, B1/B2, Equivalent/Military, Others, None; per-licence blocks removed.
@@ -37,7 +46,7 @@ The application has five pages under /apply/[step]. Read [Eligibility rules](eli
 - Back keeps locally backed-up edits. Save writes a partial draft and stays on the page. Keep save status, reload recovery, beforeunload and logout protection across routes.
 - After submission, locked fields are read-only. Update & Continue uses PATCH. Review shows the submitted summary and voucher link.
 
-Unless marked otherwise, text inputs are optional, trimmed for presence checks and have no sample pattern or length restriction. “Required” means the sample eligibility or submission handler checks it, unless a row explicitly describes a label-only requirement. Image/PDF uploads accept `.jpg,.jpeg,.png,.pdf`. The Step 4 hint advertises a 5 MB per-file limit. The sample does not check size or inspect content. The portal enforces the configured type and size limits. Uploads are single-file unless marked multiple.
+Unless marked otherwise, text inputs are optional, trimmed for presence checks and have no sample pattern or length restriction. “Required” means the sample eligibility or submission handler checks it, unless a row explicitly describes a label-only requirement. Image/PDF uploads accept `.jpg,.jpeg,.png,.pdf`. The Step 4 hint advertises a 5 MB per-file limit. The sample does not check size or inspect content. The portal enforces the configured type and size limits. Organisation experience certificates and Supporting Documents accept up to 100 files per field. Each other upload accepts one file.
 
 ## 1. Personal Information
 
@@ -52,8 +61,8 @@ City and district detail fields appear when their corresponding selection is Oth
 | CNIC number | Read-only text showing the account CNIC with dashes | Comes from the signed-in account. |
 | Passport number (optional) | Text | Optional |
 | Gender | Select with a blank initial choice, then Male, Female, Transgender | Required |
-| Mobile number | Telephone input with numeric keypad, maximum 11 characters | Required. Exactly 11 digits starting with 03. |
-| Email (optional) | Email with email autocomplete | Optional. Use the native email input. The sample eligibility handler does not check it. |
+| Mobile number | Telephone input with numeric keypad, maximum 11 characters | Required. Exactly 11 digits starting with 03. Starts with the account mobile when the application value is blank. |
+| Email | Email with email autocomplete | Required. Uses sign-up validation and starts with the account email when the application value is blank. |
 | Permanent address | Text, max 200, placeholder “House no., street, area / mohallah” | Required |
 | Tehsil / suburb | Text | Required |
 | Province | Select in appendix order, initially blank | Required |
@@ -75,10 +84,10 @@ The postal-address hint lists permanent address, tehsil, province, city, distric
 
 ## 2. Posts Applied For
 
-Each post has its own checkbox. At least one post is needed for eligibility. “Technical posts (BPS-15 or below)” contains tech, medical and hf, in catalogue order. “Non-technical posts (BPS-15 or below)” contains nontech, it and driver, in catalogue order. Each row shows the exact label, seats, fee, skill test and the technical licence category when present. The typing and shorthand figures are catalogue data.
+Each post has its own checkbox. At least one post is needed for eligibility. “Technical posts (BPS-15 or below)” contains tech, medical and hf, in catalogue order. “Non-technical posts (BPS-15 or below)” contains nontech, it and driver, in catalogue order. Each row shows the exact label, seats, fee and skill test. The typing and shorthand figures are catalogue data.
 
-- B1-only and B2-only posts can be selected together. A required Preferred test centre select groups alphabetical headquarters by configured province and stores the centre ID. Punjab and Sindh each supply one centre per district. Islamabad supplies one centre.
-- When one or more posts are selected → show the count, each selected label with fee, skill test, advertised education and technical licence category if present, and the total. Calculate the total from the configured per-post fee × count, and derive the examples for two and three posts from that same fee.
+- B1-only and B2-only posts can be selected together. Technical Assistant (Operation Room) and Technical Assistant (Ops Investigator) each reveal B1 and B2 checkboxes when selected. Choose at least one stream for each of these posts. The fee is per post. A required Preferred test centre select groups alphabetical headquarters by configured province and stores the centre ID. Punjab and Sindh each supply one centre per district. Islamabad supplies one centre.
+- When one or more posts are selected → show the count, each selected label with fee, skill test, advertised education and selected streams if present, and the total. Calculate the total from the configured per-post fee × count, and derive the examples for two and three posts from that same fee.
 - When no post is selected → hide the selected-post summary and all conditional Step 3 blocks. The post-specific walkthrough starts after at least one is selected.
 - When posts change → recompute Step 3 options and requirements, and reset eligibility and declaration. Refresh the qualification choices, technical licence hint and office table.
 
@@ -115,7 +124,7 @@ The hint reads “Add every qualification you hold, from Matric to your highest 
 
 ### Technical Qualification
 
-- Use a radio group with B1, B2, B1/B2, Equivalent/Military, Others and None in that order. A selected technical post requires one choice. The hint reads “Your selected technical post(s) require: {categories}.”
+- Use a radio group with B1, B2, Equivalent/Military, Others and None in that order. A selected technical post requires one choice. The hint reads “Your selected technical post(s) require: {categories}.”
 - Equivalent/Military and Others require “Please specify (speciality in aircraft maintenance)” with the placeholder “e.g. Airframe / Avionics speciality”. Switching to another option clears the field.
 - Show the original None advisory and the optional “Training institute” with the placeholder “Name of the training institute”. Each choice except None requires one “Technical qualification certificate”. None hides the file field and removes its draft file on the next save.
 - Keep qualification, speciality, training institute and certificate in technical, and lock them after submission. Recover older drafts from their previous licence values and keep evidence from the first block. Preserve submitted records and their historical evidence. Show the single qualification and its saved details in Review, on the voucher page and in the admin modal.
@@ -273,26 +282,34 @@ Matric, Intermediate, Bachelor, Master, MPhil, PhD, DAE, Diploma, Other.
 
 Insert `Networking` and `Hardware speciality` after `Other Software` when IT Assistant is selected. Finish with `Other Software — 2nd` and `Other Software — 3rd` in either variant.
 
-### Terms & Conditions (from the BASIP advertisement)
+### Terms & Conditions
+
+**TERMS & CONDITIONS**
 
 1. Applicants must be Pakistani citizens and apply against their own domicile quota. Attach the domicile certificate and CNIC.
-2. Age, qualifications and experience are counted as on the closing date. Age relaxation is as per Government rules.
-3. Qualifications must be HEC-recognized or have an equivalence certificate. Technical licences and certificates (B1/B2, ATC) must be valid and certified from PCAA.
+2. Age, qualifications and experience are counted as on the closing date. Age, Educational & Technical Qualifications and Experience shall be as prescribed in the approved Recruitment Rules of BASIP. Maximum age limit as prescribed under the Recruitment Rules shall be relaxed in pursuance of initial Appointment to Civil Posts (Relaxation of Upper Age Limit) Rules, 1993 (as amended from time to time).
+3. Education qualifications must be HEC-recognized or have an equivalence certificate. Technical qualification / licenses and certificates (B1/B2, ATC) must be valid and certified from PCAA.
 4. Experience counts only after the required qualification and must be backed by certificates on official letterhead.
-5. Minority and disabled-person quotas apply per policy. Disabled applicants must attach a valid certificate.
+5. Women, Minority and Disabled-person quotas apply per federal government policy. Disabled applicants must attach a valid certificate.
 6. Late or incomplete applications will be rejected.
 7. Attach attested copies of all documents and bring the originals to the test or interview. Use a separate application for each post.
 8. Serving employees must apply through proper channel or submit an NOC.
-9. Only shortlisted candidates will be called. No TA/DA is paid. Skill tests apply to some posts: typing for UDC / Steno Typist / Assistant; driving for Driver (valid LTV & HTV licence); Aviation knowledge test for technical posts.
-10. All candidates included in the final shortlist for technical posts must have valid medical fitness equivalent to Class 1 Medical certification as prescribed in PCAA ANO-001-XXAM-4.0 & ICAO Annex 1 – Chapter 6.
+9. Only shortlisted candidates will be called. No TA/DA is paid. Skill tests apply to some posts: typing for UDC / Steno / Assistant, driving for Driver (valid LTV & HTV Licence), Aviation knowledge test for technical posts.
+10. All candidates included in the final shortlist for technical posts must have valid medical fitness equivalent to Class 1 Medical certification as prescribed in PCAA ANO-001-XXAM-4.0 & ICAO Annex 1 – Chapter 6
 11. False information or forged documents mean disqualification or termination.
 12. Canvassing leads to disqualification.
-13. Availability on 24/7 basis due to commercial flying operations continuing round the clock; the nature of emergency may require availability of the investigation team at any time and place.
-14. Investigation process may demand long and extended working hours, work during weekends / holidays in extreme weather conditions and difficult terrain, and prolonged extended travels.
-15. Routine working conditions of an office environment located at HQ BASIP & North Regional Office (Rawalpindi), Centre Regional Office (Lahore) & South Regional Office (Karachi); appointments are on probation and staff may be posted / deployed anywhere in Pakistan.
-16. The IT training course applies where required.
-17. BASIP has a right to change, reduce or cancel posts or the process at any stage.
-18. The competent authority's decision is final.
-19. On this online form, one application covers all posts ticked in Step 2; the fee is Rs. 1,500 per post ticked. A separate application with a separate fee is required for any post not ticked here.
+13. The IT training course applies where required
+14. Selection criteria as per federal government rules, regulations and policies.
+15. BASIP has a right to change, reduce or cancel posts or the process at any stage.
+16. The competent authority's decision is final.
+17. The advertisement is on {website} or Contact ({queries phone}) for queries.
+
+One application submitted through this online form will cover all posts selected in Step-2, with a fee of {fee}/- charged for each post selected. A separate application along with a separate fee will be required for any post not selected here.
+
+**Note:-**
+
+1. Availability on 24/7 basis due to commercial flying operations continuing round the clock and nature of emergency may requires availability of investigation team at any time and place.
+2. Investigation process may demand long and extended working hours, work during weekends / holidays in extreme weather conditions and difficult terrain, and prolonged extended travels.
+3. Routine working condition of an office environment located [HQ BASIP & North Regional Office (Rawalpindi), Center Regional Office (Lahore) & South Regional Office (Karachi) but appointments are on probation and staff may be posted / deployed anywhere in Pakistan as and when required]
 
 The selection is configured through `NEXT_PUBLIC_TEST_CENTRES` and locks upon submission. A previously submitted selection remains visible and valid for that application after it leaves the configured list.

@@ -3,7 +3,7 @@ export const lockedFieldPaths = [
   'personal.fullName', 'personal.photo', 'personal.fatherName', 'personal.dateOfBirth',
   'personal.cnic', 'personal.gender',
   'personal.domicile',
-  'posts', 'testCenter', 'feePerPost', 'feeTotal', 'relevantQualification', 'relevantQualificationOther', 'academics.0',
+  'posts', 'postLicenceStreams', 'testCenter', 'feePerPost', 'feeTotal', 'relevantQualification', 'relevantQualificationOther', 'academics.0',
   'technical.qualification', 'technical.speciality', 'technical.trainingInstitute', 'technical.certificate',
   'technical.licences', 'technical.none', 'technical.pcaa',
   'driving.licenceType', 'driving.front', 'driving.back',

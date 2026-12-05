@@ -5,6 +5,7 @@ import {
   groupsFor, selectedLicenceCategories, officeRowsFor, qualificationOptionsFor,
   totalFee, visibleBlocks,
 } from '../logic/derive';
+import { withAccountContact } from '../logic/account-contact';
 import { checkEligibility } from '../logic/eligibility';
 import { totalExperience, totalInvestigationExperience, totalTechnicalExperience, yearsFromRange } from '../logic/experience';
 import { applicationFixture, config, fileRef, technicalFixture } from './fixtures';
@@ -88,14 +89,21 @@ describe('eligibility outcomes and field paths', () => {
 
   it('checks the selected qualification against each technical post', () => {
     const values = applicationFixture();
-    const check = (posts: NonNullable<typeof values.posts>, qualification: Parameters<typeof technicalFixture>[0]) =>
-      checkEligibility({ ...values, posts, technical: technicalFixture(qualification) }, config);
+    const check = (posts: NonNullable<typeof values.posts>, qualification: Parameters<typeof technicalFixture>[0],
+      streams: ('B1' | 'B2')[] = ['B1', 'B2']) => checkEligibility({
+      ...values, posts, technical: technicalFixture(qualification),
+      ...(posts.includes('tech-asst-oproom') && { postLicenceStreams: { 'tech-asst-oproom': streams } }),
+    }, config);
     for (const post of ['tech-supt', 'tech-sup-fdr', 'tech-asst-oproom', 'tech-sup-ats'] as const) {
-      expect(check([post], 'B1/B2').status).toBe('eligible');
       expect(check([post], 'Others').status).toBe('eligible');
       expect(check([post], 'Equivalent/Military').status).toBe('eligible');
     }
     expect(check(['tech-asst-oproom'], 'B1').status).toBe('eligible');
+    expect(check(['tech-asst-oproom'], 'B2').status).toBe('eligible');
+    expect(check(['tech-asst-oproom'], 'B1', ['B2']).fails[0]?.message).toContain('requires a B2 licence');
+    expect(check(['tech-asst-oproom'], 'B2', ['B2']).status).toBe('eligible');
+    expect(check(['tech-asst-oproom'], 'B2', []).incomplete[0]?.message).toContain('Select B1, B2 or both');
+    expect(selectedLicenceCategories(['tech-asst-oproom'], { 'tech-asst-oproom': ['B2'] })).toEqual(['B2']);
     expect(check(['tech-sup-ats'], 'B2').status).toBe('eligible');
     expect(check(['tech-supt'], 'B2')).toMatchObject({ status: 'not_eligible', fails: [{
       path: 'technical.qualification',
@@ -135,7 +143,7 @@ describe('eligibility outcomes and field paths', () => {
     } }, config);
     expect(result.status).toBe('incomplete');
     expect(result.incomplete.map((item) => item.path)).toEqual([
-      'personal.fullName', 'personal.fatherName', 'personal.dateOfBirth',
+      'personal.fullName', 'personal.fatherName', 'personal.dateOfBirth', 'personal.email',
       'personal.address.permanentAddress', 'personal.address.tehsil', 'personal.address.city', 'personal.address.temporaryAddress', 'personal.address.districtOther',
       'personal.domicile', 'personal.address.province', 'personal.gender', 'relevantQualification', 'academics.0.obtained', 'academics.0.total',
       'driving.licenceType', 'driving.front', 'driving.back', 'personal.photo',
@@ -197,4 +205,13 @@ describe('eligibility outcomes and field paths', () => {
     expect(checkEligibility({ ...values, driving: { licenceType: 'LTV' }, testCenter: undefined }, config)
       .incomplete.map(({ path }) => path)).toEqual(['driving.front', 'driving.back', 'testCenter']);
   });
+});
+
+it('fills blank application contacts from the account and preserves edits', () => {
+  const account = { mobile: '03001234567', email: 'account@example.invalid' };
+  expect(withAccountContact({}, account)).toEqual({ personal: account });
+  expect(withAccountContact({ personal: { mobile: '  ', email: '' }, posts: ['driver'] }, account))
+    .toEqual({ personal: account, posts: ['driver'] });
+  const edits = { mobile: '03101234567', email: 'edited@example.invalid' };
+  expect(withAccountContact({ personal: edits }, account)).toEqual({ personal: edits });
 });

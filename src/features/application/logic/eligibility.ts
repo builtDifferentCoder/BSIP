@@ -1,4 +1,6 @@
 import type { EligibilityConfig } from '../config';
+import { requiresStreams, streamRequiredMessage, streamsFor } from '../data/post-streams';
+import { emailSchema } from '../schema/auth';
 import { postFor, postKeys, type PostKey } from '../data/posts';
 import type { DraftValues } from '../schema/draft';
 import { mobileFormat } from '../schema/common';
@@ -27,6 +29,10 @@ function checkPersonal(personal: DraftValues['personal'], config: EligibilityCon
   checks.require(personal?.fullName, 'personal.fullName', 'Full name');
   checks.require(personal?.fatherName, 'personal.fatherName', 'Father / husband name');
   checks.require(personal?.dateOfBirth, 'personal.dateOfBirth', 'Date of birth');
+  checks.require(personal?.email?.trim(), 'personal.email', 'Email');
+  if (personal?.email?.trim() && !emailSchema.safeParse(personal.email).success) {
+    checks.fail('personal.email', 'Enter a valid email address.');
+  }
   checks.require(personal?.mobile, 'personal.mobile', 'Mobile number');
   if (personal?.mobile && !mobileFormat.test(personal.mobile)) {
     checks.fail('personal.mobile', 'Mobile number must be 11 digits starting with 03.');
@@ -73,7 +79,7 @@ function checkQualification(values: DraftValues, posts: readonly PostKey[], chec
 }
 
 function checkTechnicalQualification(
-  values: DraftValues, posts: readonly PostKey[], checks: Checks,
+  values: DraftValues, posts: readonly PostKey[], checks: Checks, legacy: boolean,
 ) {
   const { qualification, speciality, certificate, pcaa } = values.technical ?? {};
   checks.require(qualification, 'technical.qualification', 'Technical qualification (Step 3)');
@@ -85,7 +91,7 @@ function checkTechnicalQualification(
       checks.require(speciality, 'technical.speciality', 'Please specify (speciality in aircraft maintenance)');
     }
     checks.require(certificate, 'technical.certificate', 'Technical qualification certificate (Step 3)');
-    for (const message of licenceMismatchMessages(posts, qualification)) checks.fail('technical.qualification', message);
+    for (const message of licenceMismatchMessages(posts, qualification, values.postLicenceStreams, legacy)) checks.fail('technical.qualification', message);
   }
 
   if (pcaa?.holder) {
@@ -102,7 +108,7 @@ function checkTechnicalExperience(values: DraftValues, checks: Checks) {
   const organisations = values.techExperience?.orgs ?? [];
   organisations.forEach((org, index) => {
     if (org.name) {
-      checks.require(org.certificate, `techExperience.orgs.${index}.certificate`,
+      checks.require(org.certificate?.length, `techExperience.orgs.${index}.certificate`,
         `Experience certificate for ${org.name} (Step 3 — letterhead, signed by Head of HR)`);
     }
   });
@@ -130,7 +136,7 @@ function checkTechnicalExperience(values: DraftValues, checks: Checks) {
   });
 }
 
-export function checkEligibility(values: DraftValues, config: EligibilityConfig, checkPersonalWithoutPosts = false): EligibilityResult {
+export function checkEligibility(values: DraftValues, config: EligibilityConfig, checkPersonalWithoutPosts = false, legacy = false): EligibilityResult {
   const incomplete: EligibilityItem[] = [];
   const fails: EligibilityItem[] = [];
   const warnings: EligibilityItem[] = [];
@@ -148,6 +154,11 @@ export function checkEligibility(values: DraftValues, config: EligibilityConfig,
     checks.require(false, 'posts', 'Tick one or more posts in Step 2 — the requirements and the check depend on them.');
     if (!checkPersonalWithoutPosts) return result('incomplete');
   }
+  for (const post of posts) {
+    if (!legacy && requiresStreams(post)) {
+      checks.require(streamsFor(post, values.postLicenceStreams).length, 'postLicenceStreams.' + post, streamRequiredMessage(post));
+    }
+  }
   checkPersonal(values.personal, config, checks);
   checkQualification(values, posts, checks);
   for (const [index, row] of (values.academics?.length ? values.academics : [{}]).entries()) {
@@ -163,7 +174,7 @@ export function checkEligibility(values: DraftValues, config: EligibilityConfig,
   }
   const visible = visibleBlocks(posts);
   if (visible.technical) {
-    checkTechnicalQualification(values, posts, checks);
+    checkTechnicalQualification(values, posts, checks, legacy);
     checkTechnicalExperience(values, checks);
   }
   if (posts.some((key) => ['medical', 'hf'].includes(postFor(key).group))) {

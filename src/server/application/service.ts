@@ -5,6 +5,7 @@ import type { ApplicationConfig } from '@/features/application/config';
 import { diffLockedPaths, diffValuePaths, isLockedPath, valueAtPath } from '@/features/application/locked-fields';
 import { editableValues, restoreEditable } from '@/features/application/local-backup/editable';
 import { checkEligibility } from '@/features/application/logic/eligibility';
+import { withAccountContact, type AccountContact } from '@/features/application/logic/account-contact';
 import { draftSchema, type DraftValues } from '@/features/application/schema/draft';
 import { deriveApplicationTotals, normalizeForPosts } from '@/features/application/schema/normalize';
 import { recoverDraftLicences, recoveredLicenceFilePath } from '@/features/application/schema/licence-drafts';
@@ -69,10 +70,10 @@ function extractedLocation(values: DraftValues) {
   };
 }
 
-function withAccountCnic(values: Record<string, unknown>, cnic: string) {
+function withAccount(values: Record<string, unknown>, account: AccountContact & { cnic: string }) {
   const personal = values.personal;
   if (personal !== undefined && (personal === null || typeof personal !== 'object' || Array.isArray(personal))) return values;
-  return { ...values, personal: { ...records(personal), cnic } };
+  return withAccountContact({ ...values, personal: { ...records(personal), cnic: account.cnic } }, account);
 }
 
 function withoutClientFees(values: Record<string, unknown>) {
@@ -115,7 +116,7 @@ export function createApplicationService(
   database: Executor, storage: Storage, config: ApplicationConfig,
   getVoucherSettings: () => VoucherSettings,
 ) {
-  const draft = draftSchema(config);
+  const draft = draftSchema(config, undefined, { allowMissingTechnicalCertificate: true });
   const submit = submitSchema(config);
 
   function savedTestCentre(data: Record<string, unknown>) {
@@ -123,16 +124,21 @@ export function createApplicationService(
   }
 
   function parse(values: Record<string, unknown>, complete: boolean, submitted?: Application) {
-    const schema = submitted ? submitSchema(config, { testCentre: savedTestCentre(submitted.data) }) : complete ? submit : draft;
+    const schema = submitted ? submitSchema(config, { testCentre: savedTestCentre(submitted.data),
+      legacyQualification: records(submitted.data.technical).qualification === 'B1/B2' }) : complete ? submit : draft;
     const result = schema.safeParse(withoutClientFees(values));
     if (!result.success) throw invalidFields(result.error.issues);
+    const missingContact = (['mobile', 'email'] as const).filter((key) => !result.data.personal?.[key]);
+    if (missingContact.length) throw invalidFields(missingContact.map((key) => ({
+      code: 'custom', path: ['personal', key], message: key === 'mobile' ? 'Enter your mobile number.' : 'Enter your email address.',
+    })));
     return normalizeForPosts(result.data);
   }
 
   async function lockOwner(tx: Transaction, userId: string) {
-    const [owner] = await tx.select({ cnic: users.cnic }).from(users).where(eq(users.id, userId)).for('update');
+    const [owner] = await tx.select({ cnic: users.cnic, mobile: users.mobile, email: users.email }).from(users).where(eq(users.id, userId)).for('update');
     if (!owner?.cnic) throw new RouteError(401, 'UNAUTHENTICATED', 'Log in to continue.');
-    return owner.cnic;
+    return { ...owner, cnic: owner.cnic };
   }
 
   async function mine(tx: Transaction, userId: string, lock: 'update' | 'share') {
@@ -146,12 +152,12 @@ export function createApplicationService(
         deliveryType: document.deliveryType, file: toFileRef(document) }));
   }
 
-  async function readView(tx: Transaction, userId: string, row: Application | undefined, cnic: string) {
+  async function readView(tx: Transaction, userId: string, row: Application | undefined, account: AccountContact & { cnic: string }) {
     if (!row) return { application: null, documents: [], voucher: null };
     const files = await previousFiles(tx, row);
     const [voucher] = await tx.select().from(vouchers)
       .where(and(eq(vouchers.applicationId, row.id), eq(vouchers.userId, userId)));
-    const stored = withAccountCnic(omitKeys(row.data, ['legacy']), cnic);
+    const stored = withAccount(omitKeys(row.data, ['legacy']), account);
     const recovered = row.status === 'draft' ? recoverDraftLicences(stored) : undefined;
     const activeFiles = files.flatMap((file) => {
       const fieldPath = recovered ? recoveredLicenceFilePath(file.fieldPath, recovered) : file.fieldPath;
@@ -159,7 +165,7 @@ export function createApplicationService(
     });
     const data = withDocuments(recovered?.data ?? stored, activeFiles);
     const values = row.status === 'submitted' ? data as DraftValues :
-      draftSchema(config, savedTestCentre(stored), { allowIncompleteTechnical: true }).parse(data);
+      draftSchema(config, savedTestCentre(stored), { allowIncompleteTechnical: true, allowMissingStreams: true }).parse(data);
     const totals = deriveApplicationTotals(values, { ...config, feePerPost: row.feePerPost ?? config.feePerPost });
     const documents = activeFiles.map(({ fieldPath, position, file }) => ({
       fieldPath, position, file: { ...file, secureUrl: storage.signedUrl(file) },
@@ -167,16 +173,17 @@ export function createApplicationService(
     return { application: { ...row, data: withDocuments(recovered?.data ?? stored, documents), totals }, documents, voucher: voucher ?? null };
   }
 
-  async function checkVersion(tx: Transaction, userId: string, current: Application | undefined, version: number | null | undefined, cnic: string) {
+  async function checkVersion(tx: Transaction, userId: string, current: Application | undefined, version: number | null | undefined, account: AccountContact & { cnic: string }) {
     if (version === undefined || (current ? current.version === version : version === null || version === 0)) return;
     throw new RouteError(409, 'VERSION_CONFLICT', 'Your application changed. Review the latest saved version.',
-      undefined, { current: await readView(tx, userId, current, cnic) });
+      undefined, { current: await readView(tx, userId, current, account) });
   }
 
   async function replaceFiles(tx: Transaction, userId: string, row: Application, values: DraftValues) {
     const { data, documents } = splitDocuments(values);
     const previous = await previousFiles(tx, row);
     const bySlot = new Map(previous.map((document) => [documentSlot(document), document]));
+    const byPublicId = new Map(previous.map((document) => [document.file.publicId, document]));
     const verifiedIds = new Set<string>();
     const canonical: DocumentSlot[] = [];
     const insert: (typeof applicationDocuments.$inferInsert)[] = [];
@@ -194,12 +201,14 @@ export function createApplicationService(
         canonical.push(same);
         continue;
       }
-      const file = await storage.verifyAsset(proposed.file.publicId, userId, proposed.fieldPath, proposed.file);
+      const existing = byPublicId.get(proposed.file.publicId);
+      const moved = existing?.fieldPath === proposed.fieldPath && fileField(proposed.fieldPath)?.multiple ? existing : undefined;
+      const file = moved?.file ?? await storage.verifyAsset(proposed.file.publicId, userId, proposed.fieldPath, proposed.file);
       canonical.push({ ...proposed, file });
       insert.push({
         applicationId: row.id, fieldPath: proposed.fieldPath, position: proposed.position,
         cloudinaryPublicId: file.publicId, secureUrl: file.secureUrl, resourceType: file.resourceType,
-        deliveryType: 'authenticated', format: file.format, bytes: file.bytes, originalFilename: file.originalFilename,
+        deliveryType: moved?.deliveryType ?? 'authenticated', format: file.format, bytes: file.bytes, originalFilename: file.originalFilename,
       });
     }
     const removed = [...bySlot.values()].filter(({ fieldPath }) =>
@@ -251,9 +260,9 @@ export function createApplicationService(
 
     async getMine(userId: string) {
       return database.transaction(async (tx) => {
-        const [owner] = await tx.select({ cnic: users.cnic }).from(users).where(eq(users.id, userId));
+        const [owner] = await tx.select({ cnic: users.cnic, mobile: users.mobile, email: users.email }).from(users).where(eq(users.id, userId));
         if (!owner?.cnic) throw new RouteError(401, 'UNAUTHENTICATED', 'Log in to continue.');
-        return readView(tx, userId, await mine(tx, userId, 'share'), owner.cnic);
+        return readView(tx, userId, await mine(tx, userId, 'share'), { ...owner, cnic: owner.cnic });
       });
     },
 
@@ -278,17 +287,18 @@ export function createApplicationService(
 
     async saveDraft(userId: string, input: ApplicationWrite) {
       const result = await database.transaction(async (tx) => {
-        const cnic = await lockOwner(tx, userId);
+        const account = await lockOwner(tx, userId);
+        const { cnic } = account;
         const current = await mine(tx, userId, 'update');
         if (current?.status === 'submitted') throw new RouteError(409, 'SUBMITTED', 'This application has already been submitted.');
-        await checkVersion(tx, userId, current, input.version, cnic);
-        const values = parse(withAccountCnic(input.values, cnic), false);
+        await checkVersion(tx, userId, current, input.version, account);
+        const values = parse(withAccount(input.values, account), false);
         const row = current ?? await draftRow(tx, userId);
         const files = await replaceFiles(tx, userId, row, values);
         const [saved] = await tx.update(applications).set({
           data: files.data, cnic, version: current ? current.version + 1 : row.version, lastSavedAt: new Date(),
         }).where(and(eq(applications.id, row.id), eq(applications.userId, userId))).returning();
-        return readView(tx, userId, saved, cnic);
+        return readView(tx, userId, saved, account);
       });
       await cleanup(userId);
       return result;
@@ -298,13 +308,14 @@ export function createApplicationService(
       let result;
       try {
         result = await database.transaction(async (tx) => {
-          const cnic = await lockOwner(tx, userId);
+          const account = await lockOwner(tx, userId);
+          const { cnic } = account;
           const current = await mine(tx, userId, 'update');
           if (current?.status === 'submitted') {
             throw new RouteError(409, 'ALREADY_SUBMITTED', 'This application has already been submitted.');
           }
-          await checkVersion(tx, userId, current, input.version, cnic);
-          const values = parse(withAccountCnic(input.values, cnic), true);
+          await checkVersion(tx, userId, current, input.version, account);
+          const values = parse(withAccount(input.values, account), true);
           const payment = getVoucherSettings();
           const row = current ?? await draftRow(tx, userId);
           const files = await replaceFiles(tx, userId, row, values);
@@ -346,16 +357,21 @@ export function createApplicationService(
 
     async updateSubmitted(userId: string, input: ApplicationWrite) {
       const result = await database.transaction(async (tx) => {
-        const cnic = await lockOwner(tx, userId);
+        const account = await lockOwner(tx, userId);
         const row = await mine(tx, userId, 'update');
         if (row?.status !== 'submitted') throw new RouteError(409, 'NOT_SUBMITTED', 'Submit the application before updating it.');
-        await checkVersion(tx, userId, row, input.version, cnic);
-        const previous = withDocuments(withAccountCnic(omitKeys(row.data, ['legacy']), cnic), await previousFiles(tx, row));
+        await checkVersion(tx, userId, row, input.version, account);
+        const previous = withDocuments(withAccount(omitKeys(row.data, ['legacy']), account), await previousFiles(tx, row));
         const technical = records(previous.technical);
         const legacy = row.data.legacy === true || Array.isArray(technical.licences) || Object.hasOwn(technical, 'none') ||
           technical.qualification === 'ATC' || technical.qualification === 'Equivalent';
-        const merged = withAccountCnic(mergePatch(previous, withoutClientFees(input.values)), cnic);
-        const parsed = legacy ? draft.safeParse(editableLegacyInput(merged)) : draftSchema(config, savedTestCentre(row.data)).safeParse(merged);
+        const patch = withoutClientFees(input.values);
+        const mergedPatch = mergePatch(previous, patch);
+        // An explicit null clears the optional editable ATC certificate in a partial update.
+        if (records(patch.atc).certificate === null) mergedPatch.atc = omitKeys(records(mergedPatch.atc), ['certificate']);
+        const merged = withAccount(mergedPatch, account);
+        const parsed = legacy ? draftSchema(config, undefined, { allowMissingStreams: true }).safeParse(editableLegacyInput(merged)) :
+          draftSchema(config, savedTestCentre(row.data), { allowMissingStreams: true, legacyQualification: technical.qualification === 'B1/B2' }).safeParse(merged);
         const prospective = !legacy && parsed.success ? normalizeForPosts(parsed.data) : merged;
         const locked = diffLockedPaths(comparableLocks(previous), comparableLocks(prospective));
         if (locked.length) throw lockError(locked);
@@ -364,17 +380,17 @@ export function createApplicationService(
         const files = await replaceFiles(tx, userId, row, values);
         const current = withDocuments(files.data, files.canonical);
         const changedPaths = diffValuePaths(previous, current);
-        if (!changedPaths.length) return readView(tx, userId, row, cnic);
+        if (!changedPaths.length) return readView(tx, userId, row, account);
         const snapshot = (values: Record<string, unknown>) =>
           Object.fromEntries(changedPaths.map((path) => [path, valueAtPath(values, path) ?? null]));
         const [saved] = await tx.update(applications).set({
           data: row.data.legacy === true ? { ...files.data, legacy: true } : files.data,
-          ...extractedLocation(values), cnic, version: row.version + 1, lastSavedAt: new Date(),
+          ...extractedLocation(values), cnic: account.cnic, version: row.version + 1, lastSavedAt: new Date(),
         }).where(and(eq(applications.id, row.id), eq(applications.userId, userId))).returning();
         await tx.insert(applicationEdits).values({
           applicationId: row.id, userId, changedPaths, before: snapshot(previous), after: snapshot(current),
         });
-        return readView(tx, userId, saved, cnic);
+        return readView(tx, userId, saved, account);
       });
       await cleanup(userId);
       return result;

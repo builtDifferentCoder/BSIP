@@ -2,7 +2,7 @@ import type { MouseEvent, ReactNode } from 'react';
 import { TechnicalQualificationDetails } from '@/features/application/cards/post-specific/technical-qualification-details';
 import { readTechnicalQualification } from '@/features/application/schema/licence-drafts';
 import { fileRefShape } from '@/features/application/schema/file-ref';
-import { postFor, postKeys, type PostKey } from '@/features/application/data/posts';
+import { postLabel } from '@/features/application/data/post-streams';
 import { formatCnic } from '@/features/application/schema/cnic';
 import type { DraftValues } from '@/features/application/schema/draft';
 import { applicationStepPath, editableSteps, stepFields, stepTitles, type ApplicationStep } from '@/features/application/steps';
@@ -27,9 +27,6 @@ function summary(key: string, value: unknown): ReactNode {
   if (value == null || value === '') return null;
   if (key === 'cnic' && typeof value === 'string') return formatCnic(value);
   if (key === 'testCenter' && typeof value === 'string') return testCentreLabel(value);
-  if (key === 'posts' && Array.isArray(value)) {
-    return value.filter((post): post is PostKey => postKeys.some((choice) => choice === post)).map((post) => postFor(post).label).join(', ');
-  }
   if (key === 'technical') {
     const technical = readTechnicalQualification(value);
     if (technical) {
@@ -68,6 +65,10 @@ export function ReviewSummary({ values, follow }: {
 }) {
   return <>{editableSteps.map((step) => {
     const data = Object.fromEntries(stepFields[step].map((key) => [key, values[key]]));
+    if (step === 'posts') {
+      data.posts = values.posts?.map((post) => postLabel(post, values.postLicenceStreams)).join(', ');
+      delete data.postLicenceStreams;
+    }
     const review = summary('', step === 'personal' ? values.personal : step === 'documents' ? values.documents : data);
     return <section key={step} className="reqbox">
       <h3>{stepTitles[step]}</h3>

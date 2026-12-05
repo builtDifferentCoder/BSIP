@@ -2,7 +2,8 @@ import { compactCnic } from '@/features/application/schema/cnic';
 import 'server-only';
 import { and, asc, desc, eq, ilike, isNull, or, sql, type SQL } from 'drizzle-orm';
 import { escapeSearch, receiptChecks, type ApplicantQuery } from '@/features/admin/applicants';
-import { postFor, postKeys, type PostKey } from '@/features/application/data/posts';
+import { postLabel } from '@/features/application/data/post-streams';
+import { postKeys, type PostKey } from '@/features/application/data/posts';
 import { loadCloudinaryEnv } from '@/lib/env';
 import { valueAtPath } from '@/features/application/locked-fields';
 import { auditLog } from '../admin-auth/audit';
@@ -27,8 +28,8 @@ const posts = sql`coalesce(${applications.posts}, ARRAY(
 const mobile = sql<string | null>`${applications.data}#>>'{personal,mobile}'`;
 const validPosts = new Set<string>(postKeys);
 
-function labelledPosts(keys: PostKey[] | null) {
-  return (keys ?? []).filter((key) => validPosts.has(key)).map((key) => ({ key, label: postFor(key).label }));
+function labelledPosts(keys: PostKey[] | null, streams: unknown) {
+  return (keys ?? []).filter((key) => validPosts.has(key)).map((key) => ({ key, label: postLabel(key, streams) }));
 }
 
 function tabCondition(status: ApplicantQuery['status']) {
@@ -58,6 +59,7 @@ export function applicantListQuery(db: Pick<Database, '$with' | 'select' | 'with
   const base = db.$with('matching_applicants').as(db.select({
     userId: sql<string>`${users.id}`.as('applicant_user_id'), email: users.email, registeredAt: users.createdAt,
     fullName: fullName.as('applicant_full_name'), cnic: cnic.as('cnic'), posts: posts.as('applicant_posts'),
+    postLicenceStreams: sql<unknown>`${applications.data}->'postLicenceStreams'`.as('post_licence_streams'),
     applicationId: sql<string | null>`${applications.id}`.as('applicant_application_id'), fatherName: applications.fatherName, mobile: mobile.as('mobile'),
     testCentre: testCentre.as('test_centre'), province: province.as('province'), submittedAt: applications.submittedAt,
     voucherId: sql<string | null>`${vouchers.id}`.as('voucher_id'), voucherNo: vouchers.voucherNo, amount: vouchers.amount,
@@ -98,7 +100,7 @@ export function applicantListQuery(db: Pick<Database, '$with' | 'select' | 'with
     },
     row: {
       userId: page.userId, email: page.email, registeredAt: page.registeredAt, fullName: page.fullName,
-      cnic: page.cnic, posts: page.posts, applicationId: page.applicationId, fatherName: page.fatherName,
+      cnic: page.cnic, posts: page.posts, postLicenceStreams: page.postLicenceStreams, applicationId: page.applicationId, fatherName: page.fatherName,
       mobile: page.mobile, testCentre: page.testCentre, province: page.province, submittedAt: page.submittedAt,
       voucherId: page.voucherId, voucherNo: page.voucherNo, amount: page.amount,
       voucherStatus: page.voucherStatus, receiptSubmittedAt: page.receiptSubmittedAt,
@@ -148,12 +150,12 @@ export async function listApplicants(db: Database | Transaction, query: Applican
   const total = counts[query.status];
   const rows = result.flatMap(({ row, voucher, verifiedByName }) => {
     if (!row?.userId) return [];
-    const { applicationId, fatherName, mobile: phone, ...summary } = row;
+    const { applicationId, fatherName, mobile: phone, postLicenceStreams, ...summary } = row;
     return [{
-      ...summary, posts: labelledPosts(row.posts), registeredAt: row.registeredAt.toISOString(),
+      ...summary, posts: labelledPosts(row.posts, postLicenceStreams), registeredAt: row.registeredAt.toISOString(),
       submittedAt: row.submittedAt?.toISOString() ?? null, receiptSubmittedAt: row.receiptSubmittedAt?.toISOString() ?? null,
       verification: voucher && applicationId ? verification(voucher, {
-        id: applicationId, fullName: row.fullName, fatherName, cnic: row.cnic, mobile: phone,
+        id: applicationId, fullName: row.fullName, fatherName, cnic: row.cnic, mobile: phone, postLicenceStreams,
       }, verifiedByName) : null,
     }];
   });
@@ -178,7 +180,7 @@ export async function applicantDetails(db: Database | Transaction, userId: strin
     const phone = valueAtPath(application?.data, 'personal.mobile');
     const payment = application && row.voucher ? verification(row.voucher, {
       id: application.id, fullName: row.displayName, fatherName: application.fatherName, cnic: row.cnic,
-      mobile: typeof phone === 'string' ? phone : null,
+      mobile: typeof phone === 'string' ? phone : null, postLicenceStreams: application.data.postLicenceStreams,
     }, row.verifiedByName) : null;
     await auditLog(tx, adminId, 'applicant.view', { type: 'applicant', id: userId }, {}, ip);
     return {
@@ -220,6 +222,7 @@ export async function reviewVoucher(
 export async function adminVoucher(db: Database, id: string) {
   const [row] = await db.select({
     voucher: vouchers, id: applications.id, fullName: applications.fullName, fatherName: applications.fatherName,
+    postLicenceStreams: sql<unknown>`${applications.data}->'postLicenceStreams'`,
     cnic: applications.cnic, mobile: sql<string | null>`${applications.data}#>>'{personal,mobile}'`,
   }).from(vouchers).innerJoin(applications, eq(applications.id, vouchers.applicationId)).where(eq(vouchers.id, id));
   if (!row) throw new RouteError(404, 'VOUCHER_NOT_FOUND', 'No issued voucher was found.');

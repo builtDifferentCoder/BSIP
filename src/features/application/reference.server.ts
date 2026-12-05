@@ -3,6 +3,8 @@ import 'server-only';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { formatMoney, site } from '@/config/site';
+import { licenceStreams } from './data/post-streams';
+import { termsFor } from './data/terms';
 import { technicalQualifications } from './logic/derive';
 import { testCenters, testCentreLabel } from './test-centers';
 
@@ -40,6 +42,8 @@ export function applicationMarkup() {
     /(<div class="checkline"><input id="([^"]+)" type="checkbox">)<span>(.*?)<\/span><\/div>/g,
     '$1<label for="$2">$3</label></div>',
   );
+  form = replace(form, '<label for="email">Email (optional)</label>', '<label for="email">Email <span class="req">*</span></label>');
+  form = replace(form, '<input id="email" type="email"', '<input id="email" type="email" required');
   form = replace(form, '<div class="terms">', '<div class="terms" tabindex="0">');
   form = replace(form, '<div id="resultBox"></div>', '<div id="resultBox" aria-live="polite"></div>');
   form = replace(form, '<div id="successBox"></div>', '<div id="successBox" aria-live="polite"></div>');
@@ -66,6 +70,12 @@ ${centerOptions}
   }
   form = replace(form, 'each up to 5 MB', `each up to ${site.maxUploadMb} MB`);
   form = replace(form, 'max="2026"', `max="${site.recruitmentYear}"`);
+  const declaration = termsFor();
+  form = form.replace(/<div class="terms" tabindex="0">[\s\S]*?<\/div>/, () =>
+    '<div class="terms" tabindex="0"><b>TERMS &amp; CONDITIONS</b><ol>' +
+    declaration.terms.map((term) => '<li>' + escapeHtml(term) + '</li>').join('') +
+    '</ol><p>' + escapeHtml(declaration.feeParagraph) + '</p><b>Note:-</b><ol>' +
+    declaration.notes.map((note) => '<li>' + escapeHtml(note) + '</li>').join('') + '</ol></div>');
   return renamePrimaryButtons(form);
 }
 
@@ -82,6 +92,11 @@ export function applicationScript() {
     'post licence selection'), '  updateTechnicalQualification(keys);\n');
   script = replace(script, section(/(    var tq = techQualVal\(\);[\s\S]*?)(?=    var anyOrg)/,
     'technical qualification eligibility checks'), `    var tq = techQualVal();
+    for (const key of keys) {
+      if (POSTS[key].licCat === 'B1/B2' && !selectedStreams(key).length) {
+        incomplete.push('Select B1, B2 or both for ' + POSTS[key].label);
+      }
+    }
     if (!tq) incomplete.push("Technical qualification (Step 3)");
     if (tq === "None") warns.push("You selected 'None' for technical qualification — your application will be accepted, but you will be automatically rejected for the examination test (as per the specification).");
     if (tq && tq !== "None") {
@@ -89,8 +104,9 @@ export function applicationScript() {
       if (!$("docTechQual").files.length) incomplete.push("Technical qualification certificate (Step 3)");
       for (const key of keys) {
         const post = POSTS[key], category = post.licCat;
-        if (category && category !== "ATC" && category !== "B1/B2" && !specifiedQualification(tq) && tq !== "B1/B2" && tq !== category) {
-          fails.push("The post " + post.label + " requires a " + category + " licence (yours: " + tq + ").");
+        const required = category === 'B1/B2' ? selectedStreams(key) : [category];
+        if (category && category !== 'ATC' && required.length && !specifiedQualification(tq) && !required.includes(tq)) {
+          fails.push("The post " + post.label + " requires a " + required.join(' or ') + " licence (yours: " + tq + ").");
         }
       }
     }
@@ -103,6 +119,9 @@ export function applicationScript() {
       }
     }
 `);
+  script = script.replace(/^\s*\+ \(p\.licCat \? [^\n]*Licence: [^\n]*? : (?:''|"")\)/gm, '');
+  script = replace(script, '  return div;\n}\nfunction buildPostChecks()', '  return withStreamChoices(div, k, p);\n}\nfunction buildPostChecks()');
+  script = replace(script, '  if (!v("mobile"))', '  if (!v("email")) incomplete.push("Email");\n  else if (! $("email").validity.valid) fails.push("Enter a valid email address.");\n  if (!v("mobile"))');
   script = replace(script, 'document.getElementById(id)', 'root.querySelector("#" + id)');
   script = replace(script, 'document.querySelector', 'root.querySelector');
   script = script.replace(/BPS-15 to BPS-(?:04|11)/g, site.postRange);
@@ -174,6 +193,7 @@ function money(amount) {
 }
 function htmlMoney(amount) { return esc(money(amount)); }
 const technicalQualifications = ${JSON.stringify(technicalQualifications)};
+const streamOptions = ${JSON.stringify(licenceStreams)};
 
 ${renamePrimaryButtons(script)}
 
@@ -201,8 +221,43 @@ function specifiedQualification(choice) {
   return choice === 'Equivalent/Military' || choice === 'Others';
 }
 
+function selectedStreams(key) {
+  return [...root.querySelectorAll('[data-post-streams="' + key + '"] input:checked')].map((input) => input.value);
+}
+
+function withStreamChoices(row, key, post) {
+  if (post.licCat !== 'B1/B2') return row;
+  const group = document.createElement('div');
+  group.className = 'checkline ml-6';
+  group.classList.add('hidden');
+  group.dataset.postStreams = key;
+  group.setAttribute('role', 'group');
+  group.setAttribute('aria-label', 'Licence streams for ' + post.label);
+  for (const stream of streamOptions) {
+    const label = document.createElement('label');
+    const input = document.createElement('input');
+    input.type = 'checkbox';
+    input.value = stream;
+    label.append(input, ' ' + stream);
+    group.append(label);
+  }
+  const postInput = row.querySelector('.post-chk');
+  postInput.addEventListener('change', () => {
+    show(group, postInput.checked);
+    if (!postInput.checked) group.querySelectorAll('input').forEach((input) => { input.checked = false; });
+  });
+  group.addEventListener('change', () => {
+    resetEligibility();
+    updateTechnicalQualification(selectedPosts());
+  });
+  const block = document.createElement('div');
+  block.append(row, group);
+  return block;
+}
+
 function updateTechnicalQualification(keys) {
-  const categories = [...new Set(keys.map((key) => POSTS[key].licCat).filter(Boolean))];
+  const categories = [...new Set(keys.map((key) => POSTS[key].licCat === 'B1/B2' ?
+    selectedStreams(key).join(' or ') || 'B1/B2' : POSTS[key].licCat).filter(Boolean))];
   $("techQualHint").textContent = 'Your selected technical post(s) require: ' + categories.join(' / ') + '.';
 }
 

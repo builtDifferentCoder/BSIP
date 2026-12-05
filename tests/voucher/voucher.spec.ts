@@ -137,7 +137,7 @@ test('application submission opens the private voucher, downloads the PDF and sh
     await page.getByLabel('Amount paid').fill(String(amount));
     await page.getByLabel('Date paid').fill(paidOn);
     await page.getByLabel('Payment channel').selectOption('Bank branch');
-    await page.getByLabel('Payment receipt', { exact: false }).setInputFiles({
+    await page.locator('input[id="receipt-input"]').setInputFiles({
       name: 'receipt-test.pdf', mimeType: 'application/pdf', buffer: Buffer.from('%PDF-1.4\n%%EOF\n'),
     });
     await expect(page.getByText(/receipt-test\.pdf ·/)).toBeVisible();

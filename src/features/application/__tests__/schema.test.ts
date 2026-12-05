@@ -154,8 +154,9 @@ describe('authentication and receipt payloads', () => {
   it('has 18 posts and formats the fee in term 19', () => {
     expect(postKeys).toHaveLength(18);
     expect(postKeys.reduce((sum, key) => sum + postFor(key).seats, 0)).toBe(34);
-    expect(termsFor(2190, 'Rs.')).toHaveLength(19);
-    expect(termsFor(2190, 'Rs.')[18]).toContain('Rs. 2,190 per post');
+    expect(termsFor(2190).terms).toHaveLength(17);
+    expect(termsFor(2190).feeParagraph).toContain('Rs. 2,190/- charged for each post selected');
+    expect(termsFor(2190).notes).toHaveLength(3);
   });
 });
 
@@ -198,4 +199,23 @@ it('accepts trained software without optional attachments', () => {
   const values = applicationFixture();
   expect(submitSchema(config).safeParse({ ...values, office: [{ name: 'Word', level: 'Trained' }] }).success).toBe(true);
   expect(draftSchema(config).safeParse({ documents: { degrees: [fileRef()] } }).success).toBe(false);
+});
+
+it.each(['tech-asst-oproom', 'tech-asst-ops'] as const)('requires streams only for the selected %s post', (post) => {
+  const schema = draftSchema(config);
+  expect(schema.safeParse({ posts: [post] }).error?.issues[0]).toMatchObject({
+    path: ['postLicenceStreams', post], message: expect.stringContaining('Select B1, B2 or both for'),
+  });
+  expect(schema.safeParse({ posts: [post], postLicenceStreams: { [post]: [] } }).success).toBe(false);
+  expect(schema.safeParse({ posts: [post], postLicenceStreams: { [post]: ['B1', 'B2'] } }).success).toBe(true);
+  expect(schema.safeParse({ posts: [post], postLicenceStreams: { [post]: ['ATC'] } }).success).toBe(false);
+  expect(schema.safeParse({ posts: ['driver'], postLicenceStreams: { [post]: ['B1'] } }).success).toBe(false);
+  expect(schema.safeParse({ posts: ['driver'], postLicenceStreams: { driver: ['B1'] } }).success).toBe(false);
+  expect(schema.safeParse({ posts: ['driver'], postLicenceStreams: { bogus: ['B1'] } }).success).toBe(false);
+});
+
+it('rejects B1/B2 as a technical qualification on a new save or submission', () => {
+  const values = { ...applicationFixture(), technical: { ...technicalFixture(), qualification: 'B1/B2' } };
+  expect(draftSchema(config).safeParse(values).error?.issues[0]?.path).toEqual(['technical', 'qualification']);
+  expect(submitSchema(config).safeParse(values).error?.issues[0]?.path).toEqual(['technical', 'qualification']);
 });

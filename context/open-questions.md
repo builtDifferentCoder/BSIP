@@ -3,7 +3,8 @@
 | Question for NTAS/BASIP | Current sample behaviour | Implementation default until confirmed |
 |---|---|---|
 | Client to confirm whether an ATC option is needed | The sample offers ATC where applicable. | Any option except None satisfies an ATC post. |
-| Is a separate application required per post? | Term 7 says to use separate applications. Term 19 and the checkboxes allow one submission with a per-post fee. | Support one application covering all ticked posts. Keep both terms verbatim. |
+| Is a separate application required per post? | Term 7 says to use a separate application for each post. The fee paragraph says one application covers all selected posts. | Support one application covering all ticked posts. Keep both terms verbatim. |
+| Are domicile certificate and CNIC attachments required? | Term 1 asks applicants to attach them. The 4 December revision removed both upload fields. | Keep the submitted wording and the approved form fields. |
 | Which education options qualify for Assistant (BPS-15)? | The advertised requirement is a 2nd-class Bachelor's. Both Intermediate options pass the option-membership check. | Preserve the options and check. Flag the mismatch for an explicit catalogue change. |
 | Must Staff Car Driver hold both LTV and HTV? | Term 9 says both. Any of LTV, HTV or both passes if both sides are attached. | Preserve the three valid choices and require both sides. |
 | What are the closing date and age range per post? | Closing date is unset, so age uses today. The sample warns outside 18–25 for every post. | Use the configured closing date or today, and an inclusive configurable 18–25 default. Keep this advisory. |

@@ -1,6 +1,6 @@
 'use client';
 
-import type { CSSProperties, InputHTMLAttributes, ReactNode } from 'react';
+import { Fragment, type CSSProperties, type InputHTMLAttributes, type ReactNode } from 'react';
 import { useController, type FieldPath } from 'react-hook-form';
 import { FieldMessage, FileField as UploadField, Required } from '@/components/ui/FileField';
 import { formatMoney, site } from '@/config/site';
@@ -8,6 +8,8 @@ import type { ApplicationConfig } from '@/features/application/config';
 import { cities } from '@/features/application/data/cities';
 import { composePermanentAddress } from '@/features/application/logic/address';
 import { districts, provinces } from '@/features/application/data/districts';
+import { licenceStreams, postLabel, requiresStreams, streamsFor } from '@/features/application/data/post-streams';
+import { isMultipleApplicationFile } from '@/features/application/schema/file-fields';
 import { postFor, postKeys, type PostKey } from '@/features/application/data/posts';
 import { isLockedPath, valueAtPath } from '@/features/application/locked-fields';
 import { ageParts, ageText } from '@/features/application/logic/age';
@@ -92,10 +94,10 @@ export function FileField({ app, path, label, required, multiple, photo, bare, c
   const persisted = valueAtPath(app.values, path) as FileRef | FileRef[] | undefined;
   const files = Array.isArray(persisted) ? persisted : persisted ? [persisted] : [];
   const accept = site.allowedUploadTypes.filter((extension) => !photo || extension !== '.pdf').join(',');
-  return <UploadField path={path} label={label} accept={accept} required={required} multiple={multiple} bare={bare}
+  return <UploadField path={path} label={label} accept={accept} required={required} multiple={multiple ?? isMultipleApplicationFile(path)} bare={bare}
     className={className} style={style} showRequiredMark={showRequiredMark} disabled={disabled} message={message}
     lockedNote={locked ? 'Cannot be changed after submission' : undefined}
-    files={files} pending={app.pending[path]} status={app.statuses[path]} pick={(selected) => {
+    files={files} remove={(source, index) => app.removeFile(path, source, index)} pending={app.pending[path]} status={app.statuses[path]} pick={(selected) => {
       if (selected.length) onPick?.();
       app.pick(path, selected);
     }} />;
@@ -130,7 +132,7 @@ export function PersonalCard({ app, accountCnic, config }: { app: ApplicationUI;
       <InputField app={app} path="personal.mobile" label="Mobile number" type="tel"
         inputMode="numeric" maxLength={11} placeholder="03001234567" required />
     </div>
-    <InputField app={app} path="personal.email" label="Email (optional)" type="email" autoComplete="email" />
+    <InputField app={app} path="personal.email" label="Email" required type="email" autoComplete="email" />
     <h3>Postal Address</h3>
     <p className="hint">Enter your permanent address, tehsil, province, city, district and domicile, then your temporary address.</p>
     <InputField app={app} path="personal.address.permanentAddress" label="Permanent address"
@@ -188,16 +190,36 @@ export function PostsCard({ app, feePerPost }: { app: ApplicationUI; feePerPost:
       <h3>{technical ? 'Technical posts' : 'Non-technical posts'} ({site.postRange})</h3>
       {postKeys.filter((key) => technicalPost(key) === technical).map((key) => {
         const post = postFor(key);
-        return <div className="checkline post-chk-row" key={key}>
+        const streamPath = `postLicenceStreams.${key}` as const;
+        const streams = streamsFor(key, app.values.postLicenceStreams);
+        const streamError = app.form.getFieldState(streamPath, app.form.formState).error?.message;
+        return <Fragment key={key}><div className="checkline post-chk-row">
           <input type="checkbox" className="post-chk" id={key === postKeys[0] ? 'posts' : 'post-' + key}
             checked={selected.includes(key)} disabled={disabled}
             onChange={(event) => toggle(key, event.currentTarget.checked)} />
           <label htmlFor={key === postKeys[0] ? 'posts' : 'post-' + key}>
             <b>{post.label}</b> — {post.seats} {post.seats > 1 ? 'posts' : 'post'} &nbsp;|&nbsp; Fee: <b>{fee}</b>
             {' '}&nbsp;|&nbsp; Skill test: {post.skill}
-            {post.licCat && <> &nbsp;|&nbsp; Licence: <b>{post.licCat}</b></>}
           </label>
-        </div>;
+        </div>
+          {requiresStreams(key) && selected.includes(key) && <div className="ml-6">
+            <div className="checkline" role="group" aria-label={'Licence streams for ' + post.label}>
+              {licenceStreams.map((stream, index) => <label key={stream}>
+                <input type="checkbox" id={index ? undefined : streamPath} checked={streams.includes(stream)}
+                  disabled={disabled} aria-invalid={!!streamError} aria-describedby={streamError ? streamPath + '-error' : undefined}
+                  onChange={(event) => {
+                    const { checked } = event.currentTarget;
+                    const choices = licenceStreams.filter((choice) => choice === stream ? checked : streams.includes(choice));
+                    const next = { ...app.values.postLicenceStreams };
+                    if (choices.length) next[key] = choices;
+                    else delete next[key];
+                    app.changeStreams(next);
+                  }} /> {stream}
+              </label>)}
+            </div>
+            <FieldMessage path={streamPath} message={streamError} />
+          </div>}
+        </Fragment>;
       })}
     </>;
   }
@@ -213,8 +235,7 @@ export function PostsCard({ app, feePerPost }: { app: ApplicationUI; feePerPost:
       <b>Your selected posts ({selected.length}):</b>
       <ul>{selected.map((key) => {
         const post = postFor(key);
-        return <li key={key}><b>{post.label}</b> — Fee {fee} &nbsp;|&nbsp; {post.skill} &nbsp;|&nbsp; {post.eduText}
-          {post.licCat && <> &nbsp;|&nbsp; Licence: {post.licCat}</>}</li>;
+        return <li key={key}><b>{postLabel(key, app.values.postLicenceStreams)}</b> — Fee {fee} &nbsp;|&nbsp; {post.skill} &nbsp;|&nbsp; {post.eduText}</li>;
       })}</ul>
       <b>Total fee: {formatMoney(totalFee(selected, feePerPost))}</b> — {fee} per post ticked.
     </div>}

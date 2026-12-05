@@ -35,5 +35,5 @@ export function submittedPatch(values: DraftValues) {
   const patch = editableValues(values);
   // The API replaces arrays as a whole. Send the unchanged locked first row with editable rows.
   if (values.academics?.length) patch.academics = values.academics;
-  return patch;
+  return { ...patch, atc: values.atc && { ...values.atc, certificate: values.atc.certificate ?? null } };
 }

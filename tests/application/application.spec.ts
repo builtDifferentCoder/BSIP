@@ -190,7 +190,7 @@ test('a large photo is compressed, signed at its final size and recovered after 
     const file = new File([blob, new Uint8Array(Math.max(0, 5 * 1024 * 1024 - blob.size))], 'large-photo.png', { type: 'image/png' });
     const transfer = new DataTransfer();
     transfer.items.add(file);
-    const input = document.getElementById('personal.photo') as HTMLInputElement;
+    const input = document.getElementById('personal.photo-input') as HTMLInputElement;
     input.files = transfer.files;
     input.dispatchEvent(new Event('change', { bubbles: true }));
     return file.size;
@@ -368,11 +368,11 @@ async function mockUploads(page: Page) {
 }
 
 async function attachPdf(page: Page, path: string, name: string) {
-  await field(page, path).setInputFiles({ name, mimeType: 'application/pdf', buffer: Buffer.from('%PDF-1.4\n%%EOF\n') });
+  await field(page, path + '-input').setInputFiles({ name, mimeType: 'application/pdf', buffer: Buffer.from('%PDF-1.4\n%%EOF\n') });
   await expect(page.getByText(name, { exact: false }).first()).toBeVisible();
 }
 
-test('a new candidate submits a B1/B2 qualification, a CGPA, and no supporting documents', async ({ page, email }) => {
+test('a new candidate submits B1 and B2 post streams with a B2 qualification, a CGPA, and no supporting documents', async ({ page, email }) => {
   expect(email).toBeTruthy();
   let saved: ReturnType<typeof draftView> | undefined;
   await page.route('**/api/application', (route) => route.fulfill({ json: saved ?? { application: null } }));
@@ -392,9 +392,12 @@ test('a new candidate submits a B1/B2 qualification, a CGPA, and no supporting d
   await field(page, 'personal.dateOfBirth').fill('2003-06-10');
   await expect(field(page, 'personal.cnic')).toHaveJSProperty('readOnly', true);
   await field(page, 'personal.gender').selectOption('Female');
-  await field(page, 'personal.mobile').fill('03001234567');
+  await expect(field(page, 'personal.mobile')).toHaveValue('03001234567');
+  await expect(field(page, 'personal.email')).toHaveValue(email);
+  await expect(field(page, 'personal.mobile')).toBeEditable();
+  await expect(field(page, 'personal.email')).toBeEditable();
   await field(page, 'personal.domicile').fill('Lahore');
-  await field(page, 'personal.photo').setInputFiles({
+  await field(page, 'personal.photo-input').setInputFiles({
     name: 'photo.png', mimeType: 'image/png',
     buffer: Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+j6ioAAAAASUVORK5CYII=', 'base64'),
   });
@@ -433,17 +436,40 @@ test('a new candidate submits a B1/B2 qualification, a CGPA, and no supporting d
   await expect(page.locator('#post-tech-asst-oproom')).toBeChecked();
   await expect(field(page, 'testCenter')).toHaveValue('lahore');
   await continueButton(page).click();
+  await expect(page.getByText(/Select B1, B2 or both for Technical Assistant/)).toBeVisible();
+  const streams = page.getByRole('group', { name: /Licence streams for Technical Assistant/ });
+  await streams.getByRole('checkbox', { name: 'B1', exact: true }).check();
+  await page.locator('#post-tech-asst-oproom').uncheck();
+  await expect(streams).toHaveCount(0);
+  await page.locator('#post-tech-asst-oproom').check();
+  await expect(streams.getByRole('checkbox', { name: 'B1', exact: true })).not.toBeChecked();
+  await streams.getByRole('checkbox', { name: 'B1', exact: true }).check();
+  await streams.getByRole('checkbox', { name: 'B2', exact: true }).check();
+  await continueButton(page).click();
   await expect(page).toHaveURL(/\/apply\/requirements$/);
 
   await field(page, 'relevantQualification').selectOption('Bachelor');
   await field(page, 'academics.0.institute').fill('Example University');
   await field(page, 'academics.0.obtained').fill('3.45');
   await field(page, 'academics.0.total').fill('4.00');
-  await page.getByRole('radio', { name: 'B1/B2', exact: true }).check();
+  await expect(page.getByText('Your selected technical post(s) require: B1 or B2.')).toBeVisible();
+  await page.getByRole('radio', { name: 'B2', exact: true }).check();
   await field(page, 'technical.trainingInstitute').fill('Example Training Institute');
   await attachPdf(page, 'technical.certificate', 'training.pdf');
   await field(page, 'techExperience.orgs.0.name').fill('Maintenance Organisation');
   await attachPdf(page, 'techExperience.orgs.0.certificate', 'organisation.pdf');
+  const chooserPromise = page.waitForEvent('filechooser');
+  await page.getByRole('button', { name: '+ Add another certificate' }).click();
+  await (await chooserPromise).setFiles({
+    name: 'additional.pdf', mimeType: 'application/pdf', buffer: Buffer.from('%PDF-1.4\n%%EOF\n'),
+  });
+  await expect(page.getByText(/additional\.pdf ·/)).toBeVisible();
+  await expect(page.getByText(/organisation\.pdf ·/)).toBeVisible();
+  await expect(page.getByText('No file chosen')).toHaveCount(0);
+  await expect(page.getByText(/additional\.pdf ·/).locator('..').getByRole('link', { name: 'View' })).toBeVisible();
+  await page.getByRole('button', { name: 'Delete organisation.pdf' }).click();
+  await expect(page.getByText('File removed. Save to keep your changes.')).toBeVisible();
+  await expect(page.getByText(/organisation\.pdf ·/)).toHaveCount(0);
   await page.getByRole('radio', { name: 'Word — Trained' }).check();
   await expect.poll(() => localKeys(page)).toEqual(expect.arrayContaining([
     expect.stringMatching(/:technical\.certificate$/),
@@ -453,9 +479,11 @@ test('a new candidate submits a B1/B2 qualification, a CGPA, and no supporting d
   await expect(page).toHaveURL(/\/apply\/requirements$/);
   await expect(field(page, 'technical.trainingInstitute')).toHaveValue('Example Training Institute');
   await expect(page.getByText(/training\.pdf ·/)).toBeVisible();
+  await expect(page.getByText(/additional\.pdf ·/)).toBeVisible();
+  await expect(page.getByText(/organisation\.pdf ·/)).toHaveCount(0);
   await continueButton(page).click();
   await expect(page).toHaveURL(/\/apply\/documents$/);
-  await expect(page.getByLabel('Experience certificate(s) (optional)')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Choose file: Experience certificate(s) (optional)' })).toBeVisible();
   await continueButton(page).click();
   await expect(page).toHaveURL(/\/apply\/review$/);
   await expect(page.getByText('No supporting documents attached.')).toBeVisible();
@@ -476,7 +504,8 @@ test('a new candidate submits a B1/B2 qualification, a CGPA, and no supporting d
   expect(submitted).toMatchObject({
     declarationAccepted: true, testCenter: 'lahore',
     academics: [{ obtained: 3.45, total: 4 }],
-    technical: { qualification: 'B1/B2', trainingInstitute: 'Example Training Institute' },
+    postLicenceStreams: { 'tech-asst-oproom': ['B1', 'B2'] },
+    technical: { qualification: 'B2', trainingInstitute: 'Example Training Institute' },
   });
   expect(submitted?.documents?.experience).toBeUndefined();
 });
@@ -551,7 +580,10 @@ test('each of the five pages uses the sample styles at 375px and 1280px', async 
       await expect(button).toBeEnabled();
       expect(await style(page, '#appForm .card', ['border-radius', 'padding-top', 'box-shadow'])).toEqual(cardStyles);
       expect(await style(page, '#appForm .card h2', ['font-size', 'border-bottom-width'])).toEqual(headingStyles);
-      expect(await style(page, '#appForm .btn-primary', ['border-radius', 'font-size'])).toEqual(buttonStyles);
+      expect(await button.evaluate((element) => {
+        const resolved = getComputedStyle(element);
+        return [resolved.borderRadius, resolved.fontSize];
+      })).toEqual(buttonStyles);
       const box = await page.locator('#appForm .card').boundingBox();
       expect(box!.width).toBeLessThanOrEqual(width === 375 ? 351 : 736);
       await page.screenshot({ path: testInfo.outputPath(step + '-' + width + '.png'), animations: 'disabled' });
@@ -573,9 +605,9 @@ test('technical qualification radios clear conditional draft evidence', async ({
   });
   await page.goto('/apply/requirements');
   const qualification = page.getByRole('radiogroup', { name: 'Technical Qualification' });
-  await expect(qualification.getByRole('radio')).toHaveCount(6);
+  await expect(qualification.getByRole('radio')).toHaveCount(5);
   expect(await qualification.getByRole('radio').evaluateAll((radios) => radios.map((radio) => radio.getAttribute('value'))))
-    .toEqual(['B1', 'B2', 'B1/B2', 'Equivalent/Military', 'Others', 'None']);
+    .toEqual(['B1', 'B2', 'Equivalent/Military', 'Others', 'None']);
   await expect(page.getByText('Your selected technical post(s) require: B1.')).toBeVisible();
   const speciality = page.getByPlaceholder('e.g. Airframe / Avionics speciality');
   await expect(speciality).toHaveValue('Avionics');
@@ -594,8 +626,9 @@ test('the styleguide preview shows the technical qualification radios in the sam
   expect(email).toBeTruthy();
   await page.goto('/styleguide');
   await page.locator('.post-chk[value="tech-asst-oproom"]').check();
-  await expect(page.getByText('Your selected technical post(s) require: B1/B2.')).toBeVisible();
-  await expect(page.locator('#techQualRadios input')).toHaveCount(6);
+  await page.getByRole('group', { name: /Licence streams for Technical Assistant/ }).getByRole('checkbox', { name: 'B2', exact: true }).check();
+  await expect(page.getByText('Your selected technical post(s) require: B2.')).toBeVisible();
+  await expect(page.locator('#techQualRadios input')).toHaveCount(5);
   await page.getByRole('radio', { name: 'Equivalent/Military', exact: true }).check();
   await expect(page.getByPlaceholder('e.g. Airframe / Avionics speciality')).toBeVisible();
   await page.getByRole('radio', { name: 'None', exact: true }).check();

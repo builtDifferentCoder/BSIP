@@ -12,7 +12,10 @@ export function pageSchemas(config: ApplicationConfig) {
       if (!input || typeof input !== 'object') return input;
       const values = input as Record<string, unknown>;
       const fields = Object.fromEntries(stepFields[step].filter((key) => key in values).map((key) => [key, values[key]]));
-      if (step === 'requirements') fields.posts = values.posts;
+      if (step === 'requirements') {
+        fields.posts = values.posts;
+        fields.postLicenceStreams = values.postLicenceStreams;
+      }
       return fields;
     }, draft.pipe(z.custom<DraftValues>().superRefine((values, ctx) => {
       const eligibility = checkEligibility(values, config, step === 'personal');

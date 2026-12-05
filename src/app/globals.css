@@ -125,7 +125,7 @@ table.acad input[readonly] { background: var(--sample-readonly); }
 .paybox { background: var(--tint-bg); border: 2px solid var(--brand-green); border-radius: 8px; padding: 14px; margin-top: 12px; }
 .paybox .fee { font-size: 22px; font-weight: 800; color: var(--brand-green); }
 .voucher { font-family: monospace; font-size: 16px; background: var(--surface); border: 1px dashed var(--brand-green); padding: 8px; border-radius: 6px; text-align: center; margin: 8px 0; }
-.terms { background: var(--sample-terms); border: 1px solid var(--sample-light-border); border-radius: 8px; padding: 12px; font-size: 13px; max-height: 190px; overflow-y: auto; margin-top: 8px; }
+.terms { background: var(--sample-terms); border: 1px solid var(--sample-light-border); border-radius: 8px; padding: 12px; font-size: 13px; max-height: 280px; overflow-y: auto; margin-top: 8px; }
 .terms li { margin: 4px 0; }
 .checkline { display: flex; gap: 8px; align-items: flex-start; margin-top: 10px; font-size: 14px; }
 .checkline input { width: auto; margin-top: 3px; }

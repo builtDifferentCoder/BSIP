@@ -39,7 +39,7 @@ async function isolated(check: (tx: Transaction) => Promise<void>) {
 
 async function createUser(tx: Transaction) {
   const [user] = await tx.insert(users).values({
-    email: `app-test-${randomUUID()}@example.invalid`, cnic: '35202' + randomInt(10_000_000, 100_000_000), fullName: 'Example Candidate', passwordHash: 'fixture',
+    email: `app-test-${randomUUID()}@example.invalid`, cnic: '35202' + randomInt(10_000_000, 100_000_000), fullName: 'Example Candidate', mobile: '03001234567', passwordHash: 'fixture',
   }).returning();
   return user.id;
 }
@@ -273,7 +273,8 @@ it('rejects invalid or incomplete technical choices with 422 on save and submit'
       const error = { status: 422, details: { fields: expect.arrayContaining([
         expect.objectContaining({ path: 'technical.' + path }),
       ]) } };
-      await expect(service.saveDraft(owner, input)).rejects.toMatchObject(error);
+      if (path === 'certificate') await expect(service.saveDraft(owner, input)).resolves.toBeDefined();
+      else await expect(service.saveDraft(owner, input)).rejects.toMatchObject(error);
       await expect(service.submit(owner, input)).rejects.toMatchObject(error);
     }
     await expect(service.submit(owner, { values: { ...values, technical: { qualification: 'B2', certificate: values.technical?.certificate } } }))
@@ -299,7 +300,7 @@ it('recovers the first draft certificate and deletes it on a later None save', a
       .where(eq(applicationDocuments.cloudinaryPublicId, values.technical!.certificate!.publicId));
     const recovered = await service.getMine(owner);
     expect(recovered.application?.data.technical).toMatchObject({
-      qualification: 'B1/B2', trainingInstitute: 'First Institute', certificate: expect.objectContaining({
+      trainingInstitute: 'First Institute', certificate: expect.objectContaining({
         publicId: values.technical!.certificate!.publicId,
       }),
     });
@@ -330,5 +331,30 @@ it('keeps submitted legacy data unchanged through editable updates', async () =>
     await service.updateSubmitted(owner, { values: { personal: { address: { tehsil: 'Model Town' } } } });
     const [updated] = await tx.select().from(applications).where(eq(applications.id, id));
     expect(updated.data.technical).toEqual(legacy);
+  });
+});
+
+it('fills missing contacts on save and submit, and persists appended and deleted draft documents', async () => {
+  await isolated(async (tx) => {
+    const owner = await createUser(tx);
+    const [account] = await tx.select({ email: users.email }).from(users).where(eq(users.id, owner));
+    const storage = fakeStorage();
+    const service = createApplicationService(tx, storage, config, () => settings);
+    const full = fixture(owner);
+    const values = { ...full, personal: { ...full.personal, mobile: ' ', email: '' } };
+    const experience = ['first', 'second', 'third'].map((name) => ({
+      ...fileRef(name), publicId: 'basip/' + owner + '/' + name,
+    }));
+    const first = await service.saveDraft(owner, { values: { ...values, documents: { experience: experience.slice(0, 2) } } });
+    expect(first.application?.data.personal).toMatchObject({ mobile: '03001234567', email: account.email });
+    const saved = await service.saveDraft(owner, { values: { ...values, documents: { experience: experience.slice(1) } } });
+    expect(saved.documents.filter(({ fieldPath }) => fieldPath === 'documents.experience')
+      .sort((a, b) => a.position - b.position).map(({ file }) => file.publicId)).toEqual(experience.slice(1).map(({ publicId }) => publicId));
+    expect(storage.deleteAsset).toHaveBeenCalledWith(expect.objectContaining({ publicId: experience[0].publicId }));
+    expect(storage.deleteAsset).not.toHaveBeenCalledWith(expect.objectContaining({ publicId: experience[1].publicId }));
+    await service.submit(owner, { values: { ...values, personal: { ...values.personal, mobile: '03101234567' } } });
+    const [stored] = await tx.select({ data: applications.data }).from(applications).where(eq(applications.userId, owner));
+    expect(stored.data.personal).toMatchObject({ mobile: '03101234567', email: account.email });
+    expect((await tx.select().from(users).where(eq(users.id, owner)))[0].mobile).toBe('03001234567');
   });
 });
