@@ -426,6 +426,19 @@ test('a new candidate submits B1 and B2 post streams with a B2 qualification, a 
   await continueButton(page).click();
   await expect(page).toHaveURL(/\/apply\/posts$/);
 
+  const streams = page.getByRole('group', { name: /Licence streams for Technical Assistant \(Operation Room\)/ });
+  const opsStreams = page.getByRole('group', { name: /Licence streams for Technical Assistant \(Ops Investigator\)/ });
+  for (const group of [streams, opsStreams]) {
+    for (const name of ['B1', 'B2']) {
+      const checkbox = group.getByRole('checkbox', { name, exact: true });
+      await expect(checkbox).toBeVisible();
+      await expect(checkbox).toBeDisabled();
+    }
+  }
+  await page.locator('#post-tech-asst-ops').check();
+  await expect(opsStreams.getByRole('checkbox', { name: 'B1', exact: true })).toBeEnabled();
+  await expect(opsStreams.getByRole('checkbox', { name: 'B2', exact: true })).toBeEnabled();
+  await page.locator('#post-tech-asst-ops').uncheck();
   await page.locator('#post-tech-asst-oproom').check();
   await expect(page.locator('#post-tech-sup-fdr')).toBeEnabled();
   await field(page, 'testCenter').selectOption({ label: 'Lahore' });
@@ -437,14 +450,16 @@ test('a new candidate submits B1 and B2 post streams with a B2 qualification, a 
   await expect(field(page, 'testCenter')).toHaveValue('lahore');
   await continueButton(page).click();
   await expect(page.getByText(/Select B1, B2 or both for Technical Assistant/)).toBeVisible();
-  const streams = page.getByRole('group', { name: /Licence streams for Technical Assistant/ });
   await streams.getByRole('checkbox', { name: 'B1', exact: true }).check();
+  await page.locator('#post-tech-sup-fdr').check();
   await page.locator('#post-tech-asst-oproom').uncheck();
-  await expect(streams).toHaveCount(0);
+  await expect(streams.getByRole('checkbox', { name: 'B1', exact: true })).toBeDisabled();
+  await expect(streams.getByRole('checkbox', { name: 'B1', exact: true })).not.toBeChecked();
   await page.locator('#post-tech-asst-oproom').check();
   await expect(streams.getByRole('checkbox', { name: 'B1', exact: true })).not.toBeChecked();
   await streams.getByRole('checkbox', { name: 'B1', exact: true }).check();
   await streams.getByRole('checkbox', { name: 'B2', exact: true }).check();
+  await page.locator('#post-tech-sup-fdr').uncheck();
   await continueButton(page).click();
   await expect(page).toHaveURL(/\/apply\/requirements$/);
 
@@ -459,7 +474,7 @@ test('a new candidate submits B1 and B2 post streams with a B2 qualification, a 
   await field(page, 'techExperience.orgs.0.name').fill('Maintenance Organisation');
   await attachPdf(page, 'techExperience.orgs.0.certificate', 'organisation.pdf');
   const chooserPromise = page.waitForEvent('filechooser');
-  await page.getByRole('button', { name: '+ Add another certificate' }).click();
+  await page.getByText('+ Add another certificate', { exact: true }).click();
   await (await chooserPromise).setFiles({
     name: 'additional.pdf', mimeType: 'application/pdf', buffer: Buffer.from('%PDF-1.4\n%%EOF\n'),
   });
@@ -626,7 +641,7 @@ test('the styleguide preview shows the technical qualification radios in the sam
   expect(email).toBeTruthy();
   await page.goto('/styleguide');
   await page.locator('.post-chk[value="tech-asst-oproom"]').check();
-  await page.getByRole('group', { name: /Licence streams for Technical Assistant/ }).getByRole('checkbox', { name: 'B2', exact: true }).check();
+  await page.getByRole('group', { name: /Licence streams for Technical Assistant \(Operation Room\)/ }).getByRole('checkbox', { name: 'B2', exact: true }).check();
   await expect(page.getByText('Your selected technical post(s) require: B2.')).toBeVisible();
   await expect(page.locator('#techQualRadios input')).toHaveCount(5);
   await page.getByRole('radio', { name: 'Equivalent/Military', exact: true }).check();

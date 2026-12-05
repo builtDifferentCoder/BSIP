@@ -191,11 +191,12 @@ export function PostsCard({ app, feePerPost }: { app: ApplicationUI; feePerPost:
       {postKeys.filter((key) => technicalPost(key) === technical).map((key) => {
         const post = postFor(key);
         const streamPath = `postLicenceStreams.${key}` as const;
+        const checked = selected.includes(key);
         const streams = streamsFor(key, app.values.postLicenceStreams);
         const streamError = app.form.getFieldState(streamPath, app.form.formState).error?.message;
         return <Fragment key={key}><div className="checkline post-chk-row">
           <input type="checkbox" className="post-chk" id={key === postKeys[0] ? 'posts' : 'post-' + key}
-            checked={selected.includes(key)} disabled={disabled}
+            checked={checked} disabled={disabled}
             onChange={(event) => toggle(key, event.currentTarget.checked)} />
           <label htmlFor={key === postKeys[0] ? 'posts' : 'post-' + key}>
             <b>{post.label}</b> — {post.seats} {post.seats > 1 ? 'posts' : 'post'} &nbsp;|&nbsp; Fee: <b>{fee}</b>
@@ -203,11 +204,11 @@ export function PostsCard({ app, feePerPost }: { app: ApplicationUI; feePerPost:
             {post.licCat && !requiresStreams(key) && <> &nbsp;|&nbsp; <b>{post.licCat}</b></>}
           </label>
         </div>
-          {requiresStreams(key) && selected.includes(key) && <div className="ml-[24px]">
+          {requiresStreams(key) && <div className="ml-[24px]">
             <div className="checkline" role="group" aria-label={'Licence streams for ' + post.label}>
               {licenceStreams.map((stream, index) => <label key={stream}>
                 <input type="checkbox" id={index ? undefined : streamPath} checked={streams.includes(stream)}
-                  disabled={disabled} aria-invalid={!!streamError} aria-describedby={streamError ? streamPath + '-error' : undefined}
+                  disabled={disabled || !checked} aria-invalid={!!streamError} aria-describedby={streamError ? streamPath + '-error' : undefined}
                   onChange={(event) => {
                     const { checked } = event.currentTarget;
                     const choices = licenceStreams.filter((choice) => choice === stream ? checked : streams.includes(choice));

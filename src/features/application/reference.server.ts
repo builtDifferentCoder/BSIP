@@ -229,22 +229,24 @@ function withStreamChoices(row, key, post) {
   if (post.licCat !== 'B1/B2') return row;
   const group = document.createElement('div');
   group.className = 'checkline ml-[24px]';
-  group.classList.add('hidden');
   group.dataset.postStreams = key;
   group.setAttribute('role', 'group');
   group.setAttribute('aria-label', 'Licence streams for ' + post.label);
+  const postInput = row.querySelector('.post-chk');
   for (const stream of streamOptions) {
     const label = document.createElement('label');
     const input = document.createElement('input');
     input.type = 'checkbox';
     input.value = stream;
+    input.disabled = !postInput.checked;
     label.append(input, ' ' + stream);
     group.append(label);
   }
-  const postInput = row.querySelector('.post-chk');
   postInput.addEventListener('change', () => {
-    show(group, postInput.checked);
-    if (!postInput.checked) group.querySelectorAll('input').forEach((input) => { input.checked = false; });
+    group.querySelectorAll('input').forEach((input) => {
+      input.disabled = !postInput.checked;
+      if (input.disabled) input.checked = false;
+    });
   });
   group.addEventListener('change', () => {
     resetEligibility();
