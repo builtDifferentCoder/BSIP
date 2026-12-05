@@ -7,6 +7,7 @@ import { formatMoney } from '@/config/site';
 import { TechnicalQualificationDetails } from '@/features/application/cards/post-specific/technical-qualification-details';
 import { readTechnicalQualification, recoverDraftLicences, recoveredLicenceFilePath } from '@/features/application/schema/licence-drafts';
 import { valueAtPath } from '@/features/application/locked-fields';
+import { postLabel } from '@/features/application/data/post-streams';
 import { posts, type PostKey } from '@/features/application/data/posts';
 import { isRetiredApplicationFilePath } from '@/features/application/schema/file-fields';
 import { testCentreLabel } from '@/features/application/test-centers';
@@ -122,7 +123,7 @@ function ApplicantSections({ detail }: { detail: ApplicantDetail }) {
       <Card>
         <h2>2. Posts Applied For</h2>
         <dl className="admin-detail-values">
-          <div><dt>Posts applied for</dt><dd>{selected.map((key) => posts[key].label).join(', ') || '—'}</dd></div>
+          <div><dt>Posts applied for</dt><dd>{selected.map((key) => postLabel(key, data?.postLicenceStreams)).join(', ') || '—'}</dd></div>
           <div><dt>Preferred test centre</dt><dd><DisplayValue value={typeof data.testCenter === 'string' ? testCentreLabel(data.testCenter) : undefined} /></dd></div>
           <div><dt>Total application fee</dt><dd>{detail.application?.fee != null ? formatMoney(detail.application.fee) : '—'}</dd></div>
         </dl>

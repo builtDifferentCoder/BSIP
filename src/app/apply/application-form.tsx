@@ -16,8 +16,9 @@ import { totalFee } from '@/features/application/logic/derive';
 import { focusApplicationField, useApplication } from './use-application';
 import { ApplicationCard, DocumentsCard, PersonalCard, PostsCard } from './application-fields';
 
-export function ApplicationForm({ userId, accountCnic, config }: { userId: string; accountCnic: string; config: ApplicationConfig }) {
-  const app = useApplication(userId, config);
+export function ApplicationForm({ userId, accountCnic, accountEmail, accountMobile, config }: { userId: string; accountCnic: string; accountEmail: string; accountMobile: string | null; config: ApplicationConfig }) {
+  const declaration = termsFor(config.feePerPost);
+  const app = useApplication(userId, config, accountEmail, accountMobile);
   const { busy, error, conflict, eligibility, expired, ready, restored, submitted, values } = app;
   const pathname = usePathname();
   const requested = parseStep(pathname.split('/')[2]);
@@ -111,6 +112,7 @@ export function ApplicationForm({ userId, accountCnic, config }: { userId: strin
             </a> : <span>{stepTitles[item]}</span>}
       </li>)}</ol>
     </nav>
+    <p className="muted"><span className="req" aria-hidden="true">*</span> {site.mandatoryFields}</p>
     <form id="appForm" noValidate onSubmit={(event) => event.preventDefault()}
       onChange={(event) => { if (!(event.target instanceof HTMLInputElement && event.target.id === 'declarationAccepted')) app.invalidate(); }}>
       {step === 'personal' && <PersonalCard app={app} accountCnic={accountCnic} config={config} />}
@@ -151,8 +153,11 @@ export function ApplicationForm({ userId, accountCnic, config }: { userId: strin
           {eligible && <div>
           <h3>Declaration &amp; Submit</h3>
           <div className="terms" tabIndex={0} aria-label="Terms & Conditions">
-            <b>Terms &amp; Conditions (from the BASIP advertisement):</b>
-            <ol>{termsFor(config.feePerPost, site.currencyLabel).map((term) => <li key={term}>{term}</li>)}</ol>
+            <b>TERMS &amp; CONDITIONS</b>
+            <ol>{declaration.terms.map((term) => <li key={term}>{term}</li>)}</ol>
+            <p>{declaration.feeParagraph}</p>
+            <b>Note:-</b>
+            <ol>{declaration.notes.map((note) => <li key={note}>{note}</li>)}</ol>
           </div>
           <div className="checkline">
             <input type="checkbox" id="declarationAccepted" disabled={busy} {...app.form.register('declarationAccepted')} />

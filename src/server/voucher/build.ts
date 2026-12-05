@@ -1,7 +1,7 @@
 import { formatCnic } from '@/features/application/schema/cnic';
 import 'server-only';
 import { formatMoney, site } from '@/config/site';
-import { postFor } from '@/features/application/data/posts';
+import { postLabel } from '@/features/application/data/post-streams';
 import { amountInWords } from '@/features/application/logic/amount-in-words';
 import { voucherStatuses } from '@/features/voucher/presentation';
 import type { Voucher } from '../db/schema';
@@ -12,6 +12,7 @@ export type VoucherCandidate = {
   fatherName: string | null;
   cnic: string | null;
   mobile: string | null;
+  postLicenceStreams?: unknown;
 };
 
 const dateLabel = new Intl.DateTimeFormat('en-PK', { dateStyle: 'medium', timeZone: 'Asia/Karachi' });
@@ -54,7 +55,7 @@ export function buildVoucherView(voucher: VoucherSnapshot, candidate: VoucherCan
       field('Mobile', candidate.mobile),
       field('Application reference', site.applicationPrefix + candidate.id.toUpperCase()),
     ],
-    posts: voucher.posts.map((key) => ({ key, label: postFor(key).label, fee: formatMoney(voucher.feePerPost) })),
+    posts: voucher.posts.map((key) => ({ key, label: postLabel(key, candidate.postLicenceStreams), fee: formatMoney(voucher.feePerPost) })),
     total,
     amountInWords: amountInWords(voucher.amount),
     bank: [

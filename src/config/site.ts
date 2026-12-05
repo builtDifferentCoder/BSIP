@@ -17,6 +17,13 @@ export const site = {
   noticeText: publicEnv.NEXT_PUBLIC_NOTICE_TEXT,
   organisation: publicEnv.NEXT_PUBLIC_CLIENT_ORG_NAME,
   organisationShort: publicEnv.NEXT_PUBLIC_CLIENT_ORG_SHORT,
+  logos: {
+    basip: { src: '/logos/basip-logo.webp', width: 240, height: 160, alt: 'BASIP logo' },
+    pakistan: { src: '/logos/pakistan-emblem.webp', width: 107, height: 160, alt: 'Government of Pakistan emblem' },
+  },
+  mandatoryFields: 'Mandatory Fields',
+  ageRelaxation: 'Maximum age limit as prescribed under the Recruitment Rules shall be relaxed in pursuance of initial Appointment to Civil Posts (Relaxation of Upper Age Limit) Rules, 1993 (as amended from time to time).',
+  queriesPhone: publicEnv.NEXT_PUBLIC_QUERIES_PHONE,
   contactPhone: publicEnv.NEXT_PUBLIC_CONTACT_PHONE,
   contactWebsite: publicEnv.NEXT_PUBLIC_CONTACT_WEBSITE,
   websiteLabel: new URL(publicEnv.NEXT_PUBLIC_CONTACT_WEBSITE).hostname,

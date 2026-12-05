@@ -15,7 +15,7 @@ export const stepTitles: Record<ApplicationStep, string> = {
 
 export const stepFields = {
   personal: ['personal'],
-  posts: ['posts', 'testCenter'],
+  posts: ['posts', 'postLicenceStreams', 'testCenter'],
   requirements: ['relevantQualification', 'relevantQualificationOther', 'academics', 'technical',
     'techExperience', 'atc', 'investigationExperience', 'courses', 'additionalInformation',
     'office', 'driving', 'experience'],

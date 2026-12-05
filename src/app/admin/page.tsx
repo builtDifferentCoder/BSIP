@@ -65,8 +65,8 @@ export default async function AdminPage({ searchParams }: {
       </ChartCard>
       <ChartCard title="Applications per post" empty={!hasSubmissions}
         chart={<CountBars data={postData} title="Applications per post" />}>
-        <ExactValues label="Applications per post" headers={['Post', 'BPS', 'Seats', 'Applications']} rows={postData.map((row) => [
-          <Link key={row.key} href={row.href}>{row.label}</Link>, row.bps, row.seats, row.count,
+        <ExactValues label="Applications per post" headers={['Post', 'Streams', 'BPS', 'Seats', 'Applications']} rows={postData.map((row) => [
+          <Link key={row.key} href={row.href}>{row.label}</Link>, row.streams ? `B1 (${row.streams.B1}), B2 (${row.streams.B2})` : '—', row.bps, row.seats, row.count,
         ])} />
         <p className="muted">Each application counts once for every selected post, so the total can exceed the number of applicants.</p>
       </ChartCard>

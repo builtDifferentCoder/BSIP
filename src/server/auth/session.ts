@@ -10,7 +10,7 @@ import { users } from '../db/schema';
 import { RouteError } from './errors';
 import { signSessionToken, verifySessionToken } from './jwt';
 
-type CandidateSession = SessionUser & { cnic: string };
+type CandidateSession = SessionUser & { cnic: string; mobile: string | null };
 
 const cookieOptions = () => ({ httpOnly: true, secure: secureAuthCookie(), sameSite: 'lax' as const, path: '/' });
 
@@ -30,7 +30,7 @@ export const getSession = cache(async (): Promise<CandidateSession | null> => {
   if (!verified) return null;
 
   const { db } = await import('../db/client');
-  const [user] = await db.select({ id: users.id, email: users.email, fullName: users.fullName, cnic: users.cnic })
+  const [user] = await db.select({ id: users.id, email: users.email, fullName: users.fullName, cnic: users.cnic, mobile: users.mobile })
     .from(users).where(eq(users.id, verified.sub)).limit(1);
   return user?.cnic ? { ...user, cnic: user.cnic, role: 'user' } : null;
 });

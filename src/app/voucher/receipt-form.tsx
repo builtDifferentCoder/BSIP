@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { useRouter } from 'next/navigation';
 import { Button, Card, TextField } from '@/components/ui';
-import { FieldMessage, FileField, Required } from '@/components/ui/FileField';
+import { FieldMessage, FileField, Required, removedMessage } from '@/components/ui/FileField';
 import { ApplicationRequestError, requestJson, type FormFieldError } from '@/features/application/client-api';
 import { clearSavedFiles, readPickedFiles, writeFiles } from '@/features/application/local-backup/storage';
 import type { FileRef } from '@/features/application/schema/file-ref';
@@ -73,6 +73,19 @@ export function ReceiptForm({ userId, config }: { userId: string; config: Receip
     } finally {
       if (!signal.aborted) setPreparing(false);
     }
+  }
+
+  function remove() {
+    if (saving.current || complete) return;
+    controller.current?.abort();
+    controller.current = new AbortController();
+    uploaded.current = undefined;
+    setPending(undefined);
+    setPreparing(false);
+    setStatus({ text: removedMessage });
+    const writing = (preparedWrite.current ?? Promise.resolve()).catch(() => {}).then(() => writeFiles(userId, receiptPath, []));
+    preparedWrite.current = writing;
+    void writing.catch(() => setStatus({ text: 'Could not update the receipt backup on this device.', error: true }));
   }
 
   function highlight(fields: FormFieldError[]) {
@@ -161,7 +174,7 @@ export function ReceiptForm({ userId, config }: { userId: string; config: Receip
       </select>
       <FieldMessage path="paymentChannel" message={errors.paymentChannel} />
       <FileField path={receiptPath} label="Payment receipt" required accept={config.allowedUploadTypes.join(',')}
-        disabled={disabled} pick={(files) => void pick(files)} pending={pending ? [pending] : []} status={status}
+        disabled={disabled} remove={remove} pick={(files) => void pick(files)} pending={pending ? [pending] : []} status={status}
         message={errors.receipt} />
       <Button type="submit" disabled={disabled || preparing || expired}>{busy ? 'Submitting…' : 'Submit receipt'}</Button>
     </form>}

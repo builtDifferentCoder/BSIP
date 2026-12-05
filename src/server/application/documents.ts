@@ -1,3 +1,4 @@
+import { MAX_FILES_PER_FIELD } from '@/features/application/schema/file-fields';
 import type { DraftValues } from '@/features/application/schema/draft';
 import type { FileRef } from '@/features/application/schema/file-ref';
 import { fileRefShape } from '@/features/application/schema/file-ref';
@@ -60,7 +61,7 @@ export function withDocuments(data: Record<string, unknown>, documents: readonly
   const values = structuredClone(data);
   for (const { fieldPath, position, file } of documents) {
     const field = fileField(fieldPath);
-    if (!field || field.kind !== 'application' || position < 0 || position >= 100) continue;
+    if (!field || field.kind !== 'application' || position < 0 || position >= MAX_FILES_PER_FIELD) continue;
     const path = field.multiple ? fieldPath + '.' + position : fieldPath;
     setFile(values, path.split('.'), file);
   }

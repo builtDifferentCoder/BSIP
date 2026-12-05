@@ -7,6 +7,7 @@ it('recognizes exact and nested locks, including the first academic row only', (
   expect(isLockedPath('academics[0].obtained')).toBe(true);
   expect(isLockedPath('personal.photo.publicId')).toBe(true);
   expect(isLockedPath('technical.pcaa.holder')).toBe(true);
+  expect(isLockedPath('postLicenceStreams.tech-asst-oproom.0')).toBe(true);
   expect(isLockedPath('technical.licences[1].certificate')).toBe(true);
   expect(isLockedPath('technical.licences.0.supervisor')).toBe(true);
   expect(isLockedPath('technical.none')).toBe(true);

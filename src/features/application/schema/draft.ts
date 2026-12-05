@@ -6,12 +6,15 @@ import { courses } from '../data/courses';
 import { districts, districtOptions, provinces } from '../data/districts';
 import { investigations, investigationExperience } from '../data/investigations';
 import { officeSoftware } from '../data/office';
+import { emailSchema } from './auth';
+import { licenceStreams, requiresStreams, streamRequiredMessage } from '../data/post-streams';
 import { postKeys } from '../data/posts';
 import { qualificationLevels } from '../data/qualification-levels';
 import { needsLicenceSpeciality, qualificationOptionsFor, qualificationValues, technicalQualifications, visibleBlocks } from '../logic/derive';
 import { testCentreChoices } from '../test-centers';
 import { entry, isoDate, mobileFormat, optionalEntry, optionalNumber } from './common';
 import { cnicSchema } from './cnic';
+import { MAX_FILES_PER_FIELD } from './file-fields';
 import { fileRefSchema } from './file-ref';
 
 const genders = ['Male', 'Female', 'Transgender'] as const;
@@ -24,14 +27,21 @@ const marks = optionalNumber(z.number().min(0).multipleOf(0.01, 'Enter up to two
 const company = entry(160);
 const shortText = entry(80);
 
-export function draftSchema(config: ApplicationConfig, savedTestCentre?: string, options?: { allowIncompleteTechnical: boolean }) {
+type DraftOptions = {
+  allowIncompleteTechnical?: boolean;
+  allowMissingTechnicalCertificate?: boolean;
+  allowMissingStreams?: boolean;
+  legacyQualification?: boolean;
+};
+
+export function draftSchema(config: ApplicationConfig, savedTestCentre?: string, options?: DraftOptions) {
   const file = fileRefSchema(config).optional();
   const year = optionalNumber(z.number().int().min(1980).max(config.recruitmentYear));
   const certificate = { certificate: file };
   const aircraft = z.strictObject({ type: company, years, months });
   const organisation = z.strictObject({
     name: company, sector: optionalEntry(z.enum(sectors)), aircraft: z.array(aircraft).max(100).optional(),
-    ...certificate,
+    certificate: z.array(fileRefSchema(config)).max(MAX_FILES_PER_FIELD).optional(),
   });
   const investigation = z.strictObject({
     name: optionalEntry(z.enum(investigationExperience)), institute: company, years, ...certificate,
@@ -48,7 +58,7 @@ export function draftSchema(config: ApplicationConfig, savedTestCentre?: string,
       passportNumber: shortText,
       gender: optionalEntry(z.enum(genders)),
       mobile: optionalEntry(z.string().regex(mobileFormat, 'Mobile number must be 11 digits starting with 03.')),
-      email: optionalEntry(z.string().max(254).pipe(z.email())),
+      email: optionalEntry(emailSchema),
       photo: fileRefSchema(config, ['jpg', 'jpeg', 'png']).optional(),
       domicile: company,
       address: z.preprocess((input) => {
@@ -64,6 +74,8 @@ export function draftSchema(config: ApplicationConfig, savedTestCentre?: string,
       })).optional(),
     }).optional(),
     posts: z.array(z.enum(postKeys)).min(1, 'Select at least one post.').max(postKeys.length).optional(),
+    postLicenceStreams: z.partialRecord(z.enum(postKeys), z.array(z.enum(licenceStreams)).max(2)
+      .refine((choices) => new Set(choices).size === choices.length, 'Select each stream only once.')).optional(),
     relevantQualification: optionalEntry(z.enum(qualificationValues)),
     relevantQualificationOther: company,
     academics: z.array(z.strictObject({
@@ -71,7 +83,7 @@ export function draftSchema(config: ApplicationConfig, savedTestCentre?: string,
       institute: company, obtained: marks, total: marks,
     })).max(100).optional(),
     technical: z.strictObject({
-      qualification: z.enum(technicalQualifications).optional(), speciality: company,
+      qualification: z.enum(options?.legacyQualification ? [...technicalQualifications, 'B1/B2'] as const : technicalQualifications).optional(), speciality: company,
       trainingInstitute: entry(120), ...certificate,
       pcaa: z.strictObject({
         holder: z.boolean().optional(), number: shortText, valid: z.boolean().optional(),
@@ -98,7 +110,7 @@ export function draftSchema(config: ApplicationConfig, savedTestCentre?: string,
       organisation: company, designation: company, from: year, to: year, years,
     })).max(100).optional(),
     documents: z.strictObject({
-      experience: z.array(fileRefSchema(config)).max(100).optional(),
+      experience: z.array(fileRefSchema(config)).max(MAX_FILES_PER_FIELD).optional(),
     }).optional(),
     testCenter: optionalEntry(z.enum(testCentreChoices(savedTestCentre))),
     declarationAccepted: z.boolean().optional(),
@@ -128,6 +140,14 @@ export function draftSchema(config: ApplicationConfig, savedTestCentre?: string,
     });
 
     const posts = values.posts ?? [];
+    for (const key of postKeys) {
+      const streams = values.postLicenceStreams?.[key];
+      const applicable = requiresStreams(key) && posts.includes(key);
+      if (streams && !applicable) issue(['postLicenceStreams', key], 'Streams are only allowed for selected B1/B2 posts.');
+      if (applicable && !streams?.length && !options?.allowMissingStreams) {
+        issue(['postLicenceStreams', key], streamRequiredMessage(key));
+      }
+    }
     if (new Set(posts).size !== posts.length) issue(['posts'], 'Select each post only once.');
     if (posts.length && values.relevantQualification &&
         !qualificationOptionsFor(posts).some((option) => option.value === values.relevantQualification)) {
@@ -138,7 +158,7 @@ export function draftSchema(config: ApplicationConfig, savedTestCentre?: string,
       if (needsLicenceSpeciality(technical.qualification) && !technical.speciality) {
         issue(['technical', 'speciality'], 'Please specify (speciality in aircraft maintenance)');
       }
-      if (technical.qualification !== 'None' && !technical.certificate) {
+      if (!options?.allowMissingTechnicalCertificate && technical.qualification !== 'None' && !technical.certificate) {
         issue(['technical', 'certificate'], 'Technical qualification certificate (Step 3)');
       }
     }

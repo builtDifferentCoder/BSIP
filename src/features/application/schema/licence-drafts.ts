@@ -43,7 +43,8 @@ export function recoveredLicenceFilePath(path: string, { firstBlock, discardCert
 export function readTechnicalQualification(value: unknown) {
   const technical = record(value);
   if (Array.isArray(technical.licences) || Object.hasOwn(technical, 'none')) return;
-  const qualification = technicalQualifications.find((choice) => choice === technical.qualification);
+  const qualification = technical.qualification === 'B1/B2' ? technical.qualification :
+    technicalQualifications.find((choice) => choice === technical.qualification);
   if (!qualification) return;
   return {
     qualification,

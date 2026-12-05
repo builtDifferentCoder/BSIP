@@ -26,7 +26,8 @@ The default portal branding is Nobel Training and Assessment Services (NTAS). Ex
 | `NEXT_PUBLIC_CLIENT_ORG_NAME` | Public | `Bureau of Aircraft Safety Investigation Pakistan` | Client organisation name. Set this to the revised value in .env.local and Vercel. The BPS wording comes from site configuration. |
 | `NEXT_PUBLIC_CLIENT_ORG_SHORT` | Public | `BASIP` | Client organisation abbreviation |
 | `NEXT_PUBLIC_CONTACT_PHONE` | Public | `0302-6425344` | Recruitment helpline |
-| `NEXT_PUBLIC_CONTACT_WEBSITE` | Public | `https://www.ntas.org.pk` | Recruitment website. The former ETTA host also resolves to this default in the portal. |
+| `NEXT_PUBLIC_QUERIES_PHONE` | Public | `+92-305-9889048` | Phone shown in the declaration terms |
+| `NEXT_PUBLIC_CONTACT_WEBSITE` | Public | `https://www.ntas.org.pk` | Recruitment website and declaration advertisement link. The former ETTA host also resolves to this default in the portal. |
 | `NEXT_PUBLIC_RECRUITMENT_YEAR` | Public | `2026` | Screening year and year cap for experience fields |
 | `NEXT_PUBLIC_FEE_PER_POST` | Public | `1500` | Non-refundable fee in rupees for each selected post |
 | `NEXT_PUBLIC_CURRENCY_LABEL` | Public | `Rs.` | Currency display prefix |

@@ -48,7 +48,7 @@ it('recovers single-choice draft qualifications and keeps only the first certifi
   const second = { category: 'B2', institute: 'Second institute', certificate: { publicId: 'second' } };
   const recovered = recoverDraftLicences({ technical: { licences: [first, second] } });
   expect(recovered.data.technical).toEqual({
-    qualification: 'B1/B2', trainingInstitute: 'First institute', certificate: { publicId: 'first' },
+    trainingInstitute: 'First institute', certificate: { publicId: 'first' },
   });
   expect(recoveredLicenceFilePath('technical.licences.0.certificate', recovered)).toBe('technical.certificate');
   expect(recoveredLicenceFilePath('technical.licences.1.certificate', recovered)).toBeUndefined();

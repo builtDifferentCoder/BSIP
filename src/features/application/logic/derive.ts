@@ -1,3 +1,4 @@
+import { requiresStreams, streamsFor, type PostLicenceStreams } from '../data/post-streams';
 import { officeBase, officeIT, officeOther } from '../data/office';
 import { postFor, postKeys, type PostKey } from '../data/posts';
 
@@ -23,22 +24,33 @@ export function qualificationOptionsFor(selected: readonly PostKey[]) {
 
 export const qualificationValues = [...new Set(qualificationOptionsFor(postKeys).map((option) => option.value))];
 
-export const technicalQualifications = ['B1', 'B2', 'B1/B2', 'Equivalent/Military', 'Others', 'None'] as const;
+export const technicalQualifications = ['B1', 'B2', 'Equivalent/Military', 'Others', 'None'] as const;
 export type TechnicalQualificationChoice = typeof technicalQualifications[number];
 
 export function needsLicenceSpeciality(choice: unknown) {
   return choice === 'Equivalent/Military' || choice === 'Others';
 }
 
-export function selectedLicenceCategories(posts: readonly PostKey[]) {
-  return [...new Set(inCatalogueOrder(posts).flatMap(({ licCat }) => licCat ? [licCat] : []))];
+function licenceRequirement(post: PostKey, streams?: PostLicenceStreams) {
+  return requiresStreams(post) ? streamsFor(post, streams).join(' or ') || 'B1/B2' : postFor(post).licCat;
 }
 
-export function licenceMismatchMessages(posts: readonly PostKey[], qualification: TechnicalQualificationChoice) {
-  if (qualification === 'None' || needsLicenceSpeciality(qualification)) return [];
-  return inCatalogueOrder(posts).flatMap(({ label, licCat }) => {
-    if (!licCat || licCat === 'ATC' || licCat === 'B1/B2' || qualification === 'B1/B2' || qualification === licCat) return [];
-    return [`The post ${label} requires a ${licCat} licence (yours: ${qualification}).`];
+export function selectedLicenceCategories(posts: readonly PostKey[], streams?: PostLicenceStreams) {
+  const selected = new Set(posts);
+  return [...new Set(postKeys.filter((post) => selected.has(post)).map((post) => licenceRequirement(post, streams)).filter(Boolean))];
+}
+
+export function licenceMismatchMessages(posts: readonly PostKey[], qualification: TechnicalQualificationChoice | 'B1/B2',
+  streams?: PostLicenceStreams, legacy = false) {
+  if (qualification === 'None' || needsLicenceSpeciality(qualification) || (legacy && qualification === 'B1/B2')) return [];
+  const selected = new Set(posts);
+  return postKeys.filter((key) => selected.has(key)).flatMap((key) => {
+    const { label, licCat } = postFor(key);
+    if (!licCat || licCat === 'ATC' || qualification === licCat) return [];
+    const choices = streamsFor(key, streams);
+    if (requiresStreams(key) && (choices.some((choice) => choice === qualification) || (legacy && !choices.length))) return [];
+    const required = licenceRequirement(key, streams);
+    return [`The post ${label} requires a ${required} licence (yours: ${qualification}).`];
   });
 }
 

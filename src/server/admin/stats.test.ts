@@ -17,11 +17,13 @@ it('aggregates 40 candidates with zero rows, multi-post submissions and contiguo
         CASE WHEN n <= 20 THEN '2030-01-06 18:30Z'::timestamptz ELSE '2030-01-06 19:30Z'::timestamptz END
       FROM generate_series(1, 40) AS series(n);
 
-      INSERT INTO applications (user_id, status, test_centre, province, district, posts, submitted_at)
+      INSERT INTO applications (user_id, status, test_centre, province, district, posts, submitted_at, data)
       SELECT u.id, 'submitted', CASE WHEN n % 2 = 1 THEN 'lahore' ELSE 'karachi-central' END,
         CASE WHEN n % 2 = 1 THEN 'Punjab' ELSE 'Sindh' END,
         CASE WHEN n % 2 = 1 THEN 'Lahore' ELSE 'Karachi' END,
-        CASE WHEN n % 2 = 1 THEN ARRAY['driver', 'tech-supt'] ELSE ARRAY['driver'] END, u.created_at
+        CASE WHEN n % 2 = 1 THEN ARRAY['driver', 'tech-asst-oproom'] ELSE ARRAY['driver'] END, u.created_at,
+        CASE WHEN n % 4 = 1 THEN '{"postLicenceStreams":{"tech-asst-oproom":["B2"]}}'::jsonb
+          WHEN n % 4 = 3 THEN '{"postLicenceStreams":{"tech-asst-oproom":["B1","B2"]}}'::jsonb ELSE '{}'::jsonb END
       FROM generate_series(1, 40) AS series(n)
       JOIN users u ON u.email = 'stats-' || n || '@example.invalid'
       WHERE n % 4 <> 0;
@@ -57,7 +59,7 @@ it('aggregates 40 candidates with zero rows, multi-post submissions and contiguo
       { label: 'Islamabad (ICT)', count: 0 }, { label: 'Punjab', count: 20 }, { label: 'Sindh', count: 10 },
     ]);
     expect(result.posts).toHaveLength(18);
-    expect(result.posts.slice(0, 2)).toMatchObject([{ key: 'driver', count: 30 }, { key: 'tech-supt', count: 20 }]);
+    expect(result.posts.slice(0, 2)).toMatchObject([{ key: 'driver', count: 30 }, { key: 'tech-asst-oproom', count: 20, streams: { B1: 10, B2: 20 } }]);
     expect(result.posts.slice(2).every((row) => row.count === 0)).toBe(true);
     expect(result.provinces).toHaveLength(7);
     expect(result.districts).toEqual([

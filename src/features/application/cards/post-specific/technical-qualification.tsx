@@ -7,13 +7,13 @@ const pcaaFiles = ['technical.pcaa.photo', 'technical.pcaa.validUptoPhoto'] as c
 
 export function TechnicalQualification({ app }: { app: ApplicationUI }) {
   const technical = app.values.technical;
-  const categories = selectedLicenceCategories(app.values.posts ?? []);
+  const categories = selectedLicenceCategories(app.values.posts ?? [], app.values.postLicenceStreams);
   const { locked, message } = useField({ app, path: 'technical.qualification' });
   return <div>
     <h3>Technical Qualification <Required /></h3>
     <p className="hint">Your selected technical post(s) require: {categories.join(' / ')}.</p>
     <div className="radioline" role="radiogroup" aria-label="Technical Qualification" aria-required="true">
-      {technicalQualifications.map((choice, index) => <label key={choice}>
+      {(locked && technical?.qualification === 'B1/B2' ? [...technicalQualifications, 'B1/B2'] as const : technicalQualifications).map((choice, index) => <label key={choice}>
         <PostRadio app={app} path="technical.qualification" label={choice} choice={choice} first={index === 0} beforeChange={() => {
           if (!needsLicenceSpeciality(choice)) setPostField(app, 'technical.speciality', undefined);
           if (choice === 'None') {

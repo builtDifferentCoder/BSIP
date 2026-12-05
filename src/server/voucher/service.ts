@@ -64,7 +64,7 @@ export function createVoucherService(db: Database | Transaction, storage: Receip
       if (!row) return null;
       const now = clock();
       const mobile = valueAtPath(row.data, 'personal.mobile');
-      const view = buildVoucherView(row.voucher, { ...row, mobile: typeof mobile === 'string' ? mobile : null }, now);
+      const view = buildVoucherView(row.voucher, { ...row, mobile: typeof mobile === 'string' ? mobile : null, postLicenceStreams: row.data.postLicenceStreams }, now);
       const technicalQualification = includeTechnical ? readTechnicalQualification(row.data.technical) : undefined;
       let technicalCertificate: { filename: string; url: string } | undefined;
       if (technicalQualification && technicalQualification.qualification !== 'None') {
