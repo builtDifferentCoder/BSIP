@@ -62,13 +62,14 @@ export function FileField({ path, label, accept, pick, remove, pending = [], fil
   const editable = !lockedNote;
   const explanation = message ? path + '-error' : undefined;
   const openPicker = () => input.current?.click();
-  const actionClass = 'btn btn-primary inline-block! w-auto! mt-0! px-2! py-1! text-xs!';
+  const rowClass = 'flex flex-wrap items-center gap-x-[10px] gap-y-[4px] mt-[4px]';
+  const actionClass = 'btn btn-primary inline-block! w-auto! mt-[0px]! px-[10px]! py-[5px]! text-[13px]! leading-[18px] rounded-[4px]!';
   function actions(source: 'saved' | 'pending', index: number, name: string) {
     if (!editable) return null;
     return <>
       {!multiple && <button type="button" id={path} className={actionClass} disabled={disabled || preparing}
         aria-label={'Replace ' + name} aria-describedby={explanation} onClick={openPicker}>Replace</button>}
-      {remove && <button type="button" className="req cursor-pointer border-0 bg-transparent px-1 text-xs underline"
+      {remove && <button type="button" className="req cursor-pointer border-0 bg-transparent px-[2px] py-[5px] text-[13px] leading-[18px] underline"
         aria-label={'Delete ' + name} disabled={disabled} onClick={() => remove(source, index)}>
         <span aria-hidden="true">🗑︎ </span>Delete
       </button>}
@@ -84,18 +85,18 @@ export function FileField({ path, label, accept, pick, remove, pending = [], fil
         pick(Array.from(event.currentTarget.files ?? []));
         event.currentTarget.value = '';
       }} />}
-    {saved.map((file, index) => <div key={file.publicId} className="muted flex flex-wrap items-center gap-2">
-      <span>{file.originalFilename} · {sizeLabel(file.bytes)}</span>
+    {saved.map((file, index) => <div key={file.publicId} className={'muted ' + rowClass}>
+      <span className="min-w-0 [overflow-wrap:anywhere]">{file.originalFilename} · {sizeLabel(file.bytes)}</span>
       <a href={file.secureUrl} target="_blank" rel="noreferrer">View</a>
       {actions('saved', index, file.originalFilename)}
     </div>)}
-    {pending.map((file, index) => <div key={index} className="muted flex flex-wrap items-center gap-2">
-      <span>{file.name} · {sizeLabel(file.size)}</span>
+    {pending.map((file, index) => <div key={index} className={'muted ' + rowClass}>
+      <span className="min-w-0 [overflow-wrap:anywhere]">{file.name} · {sizeLabel(file.size)}</span>
       <PendingFileLink file={file} />
       {actions('pending', index, file.name)}
       {progress && index === pending.length - 1 && <span role="status">{status?.text}</span>}
     </div>)}
-    {editable && (!count || multiple) && <div className="flex flex-wrap items-center gap-2">
+    {editable && (!count || multiple) && <div className={rowClass}>
       <button type="button" id={path} className={actionClass} style={bare ? style : undefined}
         disabled={disabled || preparing || count >= MAX_FILES_PER_FIELD} aria-describedby={explanation}
         aria-label={!count ? 'Choose file: ' + label : undefined} onClick={openPicker}>
@@ -103,7 +104,7 @@ export function FileField({ path, label, accept, pick, remove, pending = [], fil
       </button>
       {!count && <span className="muted">{accept.includes('.pdf') ? 'JPG, PNG or PDF' : 'JPG or PNG'}, up to {site.maxUploadMb} MB</span>}
     </div>}
-    {status?.text && (!progress || !pending.length) && <div className="muted" role={status.error ? 'alert' : 'status'}>{status.text}</div>}
+    {status?.text && (!progress || !pending.length) && <div className="muted mt-[4px]" role={status.error ? 'alert' : 'status'}>{status.text}</div>}
     {lockedNote && <span className="muted">{lockedNote}</span>}
     <FieldMessage path={path} message={message} />
   </>;
