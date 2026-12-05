@@ -10,6 +10,9 @@ it('recognizes exact and nested locks, including the first academic row only', (
   expect(isLockedPath('technical.licences[1].certificate')).toBe(true);
   expect(isLockedPath('technical.licences.0.supervisor')).toBe(true);
   expect(isLockedPath('technical.none')).toBe(true);
+  for (const field of ['qualification', 'speciality', 'trainingInstitute', 'certificate']) {
+    expect(isLockedPath('technical.' + field)).toBe(true);
+  }
   expect(isLockedPath('posts[1]')).toBe(true);
   for (const path of [
     'academics.1.obtained', 'personal.mobile', 'personal.address', 'personal.photoBackup',

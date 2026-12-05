@@ -3,7 +3,7 @@ import { postFor, postKeys, type PostKey } from '../data/posts';
 
 export const otherQualification = 'Others — specify';
 export const otherQualificationValue = 'others';
-export const licenceCategories = ['B1', 'B2', 'ATC', 'Equivalent', 'Others'] as const;
+export const licenceCategories = ['B1', 'B2', 'ATC'] as const;
 export type LicenceCategory = typeof licenceCategories[number];
 export type TechnicalQualification = LicenceCategory | 'None';
 
@@ -23,36 +23,23 @@ export function qualificationOptionsFor(selected: readonly PostKey[]) {
 
 export const qualificationValues = [...new Set(qualificationOptionsFor(postKeys).map((option) => option.value))];
 
-export function licenceCategoriesFor(selected: readonly PostKey[]): TechnicalQualification[] {
-  const categories = new Set<TechnicalQualification>();
-  for (const { licCat } of inCatalogueOrder(selected)) {
-    if (licCat === 'B1/B2') {
-      categories.add('B1');
-      categories.add('B2');
-    } else if (licCat) categories.add(licCat);
-  }
-  if (!groupsFor(selected).includes('tech')) return [];
-  return [...categories, 'Equivalent', 'Others', 'None'];
+export const technicalQualifications = ['B1', 'B2', 'B1/B2', 'Equivalent/Military', 'Others', 'None'] as const;
+export type TechnicalQualificationChoice = typeof technicalQualifications[number];
+
+export function needsLicenceSpeciality(choice: unknown) {
+  return choice === 'Equivalent/Military' || choice === 'Others';
 }
 
-export function licenceMismatchMessages(selected: readonly PostKey[], categories: readonly LicenceCategory[]) {
-  if (categories.includes('Equivalent') || categories.includes('Others')) return [];
-  const failures: string[] = [];
-  for (const { label, licCat } of inCatalogueOrder(selected)) {
-    if (!licCat) continue;
-    const matches = licCat === 'B1/B2' ? categories.includes('B1') || categories.includes('B2') : categories.includes(licCat);
-    if (!matches) failures.push(`The post ${label} requires a ${licCat} licence (yours: ${categories.join(', ')}).`);
-  }
-  return failures;
+export function selectedLicenceCategories(posts: readonly PostKey[]) {
+  return [...new Set(inCatalogueOrder(posts).flatMap(({ licCat }) => licCat ? [licCat] : []))];
 }
 
-export function licenceDateIssues(from: string | undefined, to: string | undefined, birth: string | undefined, today: string) {
-  const issues: { field: 'from' | 'to'; message: string }[] = [];
-  if (from && birth && from <= birth) issues.push({ field: 'from', message: 'Training from date must be after the date of birth.' });
-  if (from && from > today) issues.push({ field: 'from', message: 'Training from date must be today or earlier (Step 3).' });
-  if (to && to > today) issues.push({ field: 'to', message: 'Training to date must be today or earlier (Step 3).' });
-  if (from && to && to < from) issues.push({ field: 'to', message: 'Training to date must be on or after the from date (Step 3).' });
-  return issues;
+export function licenceMismatchMessages(posts: readonly PostKey[], qualification: TechnicalQualificationChoice) {
+  if (qualification === 'None' || needsLicenceSpeciality(qualification)) return [];
+  return inCatalogueOrder(posts).flatMap(({ label, licCat }) => {
+    if (!licCat || licCat === 'ATC' || licCat === 'B1/B2' || qualification === 'B1/B2' || qualification === licCat) return [];
+    return [`The post ${label} requires a ${licCat} licence (yours: ${qualification}).`];
+  });
 }
 
 export function visibleBlocks(selected: readonly PostKey[]) {

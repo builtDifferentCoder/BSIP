@@ -1,6 +1,7 @@
 import 'server-only';
 import { and, eq } from 'drizzle-orm';
 import { valueAtPath } from '@/features/application/locked-fields';
+import { readTechnicalQualification } from '@/features/application/schema/licence-drafts';
 import { fileRefShape } from '@/features/application/schema/file-ref';
 import { receiptSchema, type ReceiptConfig } from '@/features/application/schema/receipt';
 import { RouteError } from '../auth/errors';
@@ -8,7 +9,8 @@ import { applicationSettings, portalDate } from '../application/settings';
 import * as cloudinary from '../cloudinary';
 import type { AssetStorage } from '../cloudinary';
 import type { Database, Transaction } from '../db/connection';
-import { applications, vouchers, type Voucher } from '../db/schema';
+import { toFileRef } from '../application/documents';
+import { applicationDocuments, applications, vouchers, type Voucher } from '../db/schema';
 import { buildVoucherView } from './build';
 
 type ReceiptStorage = Pick<AssetStorage, 'verifyAsset' | 'signedUrl'>;
@@ -57,14 +59,25 @@ export function createVoucherService(db: Database | Transaction, storage: Receip
 
 
   return {
-    async getMine(userId: string, includeReceipt = true) {
+    async getMine(userId: string, includeReceipt = true, includeTechnical = false) {
       const row = await getOwned(userId);
       if (!row) return null;
       const now = clock();
       const mobile = valueAtPath(row.data, 'personal.mobile');
       const view = buildVoucherView(row.voucher, { ...row, mobile: typeof mobile === 'string' ? mobile : null }, now);
+      const technicalQualification = includeTechnical ? readTechnicalQualification(row.data.technical) : undefined;
+      let technicalCertificate: { filename: string; url: string } | undefined;
+      if (technicalQualification && technicalQualification.qualification !== 'None') {
+        const [document] = await db.select().from(applicationDocuments).where(and(
+          eq(applicationDocuments.applicationId, row.id), eq(applicationDocuments.fieldPath, 'technical.certificate'),
+        ));
+        if (document) {
+          const file = toFileRef(document);
+          technicalCertificate = { filename: file.originalFilename, url: storage.signedUrl(file) };
+        }
+      }
       return {
-        view,
+        view, technicalQualification, technicalCertificate,
         receiptConfig: voucherReceiptConfig(row.voucher, now),
         receipt: includeReceipt ? receiptDetails(row.voucher, storage) : null,
       };

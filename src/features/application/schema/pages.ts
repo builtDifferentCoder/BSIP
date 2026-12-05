@@ -2,22 +2,17 @@ import { z } from 'zod';
 import type { ApplicationConfig } from '../config';
 import { checkEligibility } from '../logic/eligibility';
 import { stepFields, stepForField, type EditableStep } from '../steps';
-import { isoDate } from './common';
 import { draftSchema, type DraftValues } from './draft';
 import { submitSchema } from './submit';
 
 export function pageSchemas(config: ApplicationConfig) {
-  const draft = draftSchema(config);
+  const draft = draftSchema(config, undefined, { allowIncompleteTechnical: true });
   function page(step: EditableStep) {
     return z.preprocess((input) => {
       if (!input || typeof input !== 'object') return input;
       const values = input as Record<string, unknown>;
       const fields = Object.fromEntries(stepFields[step].filter((key) => key in values).map((key) => [key, values[key]]));
-      if (step === 'requirements') {
-        fields.posts = values.posts;
-        const birth = isoDate.safeParse((values.personal as DraftValues['personal'])?.dateOfBirth);
-        if (birth.success) fields.personal = { dateOfBirth: birth.data };
-      }
+      if (step === 'requirements') fields.posts = values.posts;
       return fields;
     }, draft.pipe(z.custom<DraftValues>().superRefine((values, ctx) => {
       const eligibility = checkEligibility(values, config, step === 'personal');

@@ -70,7 +70,8 @@ export function migrateSavedForm(original: Data, submitted: boolean, extractedCe
 
   const technical = record(data.technical);
   const oldCategory = text(technical.qualification) ?? text(technical.techQual) ?? text(data.techQual);
-  const category = licenceCategories.find((item) => item === oldCategory);
+  const historicalCategories = [...licenceCategories, 'Equivalent', 'Others'];
+  const category = historicalCategories.find((item) => item === oldCategory);
   const oldTechnicalKeys = ['qualification', 'techQual', 'trainingInstitute', 'supervisor', 'trainingFrom', 'trainingTo', 'certificate', 'speciality'];
   if (oldCategory || oldTechnicalKeys.some((key) => Object.hasOwn(technical, key))) {
     if (!technical.licences && category) {

@@ -1,6 +1,6 @@
 # BASIP recruitment portal
 
-The Bureau of Aircraft Safety and Investigation Pakistan (BASIP) is recruiting for 18 post types and 34 seats, spanning BPS-15 to BPS-04. Nobel Training and Assessment Services (NTAS) runs the screening process. The portal collects applications and evidence, checks eligibility, issues vouchers and records receipts.
+The Bureau of Aircraft Safety Investigation Pakistan (BASIP) is recruiting for 18 post types and 34 seats, spanning BPS-15 or below. Nobel Training and Assessment Services (NTAS) runs the screening process. The portal collects applications and evidence, checks eligibility, issues vouchers and records receipts.
 
 | Role | Permissions |
 |---|---|

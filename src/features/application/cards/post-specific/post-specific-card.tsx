@@ -16,7 +16,7 @@ export function PostSpecificCard({ app, config }: { app: ApplicationUI; config: 
     <p className="hint">These questions change with the posts you ticked in Step 2. If you ticked posts from different groups, the questions for all of them appear below. The eligibility check uses these answers together with your age.</p>
     <AcademicQualifications app={app} />
     {visible.technical && <>
-      <TechnicalQualification app={app} today={config.today} />
+      <TechnicalQualification app={app} />
       <TechnicalExperience app={app} />
       <AtcExperience app={app} />
       <InvestigationExperience app={app} />

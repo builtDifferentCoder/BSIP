@@ -3,6 +3,7 @@ import Link from 'next/link';
 import { redirect } from 'next/navigation';
 import { buttonClass, Card, Result } from '@/components/ui';
 import { formatMoney } from '@/config/site';
+import { TechnicalQualificationDetails } from '@/features/application/cards/post-specific/technical-qualification-details';
 import { voucherStatuses } from '@/features/voucher/presentation';
 import { requirePageUser } from '@/server/auth/session';
 import { formatPortalDate } from '@/server/voucher/build';
@@ -14,7 +15,7 @@ export const metadata: Metadata = { title: 'Payment Voucher' };
 
 export default async function VoucherPage() {
   const user = await requirePageUser('/voucher');
-  const voucher = await (await voucherService()).getMine(user.id);
+  const voucher = await (await voucherService()).getMine(user.id, true, true);
   if (!voucher) redirect('/apply');
   const { view, receipt, receiptConfig } = voucher;
   const status = voucherStatuses[view.status];
@@ -24,6 +25,9 @@ export default async function VoucherPage() {
       <h2>Payment Voucher</h2>
       <Result tone={status.tone}>{status.message}</Result>
       <VoucherPreview view={view} />
+      {voucher.technicalQualification && <dl className="voucher-details">
+        <TechnicalQualificationDetails technical={voucher.technicalQualification} certificate={voucher.technicalCertificate} />
+      </dl>}
       <a href="/api/vouchers/me/pdf" className={buttonClass('gold')} download>Download Voucher (PDF)</a>
       <p className="muted"><Link href="/apply">View application</Link></p>
     </Card>

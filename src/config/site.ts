@@ -23,7 +23,7 @@ export const site = {
   recruitmentYear: publicEnv.NEXT_PUBLIC_RECRUITMENT_YEAR,
   postTypes: 18,
   seats: 34,
-  postRange: 'BPS-15 to BPS-04',
+  postRange: 'BPS-15 or below',
   feePerPost: publicEnv.NEXT_PUBLIC_FEE_PER_POST,
   feeLabel: formatMoney(publicEnv.NEXT_PUBLIC_FEE_PER_POST),
   closingDate: publicEnv.NEXT_PUBLIC_CLOSING_DATE,

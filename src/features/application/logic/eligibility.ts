@@ -4,7 +4,7 @@ import type { DraftValues } from '../schema/draft';
 import { mobileFormat } from '../schema/common';
 import { composePermanentAddress } from './address';
 import { ageParts, ageText } from './age';
-import { licenceDateIssues, licenceMismatchMessages, otherQualificationValue, visibleBlocks } from './derive';
+import { licenceMismatchMessages, needsLicenceSpeciality, otherQualificationValue, visibleBlocks } from './derive';
 import { totalExperience } from './experience';
 
 export type EligibilityItem = { path: string; message: string };
@@ -73,35 +73,20 @@ function checkQualification(values: DraftValues, posts: readonly PostKey[], chec
 }
 
 function checkTechnicalQualification(
-  values: DraftValues, posts: readonly PostKey[], config: EligibilityConfig, checks: Checks,
+  values: DraftValues, posts: readonly PostKey[], checks: Checks,
 ) {
-  const { licences = [], none, pcaa } = values.technical ?? {};
-  if (none) {
-    checks.warn('technical.none',
+  const { qualification, speciality, certificate, pcaa } = values.technical ?? {};
+  checks.require(qualification, 'technical.qualification', 'Technical qualification (Step 3)');
+  if (qualification === 'None') {
+    checks.warn('technical.qualification',
       "You selected 'None' for technical qualification — your application will be accepted, but you will be automatically rejected for the examination test (as per the specification).");
-    return;
-  }
-  if (!licences.length) {
-    checks.require(false, 'technical.licences', 'Technical qualification (Step 3)');
-    return;
-  }
-  for (const message of licenceMismatchMessages(posts, licences.map(({ category }) => category))) {
-    checks.fail('technical.licences', message);
-  }
-  licences.forEach((licence, index) => {
-    const path = 'technical.licences.' + index;
-    checks.require(licence.institute, path + '.institute', 'Name of training institute (Step 3)');
-    checks.require(licence.supervisor, path + '.supervisor', 'Name of supervisor (Step 3)');
-    checks.require(licence.certificate, path + '.certificate', 'Technical qualification certificate (Step 3)');
-    checks.require(licence.from, path + '.from', 'Training from date (Step 3)');
-    checks.require(licence.to, path + '.to', 'Training to date (Step 3)');
-    if (licence.category === 'Equivalent' || licence.category === 'Others') {
-      checks.require(licence.speciality, path + '.speciality', 'Please specify (speciality in aircraft maintenance)');
+  } else if (qualification) {
+    if (needsLicenceSpeciality(qualification)) {
+      checks.require(speciality, 'technical.speciality', 'Please specify (speciality in aircraft maintenance)');
     }
-    for (const { field, message } of licenceDateIssues(licence.from, licence.to, values.personal?.dateOfBirth, config.today)) {
-      checks.fail(path + '.' + field, message);
-    }
-  });
+    checks.require(certificate, 'technical.certificate', 'Technical qualification certificate (Step 3)');
+    for (const message of licenceMismatchMessages(posts, qualification)) checks.fail('technical.qualification', message);
+  }
 
   if (pcaa?.holder) {
     checks.require(pcaa.number, 'technical.pcaa.number', 'PCAA licence number (Step 3)');
@@ -178,7 +163,7 @@ export function checkEligibility(values: DraftValues, config: EligibilityConfig,
   }
   const visible = visibleBlocks(posts);
   if (visible.technical) {
-    checkTechnicalQualification(values, posts, config, checks);
+    checkTechnicalQualification(values, posts, checks);
     checkTechnicalExperience(values, checks);
   }
   if (posts.some((key) => ['medical', 'hf'].includes(postFor(key).group))) {

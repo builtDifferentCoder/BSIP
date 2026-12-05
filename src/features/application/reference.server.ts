@@ -3,8 +3,8 @@ import 'server-only';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { formatMoney, site } from '@/config/site';
+import { technicalQualifications } from './logic/derive';
 import { testCenters, testCentreLabel } from './test-centers';
-import { trainingDateError, trainingDuration } from './training-duration';
 
 const sample = readFileSync(join(
   process.cwd(), 'context/reference/BASIP_Online_Application_Form_SAMPLE_v10.html',
@@ -29,31 +29,6 @@ function escapeHtml(value: string) {
 export function applicationMarkup() {
   let form = section(/(<form id="appForm"[\s\S]*?<\/form>)/, 'application form');
   form = replace(form, ' onsubmit="return false;"', ' method="post"');
-  form = replace(form, section(/( *<div id="techQualSpecWrap"[^\n]*\n)/, 'speciality field'), '');
-  form = replace(form, section(
-    /(      <label for="techTrainInst">[\s\S]*?)(?=\n\n      <h3>PCAA Licence)/,
-    'technical qualification fields',
-  ), `      <div id="techTraining" class="hidden">
-        <label for="techTrainInst">Name of training institute <span class="req" aria-hidden="true">*</span></label>
-        <input id="techTrainInst" type="text" placeholder="Name of the training institute" required disabled>
-        <label for="techSupervisor">Name of supervisor <span class="req" aria-hidden="true">*</span></label>
-        <input id="techSupervisor" type="text" required disabled>
-        <div class="filebox">
-          <label for="docTechQual">Technical qualification certificate <span class="req" aria-hidden="true">*</span></label>
-          <input id="docTechQual" type="file" accept=".jpg,.jpeg,.png,.pdf" required disabled>
-        </div>
-        <div class="row2">
-          <div>
-            <label for="techTrainingFrom">From <span class="req" aria-hidden="true">*</span></label>
-            <input id="techTrainingFrom" type="date" aria-describedby="techTrainingDuration" required disabled>
-          </div>
-          <div>
-            <label for="techTrainingTo">To <span class="req" aria-hidden="true">*</span></label>
-            <input id="techTrainingTo" type="date" aria-describedby="techTrainingDuration" required disabled>
-          </div>
-        </div>
-        <p id="techTrainingDuration" class="muted" aria-live="polite"></p>
-      </div>`);
   form = form.replace(
     /<label>([\s\S]*?)<\/label>(\s*<(?:input|select) id="([^"]+)")/g,
     (match: string, label: string, control: string, id: string) =>
@@ -102,27 +77,35 @@ function renamePrimaryButtons(source: string) {
 /** Mount the checked-in sample's browser logic on this form only. */
 export function applicationScript() {
   let script = section(/<script>\s*([\s\S]*?)<\/script>/, 'form script');
+  script = replace(script, section(/(function buildTechQualRadios[\s\S]*?)(?=\nfunction )/, 'licence choices'), '');
+  script = replace(script, section(/(  if \(g\.tech\) \{\n    var cats[\s\S]*?)(?=  var showOffice)/,
+    'post licence selection'), '  updateTechnicalQualification(keys);\n');
+  script = replace(script, section(/(    var tq = techQualVal\(\);[\s\S]*?)(?=    var anyOrg)/,
+    'technical qualification eligibility checks'), `    var tq = techQualVal();
+    if (!tq) incomplete.push("Technical qualification (Step 3)");
+    if (tq === "None") warns.push("You selected 'None' for technical qualification — your application will be accepted, but you will be automatically rejected for the examination test (as per the specification).");
+    if (tq && tq !== "None") {
+      if (specifiedQualification(tq) && !v("techQualSpec")) incomplete.push("Please specify (speciality in aircraft maintenance)");
+      if (!$("docTechQual").files.length) incomplete.push("Technical qualification certificate (Step 3)");
+      for (const key of keys) {
+        const post = POSTS[key], category = post.licCat;
+        if (category && category !== "ATC" && category !== "B1/B2" && !specifiedQualification(tq) && tq !== "B1/B2" && tq !== category) {
+          fails.push("The post " + post.label + " requires a " + category + " licence (yours: " + tq + ").");
+        }
+      }
+    }
+    if ($("pcaaHolder").checked) {
+      if (!v("pcaaNo")) incomplete.push("PCAA licence number (Step 3)");
+      if (!$("pcaaValid").checked) fails.push("Your B1 / B2 / ATC licence must be valid and PCAA-certified.");
+      else {
+        if (!$("pcaaPhoto").files.length) incomplete.push("Licence photograph (Step 3)");
+        if (!$("pcaaValid").files.length) incomplete.push("Valid-upto photograph (Step 3)");
+      }
+    }
+`);
   script = replace(script, 'document.getElementById(id)', 'root.querySelector("#" + id)');
   script = replace(script, 'document.querySelector', 'root.querySelector');
-  script = replace(script, section(
-    /(    inp\.addEventListener\("change", function\(\) \{\n      var v = techQualVal\(\);\n      show\(\$\("techQualSpecWrap"\)[^\n]*\n    \}\);\n)/,
-    'speciality toggle',
-  ), '');
-  script = replace(script, section(
-    /(      if \(\(tq === "Equivalent" \|\| tq === "Others"\)[\s\S]*?)(?=      if \(\$\("pcaaHolder"\)\.checked\))/,
-    'technical qualification eligibility checks',
-  ), `      if (!v("techTrainInst")) incomplete.push("Name of training institute (Step 3)");
-      if (!v("techSupervisor")) incomplete.push("Name of supervisor (Step 3)");
-      if (!$("docTechQual").files.length) incomplete.push("Technical qualification certificate (Step 3)");
-      if (!v("techTrainingFrom")) incomplete.push("Training from date (Step 3)");
-      if (!v("techTrainingTo")) incomplete.push("Training to date (Step 3)");
-      var dateError = trainingDateError($("techTrainingFrom").valueAsNumber, $("techTrainingTo").valueAsNumber, currentTrainingDay());
-      if (dateError === "future-start") {
-        fails.push("Training from date must be today or earlier (Step 3).");
-      } else if (dateError === "date-order") {
-        fails.push("Training to date must be on or after the from date (Step 3).");
-      }
-`);
+  script = script.replace(/BPS-15 to BPS-(?:04|11)/g, site.postRange);
   script = replace(script, 'var CLOSING_DATE = null;', 'var CLOSING_DATE = config.closingDate;');
   script = replace(script, 'fee: 1500', 'fee: config.fee');
   script = replace(script, 'p.fee.toLocaleString()', 'htmlMoney(p.fee)');
@@ -144,8 +127,6 @@ export function applicationScript() {
   script = replace(script, 'max="2026"', 'max="\' + config.recruitmentYear + \'"');
   script = replace(script, 'v("qualOther") ? v("qualOther") : "Others — specify"', '$("qualOther").value.trim() || "Others — specify"');
   script = replace(script, 'label.innerHTML = "<b>" + txt + "</b>";', 'label.firstElementChild.textContent = txt;');
-  script = replace(script, 'p.licCat !== "B1/B2" && tq !== p.licCat',
-    '(p.licCat === "B1/B2" ? tq !== "B1" && tq !== "B2" : tq !== p.licCat)');
   script = replace(script, '"<li>" + x + "</li>"', '"<li>" + esc(x) + "</li>"');
   script = replace(script, 'scrollIntoView({ behavior: "smooth" })', 'scrollIntoView()');
   script = replace(script, 'var LAST_SUBMIT = null;\n', '');
@@ -192,8 +173,7 @@ function money(amount) {
   return config.currency + ' ' + formatNumber.format(amount);
 }
 function htmlMoney(amount) { return esc(money(amount)); }
-const trainingDateError = ${trainingDateError.toString()};
-const trainingDuration = ${trainingDuration.toString()};
+const technicalQualifications = ${JSON.stringify(technicalQualifications)};
 
 ${renamePrimaryButtons(script)}
 
@@ -217,49 +197,39 @@ function resetEligibility() {
 const form = $("appForm");
 form.addEventListener('submit', (event) => event.preventDefault());
 
-const training = $("techTraining");
-const trainingFrom = $("techTrainingFrom");
-const trainingTo = $("techTrainingTo");
-
-function currentTrainingDay() {
-  const now = new Date();
-  return Date.UTC(now.getFullYear(), now.getMonth(), now.getDate());
+function specifiedQualification(choice) {
+  return choice === 'Equivalent/Military' || choice === 'Others';
 }
 
-function syncTrainingDuration() {
-  const today = currentTrainingDay();
-  const from = trainingFrom.valueAsNumber;
-  const to = trainingTo.valueAsNumber;
-  const latestStart = Number.isFinite(to) ? Math.min(today, to) : today;
-  trainingFrom.max = new Date(latestStart).toISOString().slice(0, 10);
-  trainingTo.min = trainingFrom.value;
-  const error = trainingDateError(from, to, today);
-  trainingFrom.setAttribute('aria-invalid', String(Boolean(error)));
-  trainingTo.setAttribute('aria-invalid', String(error === 'date-order'));
-
-  let message = '';
-  if (error === 'future-start') message = 'Enter a From date of today or earlier.';
-  else if (error === 'date-order') message = 'Enter a To date on or after the From date.';
-  else {
-    const duration = trainingDuration(from, to);
-    if (duration) message = 'Duration: ' + duration;
-  }
-  $("techTrainingDuration").textContent = message;
+function updateTechnicalQualification(keys) {
+  const categories = [...new Set(keys.map((key) => POSTS[key].licCat).filter(Boolean))];
+  $("techQualHint").textContent = 'Your selected technical post(s) require: ' + categories.join(' / ') + '.';
 }
 
-form.addEventListener('change', (event) => {
-  if (!event.target.matches('.post-chk, input[name="techQual"]')) return;
-  const qualification = techQualVal();
-  const visible = !$("techBlock").classList.contains("hidden") && qualification && qualification !== "None";
-  show(training, Boolean(visible));
-  for (const input of training.querySelectorAll('input')) input.disabled = !visible;
-});
-for (const date of [trainingFrom, trainingTo]) {
-  date.addEventListener('focus', syncTrainingDuration);
-  date.addEventListener('input', syncTrainingDuration);
-  date.addEventListener('change', syncTrainingDuration);
+function syncTechnicalQualification() {
+  const choice = techQualVal();
+  const specified = specifiedQualification(choice);
+  show($("techQualSpecWrap"), specified);
+  $("techQualSpec").required = specified;
+  if (!specified) $("techQualSpec").value = '';
+  const certificate = $("docTechQual");
+  show(certificate.closest('.filebox'), choice !== 'None');
+  certificate.required = choice !== 'None';
+  if (choice === 'None') certificate.value = '';
 }
-syncTrainingDuration();
+
+for (const choice of technicalQualifications) {
+  const label = document.createElement('label');
+  const input = document.createElement('input');
+  input.type = 'radio';
+  input.name = 'techQual';
+  input.value = choice;
+  input.required = true;
+  label.append(input, ' ' + choice);
+  $("techQualRadios").append(label);
+  input.addEventListener('change', syncTechnicalQualification);
+}
+syncTechnicalQualification();
 
 const methods = [...root.querySelectorAll('input[name="paymethod"]')];
 for (const method of methods) {

@@ -17,7 +17,7 @@ it('validates each page independently and keeps the review declaration requireme
 });
 
 it('maps indexed evidence and review issues to the field page', () => {
-  expect(stepForField('technical.licences.1.supervisor')).toBe('requirements');
+  expect(stepForField('technical.speciality')).toBe('requirements');
   expect(stepForField('personal.address.cityOther')).toBe('personal');
   expect(stepForField('testCenter')).toBe('posts');
   expect(stepForField('documents.experience')).toBe('documents');

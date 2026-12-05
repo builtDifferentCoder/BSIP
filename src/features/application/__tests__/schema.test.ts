@@ -6,7 +6,7 @@ import { draftSchema } from '../schema/draft';
 import { deriveApplicationTotals, normalizeForPosts } from '../schema/normalize';
 import { receiptSchema } from '../schema/receipt';
 import { submitSchema } from '../schema/submit';
-import { applicationFixture, config, fileRef, licenceFixture } from './fixtures';
+import { applicationFixture, config, fileRef, technicalFixture } from './fixtures';
 
 const draft = draftSchema(config);
 const submit = submitSchema(config);
@@ -39,48 +39,35 @@ describe('draft and submission payloads', () => {
     expect(draft.safeParse({ personal: { address: { province: 'Punjab', district: 'Other' } } }).success).toBe(true);
   });
 
-  it('accepts B1 and B2 evidence together and validates each indexed block', () => {
-    const values = { ...applicationFixture(), posts: ['tech-supt', 'tech-sup-fdr', 'tech-asst-oproom'] };
-    const b1 = licenceFixture('B1');
-    const b2 = licenceFixture('B2');
-    expect(submit.parse({ ...values, technical: { licences: [b1, b2] } }).technical?.none).toBe(false);
-    for (const [technical, path] of [
-      [{ licences: [b1], none: true }, ['technical', 'none']],
-      [{ licences: [b1, b1] }, ['technical', 'licences', 1, 'category']],
-      [{ licences: [b1, { ...b2, supervisor: undefined }] }, ['technical', 'licences', 1, 'supervisor']],
-      [{ licences: [b1, { ...b2, to: '2020-01-01' }] }, ['technical', 'licences', 1, 'to']],
-      [{ licences: [b1, licenceFixture('ATC')] }, ['technical', 'licences', 1, 'category']],
-    ] as const) {
-      expect(submit.safeParse({ ...values, technical }).error?.issues.map((issue) => issue.path)).toContainEqual(path);
-    }
-  });
-
-  it('requires active certificates, an approved test center, and the declaration', () => {
+  it('accepts one supported technical qualification and validates its conditional fields', () => {
     const values = applicationFixture();
-    const result = submit.safeParse({ ...values, technical: { licences: [{ ...licenceFixture(), certificate: undefined }] } });
-    expect(result.error?.issues).toContainEqual(expect.objectContaining({
-      path: ['technical', 'licences', 0, 'certificate'], message: 'Technical qualification certificate (Step 3)',
-    }));
-    expect(submit.safeParse({ ...applicationFixture('driver'), technical: { licences: [licenceFixture()] } }).success).toBe(false);
-    expect(submit.safeParse({
-      ...values, technical: { none: true },
-    }).success).toBe(true);
+    for (const [technical, path] of [
+      [{ qualification: ['B1'] }, 'qualification'],
+      [{ qualification: 'Equivalent' }, 'qualification'],
+      [{ qualification: 'ATC' }, 'qualification'],
+      [{ qualification: 'B1' }, 'certificate'],
+      [{ ...technicalFixture('Equivalent/Military'), speciality: undefined }, 'speciality'],
+    ] as const) {
+      for (const schema of [draft, submit]) {
+        expect(schema.safeParse({ ...values, technical }).error?.issues).toContainEqual(expect.objectContaining({
+          path: ['technical', path],
+        }));
+      }
+    }
+    expect(submit.safeParse({ ...values, technical: technicalFixture('Others') }).success).toBe(true);
+    expect(submit.safeParse({ ...values, technical: { qualification: 'None' } }).success).toBe(true);
+    expect(submit.safeParse({ ...values, technical: undefined }).error?.issues[0]?.path).toEqual(['technical', 'qualification']);
     expect(submit.safeParse({ ...values, testCenter: undefined, declarationAccepted: false }).error?.issues
       .map((issue) => issue.path)).toEqual([['testCenter'], ['declarationAccepted']]);
     expect(submit.safeParse({ ...values, academics: [...values.academics ?? [], { level: 'Other', obtained: 1, total: 2 }] })
       .error?.issues[0]?.path).toEqual(['academics', 1, 'levelOther']);
   });
 
-  it('checks conditional fields and the approved date rules', () => {
+  it('drops stale speciality and certificate from a None draft', () => {
     const values = applicationFixture();
-    const personal = { ...values.personal, address: { ...values.personal?.address, district: 'Other' } };
-    const result = submit.safeParse({ ...values, personal, technical: { licences: [{ ...licenceFixture(), supervisor: undefined }] } });
-    expect(result.error?.issues.map((issue) => issue.path)).toEqual([
-      ['personal', 'address', 'districtOther'], ['technical', 'licences', 0, 'supervisor'],
-    ]);
-    for (const changed of [{ from: '2026-05-02' }, { to: '2023-01-01' }]) {
-      expect(draft.safeParse({ ...values, technical: { licences: [{ ...licenceFixture(), ...changed }] } }).success).toBe(false);
-    }
+    const technical = { ...technicalFixture('Others'), qualification: 'None' as const };
+    const normalized = normalizeForPosts(draft.parse({ ...values, technical }));
+    expect(normalized.technical).toEqual({ qualification: 'None', trainingInstitute: 'Demo Institute' });
   });
 
   it('checks upload metadata, configured types and size', () => {
@@ -125,12 +112,11 @@ describe('normalization', () => {
   it('drops hidden specified fields and dependant technical evidence', () => {
     const values = applicationFixture();
     values.technical = {
-      none: true,
       pcaa: { holder: false, number: 'hidden', valid: true, photo: fileRef() },
     };
     values.relevantQualificationOther = 'hidden';
     values.personal = { ...values.personal, address: { ...values.personal?.address, districtOther: 'hidden' } };
-    expect(normalizeForPosts(values)).toMatchObject({ technical: { none: true, pcaa: { holder: false } } });
+    expect(normalizeForPosts(values)).toMatchObject({ technical: { pcaa: { holder: false } } });
     expect(normalizeForPosts(values).technical).not.toHaveProperty('certificate');
     expect(normalizeForPosts(values)).not.toHaveProperty('relevantQualificationOther');
     expect(normalizeForPosts(values).personal?.address).not.toHaveProperty('districtOther');

@@ -1,6 +1,6 @@
 import type { ApplicationConfig } from '../config';
 import { ageParts } from '../logic/age';
-import { officeRowsFor, otherQualificationValue, totalFee, visibleBlocks } from '../logic/derive';
+import { needsLicenceSpeciality, officeRowsFor, otherQualificationValue, totalFee, visibleBlocks } from '../logic/derive';
 import { totalExperience, totalInvestigationExperience, totalTechnicalExperience, yearsFromRange } from '../logic/experience';
 import type { DraftValues } from './draft';
 
@@ -18,9 +18,8 @@ export function withoutInactivePostFields(values: DraftValues, preserveOfficeSlo
     delete normalized.additionalInformation;
   } else if (normalized.technical) {
     const technical = normalized.technical;
-    for (const licence of technical.licences ?? []) {
-      if (licence.category !== 'Equivalent' && licence.category !== 'Others') delete licence.speciality;
-    }
+    if (!needsLicenceSpeciality(technical.qualification)) delete technical.speciality;
+    if (technical.qualification === 'None') delete technical.certificate;
     if (!technical.pcaa?.holder) {
       if (technical.pcaa) technical.pcaa = { holder: technical.pcaa.holder };
     } else if (!technical.pcaa.valid) {

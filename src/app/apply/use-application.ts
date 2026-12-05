@@ -9,7 +9,7 @@ import { ApplicationRequestError, requestJson, type ApplicationView, type FormFi
 import type { ApplicationConfig } from '@/features/application/config';
 import { isLockedPath, valueAtPath } from '@/features/application/locked-fields';
 import type { PostKey } from '@/features/application/data/posts';
-import { licenceCategoriesFor, qualificationOptionsFor } from '@/features/application/logic/derive';
+import { qualificationOptionsFor } from '@/features/application/logic/derive';
 import { checkEligibility, type EligibilityResult } from '@/features/application/logic/eligibility';
 import { editableValues, restoreEditable, submittedPatch } from '@/features/application/local-backup/editable';
 import { prepareOfflinePage } from '@/features/application/local-backup/offline';
@@ -19,10 +19,12 @@ import {
 } from '@/features/application/local-backup/storage';
 import { draftSchema, type DraftValues } from '@/features/application/schema/draft';
 import {
-  isActiveApplicationFile, isApplicationFilePath, isMultipleApplicationFile as multiple, type ApplicationFilePath,
+  isActiveApplicationFile, isApplicationFilePath, isMultipleApplicationFile as multiple, legacyLicenceCertificateIndex,
+  type ApplicationFilePath,
 } from '@/features/application/schema/file-fields';
 import { fileRefShape, type FileRef } from '@/features/application/schema/file-ref';
 import { withoutInactivePostFields } from '@/features/application/schema/normalize';
+import { recoverDraftLicences, recoveredLicenceFilePath } from '@/features/application/schema/licence-drafts';
 import { pageSchemas } from '@/features/application/schema/pages';
 import { editableSteps, stepForField, type ApplicationStep, type EditableStep } from '@/features/application/steps';
 import { submitSchema } from '@/features/application/schema/submit';
@@ -32,7 +34,6 @@ import { prepareDocument } from '@/features/uploads/compress';
 import { publicEnv } from '@/lib/env';
 
 type UploadPath = ApplicationFilePath;
-type LicenceRows = NonNullable<NonNullable<DraftValues['technical']>['licences']>;
 type FileStatus = { text: string; error?: boolean };
 const blank: ApplicationView = { application: null };
 
@@ -192,7 +193,8 @@ export function useApplication(userId: string, config: ApplicationConfig) {
     activeVersion.current = next.application?.version ?? null;
     submittedRef.current = next.application?.status === 'submitted';
     setView(next);
-    reset(next.application?.data ?? {});
+    const data = next.application?.data ?? {};
+    reset(data);
   }, [reset]);
 
   useEffect(() => {
@@ -215,8 +217,8 @@ export function useApplication(userId: string, config: ApplicationConfig) {
       if (blobs.status === 'rejected') setMessage('Could not open file backups on this device.');
       const saved = server.current.application;
       const savedAt = saved?.lastSavedAt ? Date.parse(saved.lastSavedAt) : 0;
-      const localFiles = Object.fromEntries(Object.entries(blobs.status === 'fulfilled' ? blobs.value : {})
-        .filter(([path, files]) => isApplicationFilePath(path) && files.length &&
+      let localFiles = Object.fromEntries(Object.entries(blobs.status === 'fulfilled' ? blobs.value : {})
+        .filter(([path, files]) => (isApplicationFilePath(path) || legacyLicenceCertificateIndex(path) !== undefined) && files.length &&
           (!(submittedRef.current || backup?.submitted) || !isLockedPath(path))));
       if (backup && backup.updatedAt > savedAt && (!submittedRef.current || backup.submitted)) {
         activeVersion.current = backup.serverVersion;
@@ -224,8 +226,26 @@ export function useApplication(userId: string, config: ApplicationConfig) {
           submittedRef.current = true;
           setView({ application: { data: {}, status: 'submitted', version: backup.serverVersion ?? 0, lastSavedAt: null } });
         }
-        const restoredValues = submittedRef.current ? restoreEditable(saved?.data ?? {}, backup.values) : backup.values;
-        reset(restoredValues);
+        if (submittedRef.current) {
+          reset(restoreEditable(saved?.data ?? {}, backup.values));
+        } else {
+          const recovered = recoverDraftLicences(backup.values);
+          const remapped: PendingFiles = {};
+          const changed = new Set<string>();
+          for (const [path, files] of Object.entries(localFiles)) {
+            const destination = recoveredLicenceFilePath(path, recovered);
+            if (destination && isApplicationFilePath(destination)) remapped[destination] = files;
+            if (destination !== path) {
+              changed.add(path);
+              if (destination && isApplicationFilePath(destination)) changed.add(destination);
+            }
+          }
+          localFiles = remapped;
+          const rewritten = await Promise.allSettled([...changed].map((path) => writeFiles(userId, path, remapped[path] ?? [])));
+          if (controller.signal.aborted || stopped.current) return;
+          if (rewritten.some((result) => result.status === 'rejected')) setMessage('Could not update file backups on this device.');
+          reset(recovered.data);
+        }
         lastBackup.current = snapshotKey(backup.values);
         lastWrittenAt.current = backup.updatedAt;
         setRestored(true);
@@ -396,77 +416,27 @@ export function useApplication(userId: string, config: ApplicationConfig) {
     setPending(next);
   }
 
-  async function changeLicences(next: LicenceRows, none: boolean, confirmRemoval = true) {
-    const previous = getValues('technical.licences') ?? [];
-    const pathAt = (index: number): UploadPath => `technical.licences.${index}.certificate`;
-    const moved = previous.flatMap(({ category }, index) => {
-      const destination = next.findIndex((licence) => licence.category === category);
-      return destination === index ? [] : [{ index, destination, path: pathAt(index) }];
-    });
-    const losesData = moved.some(({ index, destination, path }) => destination === -1 &&
-      (Object.entries(previous[index]).some(([key, value]) => key !== 'category' && !!value) ||
-        fileState.current[path]?.length || prepareTasks.current.has(path)));
-    if (confirmRemoval && losesData && !window.confirm('Remove the selected licence and its training details?')) return false;
-
-    if (moved.length) {
-      setBusy(true);
-      try {
-        await Promise.allSettled(moved.map(({ path }) => prepareTasks.current.get(path)));
-        const transfers = moved.flatMap(({ destination, path }) => {
-          const files = fileState.current[path];
-          const refs = uploads.current[path];
-          return destination >= 0 && files?.length ? [{ path: pathAt(destination), files, refs }] : [];
-        });
-        clearPendingFiles(moved.map(({ path }) => path));
-        for (const { path, files, refs } of transfers) {
-          fileState.current = { ...fileState.current, [path]: files };
-          if (refs) uploads.current[path] = refs;
-          hasUnbackedFiles.current.add(path);
-          const writing = (fileWrites.current.get(path) ?? Promise.resolve()).catch(() => {})
-            .then(() => writeFiles(userId, path, files));
-          fileWrites.current.set(path, writing);
-          void writing.then(() => hasUnbackedFiles.current.delete(path))
-            .catch(() => setMessage('Could not update file backups on this device.'));
-        }
-        setPending(fileState.current);
-      } finally {
-        setBusy(false);
-      }
-    }
-    setValue('technical.licences', next, { shouldDirty: true });
-    setValue('technical.none', none, { shouldDirty: true });
-    clearErrors('technical');
-    invalidate();
-    return true;
-  }
-
-  async function changePosts(next: PostKey[]) {
+  function changePosts(next: PostKey[]) {
+    if (operation.current || submittedRef.current) return;
     const previous = getValues();
-    const offered = licenceCategoriesFor(next);
-    const oldLicences = previous.technical?.licences ?? [];
-    const licences = oldLicences.filter(({ category }) => offered.includes(category));
-    const none = !!previous.technical?.none && offered.includes('None');
-    const nextValues = withoutInactivePostFields({
-      ...previous, posts: next.length ? next : undefined,
-      ...(previous.technical && { technical: { ...previous.technical, licences, none: none || previous.technical.none === false ? none : undefined } }),
-    }, true);
+    const nextValues = withoutInactivePostFields({ ...previous, posts: next.length ? next : undefined }, true);
     const fields = ['technical', 'techExperience', 'atc', 'investigationExperience', 'courses',
       'additionalInformation', 'office', 'driving', 'experience'] as const;
     const removedFiles = [...new Set([...Object.keys(fileState.current), ...prepareTasks.current.keys()])]
-      .filter(isApplicationFilePath).filter((path) => !path.startsWith('technical.licences.') &&
+      .filter(isApplicationFilePath).filter((path) =>
         isActiveApplicationFile(path, previous) && !isActiveApplicationFile(path, nextValues));
     const dropped = fields.some((field) => snapshotKey({ [field]: previous[field] }) !== snapshotKey({ [field]: nextValues[field] }));
-    if ((dropped || removedFiles.length || oldLicences.length !== licences.length) &&
+    if ((dropped || removedFiles.length) &&
       !window.confirm('Changing the selected posts will remove details that no longer apply. Continue?')) return;
-    if (previous.technical) await changeLicences(licences, none, false);
     clearPendingFiles(removedFiles);
     for (const field of fields) {
-      if (field !== 'technical' || !nextValues.technical) setValue(field, nextValues[field], { shouldDirty: true });
+      setValue(field, nextValues[field], { shouldDirty: true });
     }
     if (previous.relevantQualification && !qualificationOptionsFor(next).some(({ value }) => value === previous.relevantQualification)) {
       setValue('relevantQualification', undefined, { shouldDirty: true });
       setValue('relevantQualificationOther', undefined, { shouldDirty: true });
     }
+    clearErrors('technical');
     setValue('posts', nextValues.posts, { shouldDirty: true, shouldValidate: true });
     invalidate();
   }
@@ -698,7 +668,7 @@ export function useApplication(userId: string, config: ApplicationConfig) {
 
   return {
     form, values, ready, busy, submitted, expired, restored, error, conflict, eligibility, pending, statuses, dialog,
-    dialogError, dialogBusy, status, invalidate, pick, clearPendingFiles, changeLicences, changePosts, check, closeDialog, logOutFromDialog,
+    dialogError, dialogBusy, status, invalidate, pick, clearPendingFiles, changePosts, check, closeDialog, logOutFromDialog,
     save: (version?: number | null) => void persist('save', version).catch((cause: Error) => setMessage(cause.message)),
     submit: () => void persist('submit').catch((cause: Error) => setMessage(cause.message)),
     discardLocal, firstIncomplete, saveAndContinue, flush, reviewValues, fieldAttention,

@@ -1,55 +1,38 @@
 import { FieldMessage, FileField, Locked, Required, useField } from '@/app/apply/application-fields';
 import type { ApplicationUI } from '@/app/apply/application-form';
-import { licenceCategoriesFor } from '../../logic/derive';
-import { CheckLine, PostInput, setPostField } from './fields';
+import { needsLicenceSpeciality, selectedLicenceCategories, technicalQualifications } from '../../logic/derive';
+import { CheckLine, PostInput, PostRadio, setPostField } from './fields';
 
 const pcaaFiles = ['technical.pcaa.photo', 'technical.pcaa.validUptoPhoto'] as const;
 
-export function TechnicalQualification({ app, today }: { app: ApplicationUI; today: string }) {
+export function TechnicalQualification({ app }: { app: ApplicationUI }) {
   const technical = app.values.technical;
-  const choices = licenceCategoriesFor(app.values.posts ?? []);
-  const licences = technical?.licences ?? [];
-  const { disabled, locked, message } = useField({ app, path: 'technical.licences' });
-  const noneMessage = useField({ app, path: 'technical.none' }).message;
+  const categories = selectedLicenceCategories(app.values.posts ?? []);
+  const { locked, message } = useField({ app, path: 'technical.qualification' });
   return <div>
     <h3>Technical Qualification <Required /></h3>
-    <p className="hint">Tick every licence category you hold. For each one, fill in its training details below.</p>
-    <div className="radioline" role="group" aria-label="Technical Qualification">
-      {choices.map((category, index) => {
-        const checked = category === 'None' ? !!technical?.none : licences.some((licence) => licence.category === category);
-        return <label key={category}>
-          <input type="checkbox" id={category === 'None' ? 'technical.none' : index === 0 ? 'technical.licences' : undefined}
-            checked={checked} disabled={disabled} onChange={(event) => {
-              const selected = event.currentTarget.checked;
-              if (category === 'None') void app.changeLicences([], selected);
-              else {
-                const current = app.form.getValues('technical.licences') ?? [];
-                void app.changeLicences(selected ? [...current, { category }] : current.filter((licence) => licence.category !== category), false);
-              }
-            }} />
-          {' '}{category === 'ATC' ? 'ATC Course Qualified' : category}
-        </label>;
-      })}
+    <p className="hint">Your selected technical post(s) require: {categories.join(' / ')}.</p>
+    <div className="radioline" role="radiogroup" aria-label="Technical Qualification" aria-required="true">
+      {technicalQualifications.map((choice, index) => <label key={choice}>
+        <PostRadio app={app} path="technical.qualification" label={choice} choice={choice} first={index === 0} beforeChange={() => {
+          if (!needsLicenceSpeciality(choice)) setPostField(app, 'technical.speciality', undefined);
+          if (choice === 'None') {
+            setPostField(app, 'technical.certificate', undefined);
+            app.clearPendingFiles(['technical.certificate']);
+          }
+        }} /> {choice}
+      </label>)}
     </div>
     {locked && <Locked />}
-    <FieldMessage path="technical.licences" message={message} />
-    <FieldMessage path="technical.none" message={noneMessage} />
+    <FieldMessage path="technical.qualification" message={message} />
+    {needsLicenceSpeciality(technical?.qualification) &&
+      <PostInput app={app} path="technical.speciality" label="Please specify (speciality in aircraft maintenance)"
+        placeholder="e.g. Airframe / Avionics speciality" required />}
     <p className="muted">If you select <b>None</b>, your application will still be accepted — but you will be automatically rejected for the examination test.</p>
-    {licences.map((licence, index) => {
-      const path = `technical.licences.${index}` as const;
-      return <div className="orgblock" key={licence.category}>
-        <h4 id={path + '.category'} tabIndex={-1}>{licence.category} — training details</h4>
-        <PostInput app={app} path={`${path}.institute`} label="Name of training institute" maxLength={120} required />
-        <PostInput app={app} path={`${path}.supervisor`} label="Name of supervisor" maxLength={80} required />
-        <FileField app={app} path={`${path}.certificate`} label="Technical qualification certificate" required />
-        <div className="row2">
-          <PostInput app={app} path={`${path}.from`} label="From" type="date" max={licence.to || today} required />
-          <PostInput app={app} path={`${path}.to`} label="To" type="date" min={licence.from || undefined} max={today} required />
-        </div>
-        {(licence.category === 'Equivalent' || licence.category === 'Others') &&
-          <PostInput app={app} path={`${path}.speciality`} label="Please specify (speciality in aircraft maintenance)" required />}
-      </div>;
-    })}
+    <PostInput app={app} path="technical.trainingInstitute" label="Training institute"
+      placeholder="Name of the training institute" maxLength={120} />
+    {technical?.qualification !== 'None' &&
+      <FileField app={app} path="technical.certificate" label="Technical qualification certificate" required />}
     <h3>PCAA Licence</h3>
     <CheckLine app={app} path="technical.pcaa.holder" label="I am a PCAA licence holder." afterChange={(checked) => {
       if (!checked) {

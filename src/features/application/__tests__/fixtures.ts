@@ -1,5 +1,5 @@
 import type { ApplicationConfig } from '../config';
-import type { LicenceCategory } from '../logic/derive';
+import type { TechnicalQualificationChoice } from '../logic/derive';
 import type { PostKey } from '../data/posts';
 import type { DraftValues } from '../schema/draft';
 import type { FileRef } from '../schema/file-ref';
@@ -16,10 +16,11 @@ export function fileRef(name = 'certificate', format: FileRef['format'] = 'jpg')
   };
 }
 
-export function licenceFixture(category: LicenceCategory = 'B1') {
-  return { category, institute: 'Demo Institute', supervisor: 'Demo Supervisor',
-    from: '2024-01-01', to: '2025-03-05', certificate: fileRef('training-' + category),
-    ...((category === 'Equivalent' || category === 'Others') && { speciality: 'Airframe' }),
+export function technicalFixture(qualification: TechnicalQualificationChoice = 'B1') {
+  return {
+    qualification, trainingInstitute: 'Demo Institute',
+    ...(qualification === 'None' ? {} : { certificate: fileRef('training-' + qualification.replace('/', '-')) }),
+    ...(qualification === 'Equivalent/Military' || qualification === 'Others' ? { speciality: 'Airframe' } : {}),
   };
 }
 
@@ -42,7 +43,7 @@ export function applicationFixture(scenario: Fixture = 'tech'): DraftValues {
     relevantQualification: tech || scenario === 'udc-it' ? 'Bachelor' : 'Primary',
     academics: [{ institute: 'Example Board', obtained: 60, total: 100 }],
     ...(tech && {
-      technical: { licences: [licenceFixture()] },
+      technical: technicalFixture(),
       techExperience: { orgs: [{ name: 'Demo Organisation', certificate: fileRef('work') }] },
     }),
     ...(driver && {

@@ -2,12 +2,12 @@
 
 | Question for NTAS/BASIP | Current sample behaviour | Implementation default until confirmed |
 |---|---|---|
+| Client to confirm whether an ATC option is needed | The sample offers ATC where applicable. | Any option except None satisfies an ATC post. |
 | Is a separate application required per post? | Term 7 says to use separate applications. Term 19 and the checkboxes allow one submission with a per-post fee. | Support one application covering all ticked posts. Keep both terms verbatim. |
 | Which education options qualify for Assistant (BPS-15)? | The advertised requirement is a 2nd-class Bachelor's. Both Intermediate options pass the option-membership check. | Preserve the options and check. Flag the mismatch for an explicit catalogue change. |
 | Must Staff Car Driver hold both LTV and HTV? | Term 9 says both. Any of LTV, HTV or both passes if both sides are attached. | Preserve the three valid choices and require both sides. |
 | What are the closing date and age range per post? | Closing date is unset, so age uses today. The sample warns outside 18–25 for every post. | Use the configured closing date or today, and an inclusive configurable 18–25 default. Keep this advisory. |
 | Which experience thresholds govern technical, medical and HF posts? | The catalogue gives years and alternatives. The check requires a named technical organisation and its certificate, and only a positive simple experience total for medical/HF. | Preserve these checks. Do not enforce the advertised year thresholds or invent a way to classify the medical/HF alternative. |
-| Is an ATC licence valid for B1/B2 posts? | Selecting ATC in a mixed technical selection bypasses the category comparison for a B1/B2 post. | Treat B1/B2 as B1 or B2 only. Keep an explicit test for an ATC mismatch on a B1/B2 post. |
 | What evidence must a technical candidate provide after selecting None? | None causes a warning and bypasses training and PCAA checks. Technical organisation checks still run. | Preserve this branch and the examination rejection message. |
 | How should the first qualification row show a specified qualification? | `syncQualLevelLabel()` calls `v()`, which is scoped inside `checkEligibility()`. Selecting Others throws. | Read the current value in scope and show it as text; use “Others — specify” when it is blank. |
 | Does one relevant qualification have to satisfy every selected post? | It checks the single value against every selected post. A specified Others value bypasses option matching, even when a particular selected post does not offer it. | Keep the shared choice and sample bypass until separate per-post evidence is defined. |
