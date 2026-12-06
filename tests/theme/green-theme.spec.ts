@@ -20,6 +20,43 @@ const password = 'ThemeFixture123';
 const candidateName = 'Theme Sample Candidate';
 const voucherNo = 'THEME-SAMPLE-000001';
 
+test('keeps the shared header readable at phone and desktop widths', async ({ page }) => {
+  for (const width of [320, 390, 640, 1280]) {
+    await page.setViewportSize({ width, height: 900 });
+    for (const path of ['/', '/login', '/admin/login']) {
+      await page.goto(path);
+      const header = page.getByRole('banner');
+      const title = header.getByRole('heading', { level: 1 });
+      const basip = header.getByRole('img', { name: 'BASIP logo' });
+      const pakistan = header.getByRole('img', { name: 'Government of Pakistan emblem' });
+      const logoHeight = width < 640 ? '40px' : '64px';
+      await expect(title).toBeVisible();
+      await expect(basip).toHaveCSS('height', logoHeight);
+      await expect(pakistan).toHaveCSS('height', logoHeight);
+      await expect(basip).toHaveJSProperty('complete', true);
+      await expect(pakistan).toHaveJSProperty('complete', true);
+      const layout = await title.evaluate((heading) => {
+        const text = heading.parentElement!;
+        const box = text.getBoundingClientRect();
+        const left = text.previousElementSibling!.getBoundingClientRect();
+        const right = text.nextElementSibling!.getBoundingClientRect();
+        return {
+          gapBefore: box.left - left.right,
+          gapAfter: right.left - box.right,
+          width: box.width,
+          textOverflow: text.scrollWidth - text.clientWidth,
+          pageOverflow: document.documentElement.scrollWidth - window.innerWidth,
+        };
+      });
+      expect(layout.gapBefore).toBeGreaterThan(0);
+      expect(layout.gapAfter).toBeCloseTo(layout.gapBefore, 1);
+      expect(layout.width).toBeGreaterThan(135);
+      expect(layout.textOverflow).toBeLessThanOrEqual(1);
+      expect(layout.pageOverflow).toBeLessThanOrEqual(1);
+    }
+  }
+});
+
 test('captures the green theme and checks contrast across the candidate and admin portal', async ({ page, baseURL }, info) => {
   test.setTimeout(240_000);
   const suffix = randomUUID();

@@ -95,6 +95,7 @@ Charts and badges share grey (#C9CFCA) for Not submitted, gold (#F5BA14) for Pen
 ## Shared pages
 
 - Render the reference header and 760px wrap on the home, application, style guide and account pages. Use configured recruitment details and footer copy. Display the yellow notice under the header when `NEXT_PUBLIC_NOTICE_TEXT` has content. The notice is rendered as text. Use `NEXT_PUBLIC_NOTICE_TITLE` for the optional bold opening.
+- The shared header reserves equal columns for the two logos. The logos are 40px tall below 640px and 64px tall on wider screens. The centered title and contact details wrap within the space between them.
 - The home page puts its recruitment facts and account actions in a reference card. The style guide uses reference cards to demonstrate native controls, buttons, requirement and result boxes, tables, payment and success.
 - Reserve the browser’s native scrollbar gutter so short pages share the long reference form’s centered content alignment. Navigation links styled as buttons use the native button’s Arial text face and centered label.
 - The application renders five numbered cards on separate routes. Use a muted progress row, bold green and gold underline for the current step, and tick marks for completed steps. Review groups use the sample's requirement boxes.
