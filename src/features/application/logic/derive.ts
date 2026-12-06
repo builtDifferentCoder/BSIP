@@ -72,6 +72,35 @@ export function officeRowsFor(selected: readonly PostKey[]) {
   return visible.office ? [...officeBase, ...(visible.it ? officeIT : []), ...officeOther] : [];
 }
 
-export function totalFee(selected: readonly PostKey[], feePerPost: number) {
-  return new Set(selected).size * feePerPost;
+export type FeeLine = { key: string; label: string; posts: PostKey[]; amount: number };
+
+/**
+ * Fee rule (client change, 7 Dec 2026): all ticked technical posts of the same licence
+ * category share ONE fee — one for B1, one for B2. A B1/B2 post joins the category the
+ * candidate ticks under it (both → both fees; none yet → its own fee until chosen).
+ * Every other post (ATC, Medical, Human Factor, non-technical) is charged separately.
+ */
+export function feeBreakdown(selected: readonly PostKey[], feePerPost: number, streams?: unknown): FeeLine[] {
+  const categories = new Map<'B1' | 'B2', PostKey[]>();
+  const lines: FeeLine[] = [];
+  const ticked = new Set(selected);
+  for (const key of postKeys.filter((post) => ticked.has(post))) {
+    const category = postFor(key).licCat;
+    const shared = category === 'B1' || category === 'B2' ? [category] :
+      requiresStreams(key) ? streamsFor(key, streams) : [];
+    if (!shared.length) {
+      lines.push({ key: 'post:' + key, label: postFor(key).label, posts: [key], amount: feePerPost });
+      continue;
+    }
+    for (const stream of shared) categories.set(stream, [...(categories.get(stream) ?? []), key]);
+  }
+  const shared = (['B1', 'B2'] as const).flatMap((category) => {
+    const posts = categories.get(category);
+    return posts ? [{ key: 'category:' + category, label: category + ' category posts (one fee)', posts, amount: feePerPost }] : [];
+  });
+  return [...shared, ...lines];
+}
+
+export function totalFee(selected: readonly PostKey[], feePerPost: number, streams?: unknown) {
+  return feeBreakdown(selected, feePerPost, streams).reduce((sum, line) => sum + line.amount, 0);
 }

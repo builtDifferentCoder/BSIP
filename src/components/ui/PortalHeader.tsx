@@ -9,7 +9,10 @@ export function PortalHeader({ session, children }: { session?: ReactNode; child
   return <header>
     <div className="header-strip">
       {session && <div className="header-session">{session}</div>}
-      <div className="gold">{site.agencyName.toUpperCase()}</div>
+      <div className="agency-line">
+        <Image {...site.logos.agency} alt={site.logos.agency.alt} className="agency-logo" sizes="(min-width: 640px) 48px, 36px" priority />
+        <span className="gold">{site.agencyName.toUpperCase()}</span>
+      </div>
     </div>
     <div className="mx-auto grid max-w-[896px] grid-cols-[60px_minmax(0,1fr)_60px] items-center gap-[8px] pt-[4px] min-[640px]:grid-cols-[96px_minmax(0,1fr)_96px]">
       <Image {...site.logos.basip} alt={site.logos.basip.alt} className={logoClass} sizes={logoSizes} />

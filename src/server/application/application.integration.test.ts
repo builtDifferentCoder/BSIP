@@ -235,7 +235,7 @@ it('removes inactive documents after saving the draft and signs only allowed upl
   });
 });
 
-it('extracts the submitted test centre and refreshes the postal location on edit', async () => {
+it('extracts the submitted test centre and lets the candidate change it and the postal location after submission', async () => {
   await isolated(async (tx) => {
     const owner = await createUser(tx);
     const service = createApplicationService(tx, fakeStorage(), config, () => settings);
@@ -247,12 +247,13 @@ it('extracts the submitted test centre and refreshes the postal location on edit
       province: values.personal?.address?.province,
       district: values.personal?.address?.district,
     });
-    await expect(service.updateSubmitted(owner, { values: { testCenter: 'Karachi' } }))
-      .rejects.toMatchObject({ code: 'LOCKED_FIELD' });
+    // The test centre stays editable after submission (client change, 7 Dec 2026).
+    const moved = await service.updateSubmitted(owner, { values: { testCenter: 'karachi' } });
+    expect(moved.application).toMatchObject({ testCentre: 'karachi' });
     const updated = await service.updateSubmitted(owner, {
       values: { personal: { address: { district: 'Other', districtOther: 'New district' } } },
     });
-    expect(updated.application).toMatchObject({ testCentre: values.testCenter, district: 'New district' });
+    expect(updated.application).toMatchObject({ testCentre: 'karachi', district: 'New district' });
   });
 });
 

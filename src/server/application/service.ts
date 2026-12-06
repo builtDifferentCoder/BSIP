@@ -10,6 +10,7 @@ import { draftSchema, type DraftValues } from '@/features/application/schema/dra
 import { deriveApplicationTotals, normalizeForPosts } from '@/features/application/schema/normalize';
 import { recoverDraftLicences, recoveredLicenceFilePath } from '@/features/application/schema/licence-drafts';
 import { submitSchema } from '@/features/application/schema/submit';
+import { testCenters } from '@/features/application/test-centers';
 import * as cloudinary from '../cloudinary';
 import { RouteError } from '../auth/errors';
 import type { Database, Transaction } from '../db/connection';
@@ -126,7 +127,10 @@ export function createApplicationService(
   function parse(values: Record<string, unknown>, complete: boolean, submitted?: Application) {
     const schema = submitted ? submitSchema(config, { testCentre: savedTestCentre(submitted.data),
       legacyQualification: records(submitted.data.technical).qualification === 'B1/B2' }) : complete ? submit : draft;
-    const result = schema.safeParse(withoutClientFees(values));
+    const input: Record<string, unknown> = { ...withoutClientFees(values) };
+    // Drafts may still hold a test centre that is no longer offered; drop it so the candidate picks again.
+    if (!submitted && typeof input.testCenter === 'string' && !testCenters.includes(input.testCenter)) delete input.testCenter;
+    const result = schema.safeParse(input);
     if (!result.success) throw invalidFields(result.error.issues);
     const missingContact = (['mobile', 'email'] as const).filter((key) => !result.data.personal?.[key]);
     if (missingContact.length) throw invalidFields(missingContact.map((key) => ({

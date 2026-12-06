@@ -1,4 +1,5 @@
 import type { EligibilityConfig } from '../config';
+import { isDomicile } from '../data/domiciles';
 import { requiresStreams, streamRequiredMessage, streamsFor } from '../data/post-streams';
 import { emailSchema } from '../schema/auth';
 import { postFor, postKeys, type PostKey } from '../data/posts';
@@ -49,7 +50,8 @@ function checkPersonal(personal: DraftValues['personal'], config: EligibilityCon
   if (address?.district === 'Other') {
     checks.require(address.districtOther, 'personal.address.districtOther', 'Please specify your district (Step 1 — Other)');
   }
-  checks.require(personal?.domicile, 'personal.domicile', 'Domicile');
+  checks.require(isDomicile(personal?.domicile) ? personal?.domicile : '', 'personal.domicile',
+    personal?.domicile ? 'Domicile — choose your domicile from the list' : 'Domicile');
   checks.require(address?.province, 'personal.address.province', 'Province');
   checks.require(personal?.gender, 'personal.gender', 'Gender');
 

@@ -85,6 +85,13 @@
       "when": 1796407787651,
       "tag": "0011_lock_technical_qualification_certificate",
       "breakpoints": true
+    },
+    {
+      "idx": 12,
+      "version": "7",
+      "when": 1796407787652,
+      "tag": "0012_editable_test_centre",
+      "breakpoints": true
     }
   ]
 }

@@ -18,6 +18,7 @@ export const site = {
   organisation: publicEnv.NEXT_PUBLIC_CLIENT_ORG_NAME,
   organisationShort: publicEnv.NEXT_PUBLIC_CLIENT_ORG_SHORT,
   logos: {
+    agency: { src: '/logos/ntas-logo.webp', width: 192, height: 192, alt: 'NTAS logo' },
     basip: { src: '/logos/basip-logo.webp', width: 240, height: 160, alt: 'BASIP logo' },
     pakistan: { src: '/logos/pakistan-emblem.webp', width: 107, height: 160, alt: 'Government of Pakistan emblem' },
   },

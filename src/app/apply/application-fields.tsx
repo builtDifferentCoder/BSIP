@@ -1,6 +1,6 @@
 'use client';
 
-import { Fragment, type CSSProperties, type InputHTMLAttributes, type ReactNode } from 'react';
+import { Fragment, useEffect, type CSSProperties, type InputHTMLAttributes, type ReactNode } from 'react';
 import { useController, type FieldPath } from 'react-hook-form';
 import { FieldMessage, FileField as UploadField, Required } from '@/components/ui/FileField';
 import { formatMoney, site } from '@/config/site';
@@ -8,16 +8,17 @@ import type { ApplicationConfig } from '@/features/application/config';
 import { cities } from '@/features/application/data/cities';
 import { composePermanentAddress } from '@/features/application/logic/address';
 import { districts, provinces } from '@/features/application/data/districts';
+import { domicileGroups, isDomicile } from '@/features/application/data/domiciles';
 import { licenceStreams, postLabel, requiresStreams, streamsFor } from '@/features/application/data/post-streams';
 import { isMultipleApplicationFile } from '@/features/application/schema/file-fields';
 import { postFor, postKeys, type PostKey } from '@/features/application/data/posts';
 import { isLockedPath, valueAtPath } from '@/features/application/locked-fields';
 import { ageParts, ageText } from '@/features/application/logic/age';
-import { totalFee } from '@/features/application/logic/derive';
+import { feeBreakdown, totalFee } from '@/features/application/logic/derive';
 import { formatCnic } from '@/features/application/schema/cnic';
 import type { DraftValues } from '@/features/application/schema/draft';
 import type { FileRef } from '@/features/application/schema/file-ref';
-import { testCentreGroups, testCentreLabel } from '@/features/application/test-centers';
+import { testCentreGroups, testCentreLabel, testCenters } from '@/features/application/test-centers';
 import type { ApplicationUI } from './application-form';
 
 type Path = FieldPath<DraftValues>;
@@ -62,7 +63,7 @@ function InputField({ app, path, label, required, ...input }: Label &
 
 function SelectField({ app, path, label, required, choices, placeholder = '— Select —', unavailable, onChange, groups }: Label & {
   choices: readonly (string | { value: string; label: string })[];
-  groups?: typeof testCentreGroups;
+  groups?: readonly { province: string; choices: readonly { id: string; label: string }[] }[];
   placeholder?: string; unavailable?: boolean; onChange?: () => void;
 }) {
   const { locked, message, disabled } = useField({ app, path });
@@ -159,7 +160,7 @@ export function PersonalCard({ app, accountCnic, config }: { app: ApplicationUI;
         {address?.district === 'Other' && <InputField app={app} path="personal.address.districtOther"
           label="Please specify your district" placeholder="Write your district name" required />}
       </div>
-      <InputField app={app} path="personal.domicile" label="Domicile" required />
+      <DomicileField app={app} />
     </div>
     <label className="checkline">
       <input type="checkbox" id="personal.address.sameAsPermanent" checked={!!address?.sameAsPermanent}
@@ -200,6 +201,7 @@ export function PostsCard({ app, feePerPost }: { app: ApplicationUI; feePerPost:
             onChange={(event) => toggle(key, event.currentTarget.checked)} />
           <label htmlFor={key === postKeys[0] ? 'posts' : 'post-' + key}>
             <b>{post.label}</b> — {post.seats} {post.seats > 1 ? 'posts' : 'post'} &nbsp;|&nbsp; Fee: <b>{fee}</b>
+            {post.licCat && post.licCat !== 'ATC' && <> per category</>}
             {' '}&nbsp;|&nbsp; Skill test: {post.skill}
             {post.licCat && !requiresStreams(key) && <> &nbsp;|&nbsp; <b>{post.licCat}</b></>}
           </label>
@@ -227,20 +229,23 @@ export function PostsCard({ app, feePerPost }: { app: ApplicationUI; feePerPost:
   }
 
   return <ApplicationCard step={2} title="Posts Applied For">
-    <p className="hint">Tick one or more posts. The fee is {fee} per post — the total fee below updates automatically as you tick. The rest of the form changes according to the posts you tick.</p>
+    <p className="hint">Tick one or more posts. The fee is {fee} per post, except technical posts of the same licence category: all B1 posts share one fee of {fee}, and all B2 posts share one fee of {fee}. The total fee below updates automatically as you tick. The rest of the form changes according to the posts you tick.</p>
     {group(true)}
     {group(false)}
     {locked && <Locked />}
     <FieldMessage path="posts" message={message} />
-    <div className="notebox"><b>Example:</b> tick any 2 posts and the total fee becomes {formatMoney(2 * feePerPost)}. Tick 3 posts and it is {formatMoney(3 * feePerPost)} — {fee} for every post you tick.</div>
+    <div className="notebox"><b>Example:</b> tick 2 B1 posts and the total fee is {fee} (one B1 fee). Tick a B1 post and a B2 post and it is {formatMoney(2 * feePerPost)}. Every other post (ATC, Medical, Human Factor and non-technical) is {fee} each.</div>
     {!!selected.length && <div className="reqbox">
       <b>Your selected posts ({selected.length}):</b>
       <ul>{selected.map((key) => {
         const post = postFor(key);
-        return <li key={key}><b>{postLabel(key, app.values.postLicenceStreams)}</b> — Fee {fee} &nbsp;|&nbsp; {post.skill} &nbsp;|&nbsp; {post.eduText}
+        return <li key={key}><b>{postLabel(key, app.values.postLicenceStreams)}</b> &nbsp;|&nbsp; {post.skill} &nbsp;|&nbsp; {post.eduText}
           {post.licCat && !requiresStreams(key) && <> &nbsp;|&nbsp; <b>{post.licCat}</b></>}</li>;
       })}</ul>
-      <b>Total fee: {formatMoney(totalFee(selected, feePerPost))}</b> — {fee} per post ticked.
+      <b>Fee:</b>
+      <ul>{feeBreakdown(selected, feePerPost, app.values.postLicenceStreams).map((line) =>
+        <li key={line.key}>{line.posts.length > 1 || line.key.startsWith('category:') ? <>{line.label}: {line.posts.map((key) => postFor(key).label).join('; ')}</> : line.label} — {formatMoney(line.amount)}</li>)}</ul>
+      <b>Total fee: {formatMoney(totalFee(selected, feePerPost, app.values.postLicenceStreams))}</b>
     </div>}
     <TestCentreField app={app} />
   </ApplicationCard>;
@@ -253,8 +258,22 @@ export function DocumentsCard({ app }: { app: ApplicationUI }) {
   </ApplicationCard>;
 }
 
+function DomicileField({ app }: { app: ApplicationUI }) {
+  const saved = app.values.personal?.domicile;
+  // Keep an older free-text domicile visible so saved and submitted forms still show it.
+  const legacy = saved && !isDomicile(saved) ? [{ value: saved, label: saved + ' (previous entry)' }] : [];
+  return <SelectField app={app} path="personal.domicile" label="Domicile" required
+    placeholder="— Select domicile —" groups={domicileGroups} choices={legacy} />;
+}
+
 function TestCentreField({ app }: { app: ApplicationUI }) {
-  const saved = app.submitted ? app.values.testCenter : undefined;
+  const current = app.values.testCenter;
+  const offered = !current || testCenters.includes(current);
+  // A draft holding a centre that is no longer offered is cleared so the candidate chooses again.
+  useEffect(() => {
+    if (!app.submitted && !offered) app.form.setValue('testCenter', '', { shouldDirty: true });
+  }, [app.submitted, offered, app.form]);
+  const saved = app.submitted ? current : undefined;
   const legacy = saved && !testCentreGroups.some(({ choices }) => choices.some(({ id }) => id === saved));
   return <SelectField app={app} path="testCenter" label="Preferred test centre" required
     placeholder="— Select a test centre —" groups={testCentreGroups}

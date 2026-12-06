@@ -64,6 +64,6 @@ export function deriveApplicationTotals(values: DraftValues, config: Application
     technicalExperience: totalTechnicalExperience(normalized.techExperience?.orgs),
     investigationExperience: totalInvestigationExperience(normalized.investigationExperience),
     experience: totalExperience(normalized.experience),
-    feeTotal: totalFee(normalized.posts ?? [], config.feePerPost),
+    feeTotal: totalFee(normalized.posts ?? [], config.feePerPost, normalized.postLicenceStreams),
   };
 }

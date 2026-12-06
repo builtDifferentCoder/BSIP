@@ -81,6 +81,14 @@ body { margin: 0; font-family: var(--sample-font); background: var(--page-bg); c
 header { background: var(--brand-green); color: var(--surface); padding: 18px 14px 14px; text-align: center; }
 header .header-strip { background: var(--brand-green-dark); margin: -18px -14px 0; padding: 18px 14px 0; }
 header .gold { color: var(--brand-gold); font-weight: 700; letter-spacing: 1px; font-size: 13px; }
+header .agency-line { display: flex; align-items: center; justify-content: center; gap: 12px; padding: 4px 0 8px; }
+header .agency-line .gold { font-size: 20px; line-height: 1.25; letter-spacing: 1.5px; }
+header .agency-logo { width: 48px; height: 48px; flex: none; border-radius: 8px; background: var(--surface); padding: 2px; object-fit: contain; }
+@media (max-width: 640px) {
+  header .agency-line { gap: 8px; padding: 2px 0 6px; }
+  header .agency-line .gold { font-size: 15px; letter-spacing: 1px; text-align: left; }
+  header .agency-logo { width: 36px; height: 36px; border-radius: 6px; }
+}
 header h1 { margin: 6px 0 2px; font-size: 21px; }
 header p { margin: 2px 0; font-size: 13px; opacity: .92; }
 .samplebar { background: var(--sample-notice); color: var(--sample-notice-text); text-align: center; font-size: 13px; padding: 8px 10px; border-bottom: 1px solid var(--sample-note-border); }

@@ -1,18 +1,18 @@
 import { describe, expect, it } from 'vitest';
 import { publicEnvSchema } from '@/lib/env';
 import { allTestCentres } from './test-centres';
-import { districts } from './districts';
 
 describe('test centre catalogue', () => {
-  it('has one unique ID per district in Punjab, Sindh and Islamabad', () => {
-    expect(allTestCentres).toHaveLength(districts.Punjab.length + districts.Sindh.length + 1);
+  it('lists the 23 divisional headquarters plus Islamabad with unique IDs', () => {
+    expect(allTestCentres).toHaveLength(24);
     expect(new Set(allTestCentres.map(({ id }) => id)).size).toBe(allTestCentres.length);
-    expect(allTestCentres).toContainEqual({ id: 'ghotki', province: 'Sindh', label: 'Mirpur Mathelo (Ghotki)' });
+    expect(allTestCentres).toContainEqual({ id: 'saidu-sharif-swat', province: 'Khyber Pakhtunkhwa', label: 'Saidu Sharif (Swat)' });
+    expect(allTestCentres).toContainEqual({ id: 'islamabad', province: 'Islamabad (ICT)', label: 'Islamabad' });
+    expect(allTestCentres).toContainEqual({ id: 'nawabshah', province: 'Sindh', label: 'Nawabshah' });
   });
 
-  it('accepts only supported provinces in the environment filter', () => {
-    expect(publicEnvSchema.parse({ NEXT_PUBLIC_TEST_CENTRE_PROVINCES: 'Punjab, Islamabad (ICT)' })
-      .NEXT_PUBLIC_TEST_CENTRE_PROVINCES).toEqual(['Punjab', 'Islamabad (ICT)']);
+  it('defaults to Punjab, Khyber Pakhtunkhwa, Sindh and Islamabad and rejects unknown provinces', () => {
+    expect(publicEnvSchema.parse({}).NEXT_PUBLIC_TEST_CENTRE_PROVINCES).toEqual(['Punjab', 'Khyber Pakhtunkhwa', 'Sindh', 'Islamabad (ICT)']);
     expect(publicEnvSchema.safeParse({ NEXT_PUBLIC_TEST_CENTRE_PROVINCES: 'Balochistan' }).success).toBe(false);
   });
 });

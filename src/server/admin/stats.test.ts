@@ -18,7 +18,7 @@ it('aggregates 40 candidates with zero rows, multi-post submissions and contiguo
       FROM generate_series(1, 40) AS series(n);
 
       INSERT INTO applications (user_id, status, test_centre, province, district, posts, submitted_at, data)
-      SELECT u.id, 'submitted', CASE WHEN n % 2 = 1 THEN 'lahore' ELSE 'karachi-central' END,
+      SELECT u.id, 'submitted', CASE WHEN n % 2 = 1 THEN 'lahore' ELSE 'karachi' END,
         CASE WHEN n % 2 = 1 THEN 'Punjab' ELSE 'Sindh' END,
         CASE WHEN n % 2 = 1 THEN 'Lahore' ELSE 'Karachi' END,
         CASE WHEN n % 2 = 1 THEN ARRAY['driver', 'tech-asst-oproom'] ELSE ARRAY['driver'] END, u.created_at,
@@ -51,12 +51,13 @@ it('aggregates 40 candidates with zero rows, multi-post submissions and contiguo
     expect(result.statuses.map((row) => row.count)).toEqual([10, 10, 9, 10, 1]);
     expect(result.centres).toEqual(expect.arrayContaining([
       expect.objectContaining({ label: 'Lahore', count: 20 }),
-      expect.objectContaining({ label: 'Karachi (Karachi Central)', count: 10 }),
+      expect.objectContaining({ label: 'Karachi', count: 10 }),
       expect.objectContaining({ label: 'Islamabad', count: 0 }),
     ]));
-    expect(result.centres.slice(0, 2).map(({ id }) => id)).toEqual(['lahore', 'karachi-central']);
+    expect(result.centres.slice(0, 2).map(({ id }) => id)).toEqual(['lahore', 'karachi']);
     expect(result.centreProvinces).toEqual([
-      { label: 'Islamabad (ICT)', count: 0 }, { label: 'Punjab', count: 20 }, { label: 'Sindh', count: 10 },
+      { label: 'Islamabad (ICT)', count: 0 }, { label: 'Khyber Pakhtunkhwa', count: 0 },
+      { label: 'Punjab', count: 20 }, { label: 'Sindh', count: 10 },
     ]);
     expect(result.posts).toHaveLength(18);
     expect(result.posts.slice(0, 2)).toMatchObject([{ key: 'driver', count: 30 }, { key: 'tech-asst-oproom', count: 20, streams: { B1: 10, B2: 20 } }]);

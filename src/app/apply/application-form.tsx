@@ -83,7 +83,7 @@ export function ApplicationForm({ userId, accountCnic, accountEmail, accountMobi
   const eligible = eligibility?.status === 'eligible' || eligibility?.status === 'eligible_with_warnings';
   const selected = values.posts ?? [];
   const labels = selected.map((post) => postFor(post).label).join('; ');
-  const fee = formatMoney(totalFee(selected, config.feePerPost));
+  const fee = formatMoney(totalFee(selected, config.feePerPost, values.postLicenceStreams));
 
   return <>
     {expired && <div className="result warn" role="alert">

@@ -1,16 +1,18 @@
-import { headquartersCity } from './cities';
-import { districts } from './districts';
+// Test centres: the divisional headquarters cities supplied by the client (7 Dec 2026).
+export const testCentreProvinces = ['Punjab', 'Khyber Pakhtunkhwa', 'Sindh', 'Islamabad (ICT)'] as const;
+type TestCentreProvince = (typeof testCentreProvinces)[number];
 
-export const testCentreProvinces = ['Islamabad (ICT)', 'Punjab', 'Sindh'] as const;
+const divisionCities: Record<TestCentreProvince, readonly string[]> = {
+  Punjab: ['Bahawalpur', 'Dera Ghazi Khan', 'Faisalabad', 'Gujranwala', 'Gujrat', 'Lahore', 'Multan', 'Rawalpindi', 'Sahiwal', 'Sargodha'],
+  'Khyber Pakhtunkhwa': ['Abbottabad', 'Bannu', 'Dera Ismail Khan', 'Kohat', 'Mardan', 'Peshawar', 'Saidu Sharif (Swat)'],
+  Sindh: ['Hyderabad', 'Karachi', 'Larkana', 'Mirpur Khas', 'Nawabshah', 'Sukkur'],
+  'Islamabad (ICT)': ['Islamabad'],
+};
 
 export const allTestCentres = testCentreProvinces.flatMap((province) =>
-  districts[province].map((district) => {
-    const city = headquartersCity(province, district);
-    const name = district === 'Shaheed Benazirabad (Nawabshah)' ? 'Shaheed Benazirabad' : district;
-    return {
-      id: name.toLowerCase().replace(/[^a-z0-9]+/g, '-'),
-      label: city === name ? city : city + ' (' + name + ')',
-      province,
-    };
-  }).sort((a, b) => a.label.localeCompare(b.label, 'en')),
+  divisionCities[province].map((label) => ({
+    id: label.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, ''),
+    label,
+    province,
+  })),
 );

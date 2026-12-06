@@ -2,6 +2,8 @@ import { formatCnic } from '@/features/application/schema/cnic';
 import 'server-only';
 import { formatMoney, site } from '@/config/site';
 import { postLabel } from '@/features/application/data/post-streams';
+import { postFor, type PostKey } from '@/features/application/data/posts';
+import { feeBreakdown } from '@/features/application/logic/derive';
 import { amountInWords } from '@/features/application/logic/amount-in-words';
 import { voucherStatuses } from '@/features/voucher/presentation';
 import type { Voucher } from '../db/schema';
@@ -34,6 +36,19 @@ function field(label: string, value: string | null) {
 type VoucherSnapshot = Pick<Voucher, 'bankSnapshot' | 'amount' | 'voucherNo' | 'status' |
   'issuedAt' | 'dueDate' | 'posts' | 'feePerPost'>;
 
+/** Fee lines grouped by licence category; vouchers issued under the old per-post rule keep per-post lines. */
+function voucherLines(voucher: VoucherSnapshot, streams: unknown) {
+  const lines = feeBreakdown(voucher.posts as PostKey[], voucher.feePerPost, streams);
+  if (lines.reduce((sum, line) => sum + line.amount, 0) !== voucher.amount) {
+    return voucher.posts.map((key) => ({ key, label: postLabel(key as PostKey, streams), fee: formatMoney(voucher.feePerPost) }));
+  }
+  return lines.map((line) => ({
+    key: line.key,
+    label: line.key.startsWith('category:') ? line.label + ': ' + line.posts.map((key) => postFor(key).label).join('; ') : line.label,
+    fee: formatMoney(line.amount),
+  }));
+}
+
 export function buildVoucherView(voucher: VoucherSnapshot, candidate: VoucherCandidate, generatedAt = new Date()) {
   const bank = voucher.bankSnapshot;
   const total = formatMoney(voucher.amount);
@@ -55,7 +70,7 @@ export function buildVoucherView(voucher: VoucherSnapshot, candidate: VoucherCan
       field('Mobile', candidate.mobile),
       field('Application reference', site.applicationPrefix + candidate.id.toUpperCase()),
     ],
-    posts: voucher.posts.map((key) => ({ key, label: postLabel(key, candidate.postLicenceStreams), fee: formatMoney(voucher.feePerPost) })),
+    posts: voucherLines(voucher, candidate.postLicenceStreams),
     total,
     amountInWords: amountInWords(voucher.amount),
     bank: [

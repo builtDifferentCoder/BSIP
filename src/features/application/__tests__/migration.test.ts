@@ -32,14 +32,15 @@ it('migrates old submissions without erasing archived data or inventing training
 });
 
 it('clears ambiguous draft centres, preserves legacy labels and moves unknown cities to Other', () => {
-  const original = { testCenter: 'Karachi', technical: { qualification: 'None' },
+  // Okara is no longer a test centre (divisional centres since 7 Dec 2026).
+  const original = { testCenter: 'Okara', technical: { qualification: 'None' },
     personal: { address: { city: 'Small town', province: 'Sindh', temporaryAddress: 'Keep this' } } };
   const draft = migrateSavedForm(original, false);
   expect(draft.centre).toBeNull();
   expect(draft.data).not.toHaveProperty('testCenter');
   expect(draft.data).toMatchObject({ personal: { address: { city: 'Other', cityOther: 'Small town', temporaryAddress: 'Keep this' } },
     technical: { none: true } });
-  expect(migrateSavedForm(original, true, 'Karachi').data).toMatchObject({ legacy: true, testCenter: 'Karachi' });
+  expect(migrateSavedForm(original, true, 'Okara').data).toMatchObject({ legacy: true, testCenter: 'Okara' });
   expect(migrateSavedForm(draft.data, false).changes).toEqual([]);
 });
 

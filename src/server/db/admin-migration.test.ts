@@ -30,7 +30,9 @@ it('moves legacy staff and retains verifier history while backfilling candidate 
     expect((await db.query('SELECT a.email FROM vouchers v JOIN admins a ON a.id = v.verified_by')).rows)
       .toEqual([{ email: 'legacy@example.invalid' }]);
     expect((await db.query("SELECT to_regtype('user_role') AS legacy_role")).rows).toEqual([{ legacy_role: null }]);
-    await expect(db.query("UPDATE applications SET test_centre = 'Karachi'")).rejects.toMatchObject({ code: '23514' });
+    // The test centre is editable after submission (0012); identity columns stay locked.
+    await expect(db.query("UPDATE applications SET test_centre = 'karachi'")).resolves.toMatchObject({ rowCount: 1 });
+    await expect(db.query("UPDATE applications SET domicile = 'Karachi'")).rejects.toMatchObject({ code: '23514' });
   } finally {
     await db.close();
   }

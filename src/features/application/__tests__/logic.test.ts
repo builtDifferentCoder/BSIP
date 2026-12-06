@@ -3,7 +3,7 @@ import { amountInWords } from '../logic/amount-in-words';
 import { ageParts, ageText } from '../logic/age';
 import {
   groupsFor, selectedLicenceCategories, officeRowsFor, qualificationOptionsFor,
-  totalFee, visibleBlocks,
+  feeBreakdown, totalFee, visibleBlocks,
 } from '../logic/derive';
 import { withAccountContact } from '../logic/account-contact';
 import { checkEligibility } from '../logic/eligibility';
@@ -38,6 +38,25 @@ describe('reference computations', () => {
     expect(totalFee(['udc'], 1500)).toBe(1500);
     expect(totalFee(['udc', 'udc', 'driver'], 1500)).toBe(3000);
     expect(totalFee(['udc', 'driver', 'it-asst'], 1500)).toBe(4500);
+  });
+
+  it('charges one fee per licence category for B1 and B2 technical posts', () => {
+    // Two B1 posts share one fee.
+    expect(totalFee(['tech-supt', 'tech-sup-ops'], 1500)).toBe(1500);
+    // A B1 post and a B2 post are two fees.
+    expect(totalFee(['tech-supt', 'tech-sup-fdr'], 1500)).toBe(3000);
+    // Every B1 and B2 post together: still two fees.
+    expect(totalFee(['tech-supt', 'tech-sup-ops', 'tech-sup-tech', 'tech-asst-wreck', 'tech-asst-tech', 'tech-sup-fdr', 'tech-asst-cvr'], 1500)).toBe(3000);
+    // A B1/B2 post joins the category ticked under it.
+    expect(totalFee(['tech-supt', 'tech-asst-oproom'], 1500, { 'tech-asst-oproom': ['B1'] })).toBe(1500);
+    expect(totalFee(['tech-supt', 'tech-asst-oproom'], 1500, { 'tech-asst-oproom': ['B2'] })).toBe(3000);
+    expect(totalFee(['tech-asst-oproom', 'tech-asst-ops'], 1500, { 'tech-asst-oproom': ['B1', 'B2'], 'tech-asst-ops': ['B2'] })).toBe(3000);
+    // Until a stream is chosen, the B1/B2 post costs one fee on its own.
+    expect(totalFee(['tech-asst-oproom'], 1500)).toBe(1500);
+    // ATC, medical and non-technical posts are charged separately.
+    expect(totalFee(['tech-supt', 'tech-sup-ats', 'tech-asst-ats', 'udc'], 1500)).toBe(6000);
+    expect(feeBreakdown(['udc', 'tech-sup-ops', 'tech-supt'], 1500).map(({ key, posts }) => [key, posts]))
+      .toEqual([['category:B1', ['tech-supt', 'tech-sup-ops']], ['post:udc', ['udc']]]);
   });
 
   it('calculates age with the sample’s day and month borrowing', () => {
