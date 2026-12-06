@@ -30,8 +30,8 @@ export const publicEnvSchema = z.object({
   NEXT_PUBLIC_CLIENT_ORG_NAME: text.transform((name) => name.replace(/(Bureau of Aircraft Safety) and (Investigation)/gi, '$1 $2'))
     .default('Bureau of Aircraft Safety Investigation Pakistan'),
   NEXT_PUBLIC_CLIENT_ORG_SHORT: text.default('BASIP'),
-  NEXT_PUBLIC_QUERIES_PHONE: text.default('+92-305-9889048'),
-  NEXT_PUBLIC_CONTACT_PHONE: text.default('0302-6425344'),
+  NEXT_PUBLIC_QUERIES_PHONE: text.default('0305-9889048'),
+  NEXT_PUBLIC_CONTACT_PHONE: text.default('0305-9889048'),
   NEXT_PUBLIC_CONTACT_WEBSITE: z.httpUrl().transform((url) =>
     /^(?:www\.)?ettapk\.com\.?$/i.test(new URL(url).hostname) ? contactWebsite : url,
   ).default(contactWebsite),
