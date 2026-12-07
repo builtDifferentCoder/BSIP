@@ -1,20 +1,29 @@
+import { isRetiredApplicationFilePath } from './schema/file-fields';
+
 /** Keep the corresponding SQL locks and document paths in sync with these prefixes. */
 export const lockedFieldPaths = [
   'personal.fullName', 'personal.photo', 'personal.fatherName', 'personal.dateOfBirth',
   'personal.cnic', 'personal.gender',
-  'personal.domicile',
+  'personal.domicile', 'personal.religion', 'personal.disability', 'personal.quota',
   'posts', 'postLicenceStreams', 'feePerPost', 'feeTotal', 'relevantQualification', 'relevantQualificationOther', 'academics.0',
-  'technical.qualification', 'technical.speciality', 'technical.trainingInstitute', 'technical.certificate',
-  'technical.licences', 'technical.none', 'technical.pcaa',
-  'driving.licenceType', 'driving.front', 'driving.back',
+  'technical.qualifications', 'technical.qualification', 'technical.speciality', 'technical.trainingInstitute',
+  'technical.licences', 'technical.none', 'technical.pcaa.holder', 'technical.pcaa.number', 'technical.pcaa.valid',
+  'driving.licenceType',
   'declarationAccepted', 'declarationAcceptedAt', 'submittedAt', 'status',
   'voucher.id', 'voucher.voucherNo', 'voucher.applicationId', 'voucher.userId',
   'voucher.amount', 'voucher.feePerPost', 'voucher.posts', 'voucher.bankSnapshot',
   'voucher.issuedAt', 'voucher.dueDate', 'voucher.createdAt', 'voucher.status',
 ] as const;
 
+export const closedCentreMessage = 'Test centre changes are closed after the closing date.';
+
+export function canChangeTestCentre(today: string, closingDate?: string) {
+  return !closingDate || today <= closingDate;
+}
+
 export function isLockedPath(path: string) {
   const normalized = path.replace(/\[(\d+)\]/g, '.$1');
+  if (isRetiredApplicationFilePath(normalized)) return false;
   return lockedFieldPaths.some((prefix) => normalized === prefix || normalized.startsWith(`${prefix}.`));
 }
 

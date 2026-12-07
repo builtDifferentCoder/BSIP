@@ -55,10 +55,10 @@ function Fields({ fields, compact }: { fields: VoucherField[]; compact: boolean 
   </View>;
 }
 
-function PostTable({ posts, half }: { posts: readonly VoucherView['posts'][number][]; half?: boolean }) {
+function PostTable({ posts, half, category }: { category?: boolean; posts: readonly VoucherView['posts'][number][]; half?: boolean }) {
   return <View style={half ? styles.tableHalf : undefined}>
     <View style={[styles.row, styles.tableHead]}>
-      <Text style={styles.post}>{voucherCopy.post}</Text>
+      <Text style={styles.post}>{category ? 'Category' : voucherCopy.post}</Text>
       <Text style={styles.fee}>{voucherCopy.fee}</Text>
     </View>
     {posts.map((post) => <View key={post.key} style={styles.row}>
@@ -84,8 +84,12 @@ function Copy({ view, label }: { view: VoucherView; label: 'CANDIDATE COPY' | 'B
     <Text style={styles.section}>{voucherCopy.candidate}</Text>
     <Fields fields={view.candidate} compact={dense} />
     <Text style={styles.section}>{voucherCopy.posts}</Text>
-    {columns.length === 1 ? <PostTable posts={columns[0]} /> : <View style={styles.tableColumns}>
-      {columns.map((posts, index) => <PostTable key={index} posts={posts} half />)}
+    {view.feeByCategory && <>
+      <Text style={{ fontSize: 6.5 }}>{view.selectedPosts.join('; ')}</Text>
+      <Text style={styles.section}>Fee by category</Text>
+    </>}
+    {columns.length === 1 ? <PostTable posts={columns[0]} category={view.feeByCategory} /> : <View style={styles.tableColumns}>
+      {columns.map((posts, index) => <PostTable key={index} posts={posts} half category={view.feeByCategory} />)}
     </View>}
     <View style={[styles.row, styles.total]}>
       <Text style={styles.post}>{voucherCopy.total}</Text>

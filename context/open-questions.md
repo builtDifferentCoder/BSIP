@@ -47,3 +47,9 @@ Migration 0009 assigned CNICs to three of six candidate accounts. The following 
 | `c9abfbc8-5e96-4911-ba93-13b98e7f15fe` | Draft |
 
 Migration 0010 copied a valid mobile number to five of the six development accounts. A missing legacy mobile number does not block login.
+
+## 8 December client questions
+
+- Did “NDC (ex-FATA)” mean “NMD (Newly Merged Districts, ex-FATA)”?
+- Should the quota list include AJK or ICT?
+- Does term 7's separate application requirement take precedence over the fee section's single application?

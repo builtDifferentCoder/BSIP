@@ -1,14 +1,17 @@
 import 'server-only';
 import { and, desc, eq, inArray, sql } from 'drizzle-orm';
 import type { z } from 'zod';
-import type { ApplicationConfig } from '@/features/application/config';
-import { diffLockedPaths, diffValuePaths, isLockedPath, valueAtPath } from '@/features/application/locked-fields';
+import { documentsPdfPolicy, type ApplicationConfig } from '@/features/application/config';
+import { canChangeTestCentre, closedCentreMessage, diffLockedPaths, diffValuePaths, isLockedPath, valueAtPath } from '@/features/application/locked-fields';
 import { editableValues, restoreEditable } from '@/features/application/local-backup/editable';
 import { checkEligibility } from '@/features/application/logic/eligibility';
 import { withAccountContact, type AccountContact } from '@/features/application/logic/account-contact';
+import { fileRefSchema } from '@/features/application/schema/file-ref';
 import { draftSchema, type DraftValues } from '@/features/application/schema/draft';
 import { deriveApplicationTotals, normalizeForPosts } from '@/features/application/schema/normalize';
-import { recoverDraftLicences, recoveredLicenceFilePath } from '@/features/application/schema/licence-drafts';
+import { isCurrentApplicationFile } from '@/features/application/schema/file-fields';
+import { recoverApplicationDraft } from '@/features/application/schema/draft-recovery';
+import { feeBreakdown } from '@/features/application/logic/fees';
 import { submitSchema } from '@/features/application/schema/submit';
 import { testCenters } from '@/features/application/test-centers';
 import * as cloudinary from '../cloudinary';
@@ -54,7 +57,7 @@ function omitKeys(values: Record<string, unknown>, keys: readonly string[]) {
 }
 
 function editableLegacyInput(values: Record<string, unknown>) {
-  const result = omitKeys(values, ['testCenter', 'declarationAccepted', 'driving', 'relevantQualification', 'relevantQualificationOther', 'technical']);
+  const result = omitKeys(values, ['declarationAccepted', 'driving', 'relevantQualification', 'relevantQualificationOther', 'technical']);
   if (Object.hasOwn(result, 'personal') && result.personal && typeof result.personal === 'object' && !Array.isArray(result.personal)) {
     result.personal = omitKeys(records(result.personal), ['fullName', 'fatherName', 'dateOfBirth', 'cnic', 'gender', 'photo', 'domicile']);
   }
@@ -117,19 +120,23 @@ export function createApplicationService(
   database: Executor, storage: Storage, config: ApplicationConfig,
   getVoucherSettings: () => VoucherSettings,
 ) {
-  const draft = draftSchema(config, undefined, { allowMissingTechnicalCertificate: true });
+  const draft = draftSchema(config);
+  const incompleteDraft = draftSchema(config, undefined, { allowIncompleteTechnical: true });
   const submit = submitSchema(config);
 
   function savedTestCentre(data: Record<string, unknown>) {
     return typeof data.testCenter === 'string' ? data.testCenter : undefined;
   }
 
-  function parse(values: Record<string, unknown>, complete: boolean, submitted?: Application) {
-    const schema = submitted ? submitSchema(config, { testCentre: savedTestCentre(submitted.data),
-      legacyQualification: records(submitted.data.technical).qualification === 'B1/B2' }) : complete ? submit : draft;
-    const input: Record<string, unknown> = { ...withoutClientFees(values) };
-    // Drafts may still hold a test centre that is no longer offered; drop it so the candidate picks again.
+  function parse(values: Record<string, unknown>, complete: boolean, submitted?: Application, currentDraft?: Application) {
+    const input = withoutClientFees(submitted ? values : recoverApplicationDraft(values));
+    // A retired draft centre is cleared so the applicant can select a replacement.
     if (!submitted && typeof input.testCenter === 'string' && !testCenters.includes(input.testCenter)) delete input.testCenter;
+    const savedQuals = currentDraft && valueAtPath(recoverApplicationDraft(currentDraft.data), 'technical.qualifications');
+    const retainIncomplete = savedQuals !== undefined &&
+      JSON.stringify(savedQuals) === JSON.stringify(valueAtPath(input, 'technical.qualifications'));
+    const schema = submitted ? submitSchema(config, { testCentre: savedTestCentre(submitted.data),
+      legacy: !records(submitted.data.technical).qualifications }) : complete ? submit : retainIncomplete ? incompleteDraft : draft;
     const result = schema.safeParse(input);
     if (!result.success) throw invalidFields(result.error.issues);
     const missingContact = (['mobile', 'email'] as const).filter((key) => !result.data.personal?.[key]);
@@ -162,19 +169,20 @@ export function createApplicationService(
     const [voucher] = await tx.select().from(vouchers)
       .where(and(eq(vouchers.applicationId, row.id), eq(vouchers.userId, userId)));
     const stored = withAccount(omitKeys(row.data, ['legacy']), account);
-    const recovered = row.status === 'draft' ? recoverDraftLicences(stored) : undefined;
+    const recovered = row.status === 'draft' ? recoverApplicationDraft(stored) : stored;
     const activeFiles = files.flatMap((file) => {
-      const fieldPath = recovered ? recoveredLicenceFilePath(file.fieldPath, recovered) : file.fieldPath;
-      return fieldPath && fileField(fieldPath)?.kind === 'application' ? [{ ...file, fieldPath }] : [];
+      const fieldPath = file.fieldPath;
+      return isCurrentApplicationFile(fieldPath) ? [file] : [];
     });
-    const data = withDocuments(recovered?.data ?? stored, activeFiles);
+    const data = withDocuments(recovered, activeFiles);
     const values = row.status === 'submitted' ? data as DraftValues :
       draftSchema(config, savedTestCentre(stored), { allowIncompleteTechnical: true, allowMissingStreams: true }).parse(data);
     const totals = deriveApplicationTotals(values, { ...config, feePerPost: row.feePerPost ?? config.feePerPost });
+    if (row.status === 'submitted' && row.feeTotal !== null) totals.feeTotal = row.feeTotal;
     const documents = activeFiles.map(({ fieldPath, position, file }) => ({
       fieldPath, position, file: { ...file, secureUrl: storage.signedUrl(file) },
     }));
-    return { application: { ...row, data: withDocuments(recovered?.data ?? stored, documents), totals }, documents, voucher: voucher ?? null };
+    return { application: { ...row, data: withDocuments(recovered, documents), totals }, documents, voucher: voucher ?? null };
   }
 
   async function checkVersion(tx: Transaction, userId: string, current: Application | undefined, version: number | null | undefined, account: AccountContact & { cnic: string }) {
@@ -192,7 +200,7 @@ export function createApplicationService(
     const canonical: DocumentSlot[] = [];
     const insert: (typeof applicationDocuments.$inferInsert)[] = [];
 
-    for (const proposed of documents) {
+    for (const proposed of documents.filter(({ fieldPath }) => isCurrentApplicationFile(fieldPath))) {
       if (verifiedIds.has(proposed.file.publicId)) {
         throw new RouteError(422, 'INVALID_FILE', 'Use a separate upload for each file slot.', undefined,
           { fields: [{ path: proposed.fieldPath, message: 'Upload a separate file for this slot.' }] });
@@ -208,6 +216,11 @@ export function createApplicationService(
       const existing = byPublicId.get(proposed.file.publicId);
       const moved = existing?.fieldPath === proposed.fieldPath && fileField(proposed.fieldPath)?.multiple ? existing : undefined;
       const file = moved?.file ?? await storage.verifyAsset(proposed.file.publicId, userId, proposed.fieldPath, proposed.file);
+      if (proposed.fieldPath === 'documents.bundle' && !fileRefSchema(documentsPdfPolicy(config), ['pdf']).safeParse(file).success) {
+        throw new RouteError(422, 'INVALID_FILE', 'Choose a PDF within the document bundle limit.', undefined, {
+          fields: [{ path: proposed.fieldPath, message: 'Choose a PDF within the document bundle limit.' }],
+        });
+      }
       canonical.push({ ...proposed, file });
       insert.push({
         applicationId: row.id, fieldPath: proposed.fieldPath, position: proposed.position,
@@ -216,7 +229,7 @@ export function createApplicationService(
       });
     }
     const removed = [...bySlot.values()].filter(({ fieldPath }) =>
-      row.status !== 'submitted' || fileField(fieldPath)?.kind === 'application');
+      row.status !== 'submitted' || isCurrentApplicationFile(fieldPath));
     if (removed.length) {
       await tx.delete(applicationDocuments).where(and(eq(applicationDocuments.applicationId, row.id),
         inArray(applicationDocuments.id, removed.map(({ id }) => id))));
@@ -272,10 +285,12 @@ export function createApplicationService(
 
     async issueUpload(userId: string, input: { fieldPath: string; fileName: string; fileType: string; bytes: number }) {
       const field = fileField(input.fieldPath);
-      if (!field || input.fieldPath.startsWith('technical.licences.')) throw new RouteError(422, 'INVALID_FILE_FIELD', 'Choose an upload field from the application.');
+      if (!field || (field.kind === 'application' && !isCurrentApplicationFile(input.fieldPath))) throw new RouteError(422, 'INVALID_FILE_FIELD', 'Choose an upload field from the application.');
       const format = uploadFormat(input.fileName, input.fileType);
       const allowedFormats = config.allowedUploadTypes.map((value) => value === '.jpeg' ? 'jpg' : value.slice(1));
-      if (input.bytes > config.maxUploadBytes || !allowedFormats.includes(format) || (field.photo && format === 'pdf')) {
+      const bundle = input.fieldPath === 'documents.bundle';
+      const maxBytes = bundle ? documentsPdfPolicy(config).maxUploadBytes : config.maxUploadBytes;
+      if (input.bytes > maxBytes || (bundle ? format !== 'pdf' : !allowedFormats.includes(format) || (field.photo && format === 'pdf'))) {
         throw new RouteError(422, 'INVALID_FILE', 'Choose a supported file within the upload limit.');
       }
       return database.transaction(async (tx) => {
@@ -296,7 +311,7 @@ export function createApplicationService(
         const current = await mine(tx, userId, 'update');
         if (current?.status === 'submitted') throw new RouteError(409, 'SUBMITTED', 'This application has already been submitted.');
         await checkVersion(tx, userId, current, input.version, account);
-        const values = parse(withAccount(input.values, account), false);
+        const values = parse(withAccount(input.values, account), false, undefined, current);
         const row = current ?? await draftRow(tx, userId);
         const files = await replaceFiles(tx, userId, row, values);
         const [saved] = await tx.update(applications).set({
@@ -345,7 +360,7 @@ export function createApplicationService(
           const voucherNo = payment.prefix + config.today.slice(0, 4) + '-' + sequence.rows[0].value.padStart(6, '0');
           const [voucher] = await tx.insert(vouchers).values({
             voucherNo, applicationId: row.id, userId, amount: feeTotal, feePerPost: config.feePerPost,
-            posts, bankSnapshot: payment.bank, issuedAt: now, dueDate: dueDate.toISOString().slice(0, 10),
+            posts, bankSnapshot: { ...payment.bank, feeCategories: feeBreakdown(posts, config.feePerPost, authoritative.postLicenceStreams).map(({ category }) => category) }, issuedAt: now, dueDate: dueDate.toISOString().slice(0, 10),
           }).returning();
           return voucher;
         });
@@ -365,22 +380,33 @@ export function createApplicationService(
         const row = await mine(tx, userId, 'update');
         if (row?.status !== 'submitted') throw new RouteError(409, 'NOT_SUBMITTED', 'Submit the application before updating it.');
         await checkVersion(tx, userId, row, input.version, account);
-        const previous = withDocuments(withAccount(omitKeys(row.data, ['legacy']), account), await previousFiles(tx, row));
+        const previous = withDocuments(withAccount(omitKeys(row.data, ['legacy']), account),
+          (await previousFiles(tx, row)).filter(({ fieldPath }) => isCurrentApplicationFile(fieldPath)));
         const technical = records(previous.technical);
-        const legacy = row.data.legacy === true || Array.isArray(technical.licences) || Object.hasOwn(technical, 'none') ||
-          technical.qualification === 'ATC' || technical.qualification === 'Equivalent';
+        const legacy = !Array.isArray(technical.qualifications);
         const patch = withoutClientFees(input.values);
         const mergedPatch = mergePatch(previous, patch);
-        // An explicit null clears the optional editable ATC certificate in a partial update.
-        if (records(patch.atc).certificate === null) mergedPatch.atc = omitKeys(records(mergedPatch.atc), ['certificate']);
+        if (records(patch.documents).bundle === null) mergedPatch.documents = omitKeys(records(mergedPatch.documents), ['bundle']);
+        if (Object.hasOwn(patch, 'testCenter') && patch.testCenter !== previous.testCenter &&
+            !canChangeTestCentre(config.today, config.closingDate)) {
+          throw new RouteError(403, 'LOCKED_FIELD', closedCentreMessage, undefined, {
+            fields: [{ path: 'testCenter', message: closedCentreMessage }],
+          });
+        }
         const merged = withAccount(mergedPatch, account);
-        const parsed = legacy ? draftSchema(config, undefined, { allowMissingStreams: true }).safeParse(editableLegacyInput(merged)) :
-          draftSchema(config, savedTestCentre(row.data), { allowMissingStreams: true, legacyQualification: technical.qualification === 'B1/B2' }).safeParse(merged);
-        const prospective = !legacy && parsed.success ? normalizeForPosts(parsed.data) : merged;
-        const locked = diffLockedPaths(comparableLocks(previous), comparableLocks(prospective));
+        const parsed = draftSchema(config, savedTestCentre(row.data), {
+          allowMissingStreams: legacy, allowRetiredFields: legacy,
+        }).safeParse(legacy ? editableLegacyInput(merged) : merged);
+        const locked = diffLockedPaths(comparableLocks(previous), comparableLocks(merged));
         if (locked.length) throw lockError(locked);
         if (!parsed.success) throw invalidFields(parsed.error.issues);
-        const values = legacy ? restoreEditable(previous as DraftValues, editableValues(normalizeForPosts(parsed.data))) : parse(merged, true, row);
+        if (Object.hasOwn(patch, 'testCenter') && !parsed.data.testCenter) {
+          throw invalidFields([{ code: 'custom', path: ['testCenter'], message: 'Select a preferred test centre.' }]);
+        }
+        const values = legacy ? {
+          ...restoreEditable(previous as DraftValues, editableValues(normalizeForPosts(parsed.data))),
+          testCenter: parsed.data.testCenter,
+        } : parse(merged, true, row);
         const files = await replaceFiles(tx, userId, row, values);
         const current = withDocuments(files.data, files.canonical);
         const changedPaths = diffValuePaths(previous, current);

@@ -1,4 +1,4 @@
-import { FieldMessage, FileField, useField } from '@/app/apply/application-fields';
+import { FieldMessage, useField } from '@/app/apply/application-fields';
 import type { ApplicationUI } from '@/app/apply/application-form';
 import { courses } from '../../data/courses';
 import { investigationExperience, investigations } from '../../data/investigations';
@@ -16,15 +16,12 @@ export function InvestigationExperience({ app }: { app: ApplicationUI }) {
           <PostInput app={app} path={`${prefix}.years`} label="No. of years" className="inv-yrs" type="number" min={0} step={0.5} beforeChange={nameRow} />
           <PostInput app={app} path={`${prefix}.institute`} label="Institute" className="inv-inst" beforeChange={nameRow} />
         </div>
-        <FileField app={app} path={`${prefix}.certificate`} label="Experience certificate" className="inv-cert"
-          required={(app.values.investigationExperience?.[index]?.years ?? 0) > 0} showRequiredMark={false} onPick={nameRow} />
       </div>;
     })}
   </div>;
 }
 
 const inlineText = { width: 220, display: 'inline-block' };
-const inlineFile = { width: 'auto', display: 'inline-block' };
 
 function Course({ app, index, name }: { app: ApplicationUI; index: number; name: typeof courses[number] }) {
   const prefix = `courses.${index}` as const;
@@ -41,9 +38,6 @@ function Course({ app, index, name }: { app: ApplicationUI; index: number; name:
       <br /><span className="muted">Training institute:</span>{' '}
       <PostInput app={app} path={`${prefix}.institute`} label={'Training institute — ' + name}
         placeholder="Training institute" className="course-inst" style={inlineText} beforeChange={nameRow} bare />
-      {' '}<span className="muted">Certificate:</span>{' '}
-      <FileField app={app} path={`${prefix}.certificate`} label={'Certificate — ' + name} className="course-cert"
-        style={inlineFile} required={checked} onPick={nameRow} bare />
       <FieldMessage path={path} message={message} />
     </div>
   </div>;
@@ -52,7 +46,7 @@ function Course({ app, index, name }: { app: ApplicationUI; index: number; name:
 export function InvestigationCourses({ app }: { app: ApplicationUI }) {
   return <div>
     <h3>Investigation Courses (if any)</h3>
-    <p className="hint">Tick the courses you have done. The qualification certificate from the training institute is compulsory for each ticked course.</p>
+    <p className="hint">Tick the courses you have done.</p>
     {courses.map((name, index) => <Course key={name} app={app} index={index} name={name} />)}
   </div>;
 }

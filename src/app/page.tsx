@@ -13,7 +13,7 @@ export default function Home() {
           <p>{site.postTypes} posts across {site.seats} seats</p>
           <p className="hint">Closing date: {site.closingDateLabel}</p>
           <p className="hint">Advertised age range: {site.ageRangeLabel}</p>
-          <p className="hint mb-[0px]!">Screening test fee: {site.feeLabel} per post</p>
+          <p className="hint mb-[0px]!">Screening test fee: {site.feeLabel} per category</p>
         </div>
         <div className="grid content-start gap-[12px] pt-[7px]">
           <p className={noticeClass}><span className="req" aria-hidden="true">*</span> {site.mandatoryFields}</p>

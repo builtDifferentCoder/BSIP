@@ -24,8 +24,9 @@ export function VoucherPreview({ view, compact = false }: { view: VoucherView; c
     <h3>{voucherCopy.candidate}</h3>
     <VoucherDetails fields={view.candidate} />
     <h3>{voucherCopy.posts}</h3>
+    {view.feeByCategory && <><p>{view.selectedPosts.join('; ')}</p><h3>Fee by category</h3></>}
     <div className={columns.length > 1 ? 'row2' : undefined}>{columns.map((posts, index) => <table className="acad" key={index}>
-      <thead><tr><th scope="col">{voucherCopy.post}</th><th scope="col">{voucherCopy.fee}</th></tr></thead>
+      <thead><tr><th scope="col">{view.feeByCategory ? 'Category' : voucherCopy.post}</th><th scope="col">{voucherCopy.fee}</th></tr></thead>
       <tbody>{posts.map((post) => <tr key={post.key}><td>{post.label}</td><td>{post.fee}</td></tr>)}</tbody>
     </table>)}</div>
     <p><b>{voucherCopy.total} {view.total}</b></p>

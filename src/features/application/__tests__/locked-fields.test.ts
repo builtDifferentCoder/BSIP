@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest';
-import { diffLockedPaths, diffValuePaths, isLockedPath, lockedFieldPaths } from '../locked-fields';
+import { canChangeTestCentre, diffLockedPaths, diffValuePaths, isLockedPath, lockedFieldPaths } from '../locked-fields';
 import { applicationFixture, fileRef } from './fixtures';
 
 it('recognizes exact and nested locks, including the first academic row only', () => {
@@ -8,16 +8,17 @@ it('recognizes exact and nested locks, including the first academic row only', (
   expect(isLockedPath('personal.photo.publicId')).toBe(true);
   expect(isLockedPath('technical.pcaa.holder')).toBe(true);
   expect(isLockedPath('postLicenceStreams.tech-asst-oproom.0')).toBe(true);
-  expect(isLockedPath('technical.licences[1].certificate')).toBe(true);
+  expect(isLockedPath('technical.licences[1].certificate')).toBe(false);
   expect(isLockedPath('technical.licences.0.supervisor')).toBe(true);
   expect(isLockedPath('technical.none')).toBe(true);
-  for (const field of ['qualification', 'speciality', 'trainingInstitute', 'certificate']) {
+  for (const field of ['qualification', 'speciality', 'trainingInstitute', 'qualifications.0.institute']) {
     expect(isLockedPath('technical.' + field)).toBe(true);
   }
   expect(isLockedPath('posts[1]')).toBe(true);
+  for (const field of ['religion', 'disability', 'quota']) expect(isLockedPath('personal.' + field)).toBe(true);
   for (const path of [
     'academics.1.obtained', 'personal.mobile', 'personal.address', 'personal.photoBackup',
-    'voucher.receiptPublicId', 'voucher.verifiedAt',
+    'voucher.receiptPublicId', 'voucher.verifiedAt', 'testCenter', 'documents.bundle', 'driving.front', 'technical.pcaa.photo',
   ]) expect(isLockedPath(path)).toBe(false);
 });
 
@@ -53,4 +54,11 @@ it('reports editable value changes for the submitted audit log', () => {
     { personal: { mobile: '03021234567' }, experience: [], testCenter: 'Lahore' },
     { personal: { mobile: '03021234568' }, experience: [{ years: 1 }], testCenter: 'Lahore', address: 'Street 1' },
   )).toEqual(['personal.mobile', 'experience', 'address']);
+});
+
+it('allows test centre changes through the closing date inclusive', () => {
+  expect(canChangeTestCentre('2026-12-21', '2026-12-22')).toBe(true);
+  expect(canChangeTestCentre('2026-12-22', '2026-12-22')).toBe(true);
+  expect(canChangeTestCentre('2026-12-23', '2026-12-22')).toBe(false);
+  expect(canChangeTestCentre('2026-12-23')).toBe(true);
 });

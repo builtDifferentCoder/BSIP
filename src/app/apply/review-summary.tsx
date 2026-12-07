@@ -1,3 +1,4 @@
+import { technicalQualificationLabels } from '@/features/application/data/technical-qualifications';
 import type { MouseEvent, ReactNode } from 'react';
 import { TechnicalQualificationDetails } from '@/features/application/cards/post-specific/technical-qualification-details';
 import { readTechnicalQualification } from '@/features/application/schema/licence-drafts';
@@ -6,7 +7,7 @@ import { postKeys } from '@/features/application/data/posts';
 import { postLabel } from '@/features/application/data/post-streams';
 import { formatCnic } from '@/features/application/schema/cnic';
 import type { DraftValues } from '@/features/application/schema/draft';
-import { applicationStepPath, editableSteps, stepFields, stepTitles, type ApplicationStep } from '@/features/application/steps';
+import { activeSteps, applicationStepPath, stepFields, stepTitles, type ApplicationStep } from '@/features/application/steps';
 import { testCentreLabel } from '@/features/application/test-centers';
 
 const labels: Record<string, string> = {
@@ -26,6 +27,9 @@ function labelFor(key: string) {
 
 function summary(key: string, value: unknown): ReactNode {
   if (value == null || value === '') return null;
+  if (key === 'code' && typeof value === 'string' && Object.hasOwn(technicalQualificationLabels, value)) {
+    return technicalQualificationLabels[value as keyof typeof technicalQualificationLabels];
+  }
   if (key === 'cnic' && typeof value === 'string') return formatCnic(value);
   if (key === 'testCenter' && typeof value === 'string') return testCentreLabel(value);
   if (key === 'technical') {
@@ -64,7 +68,7 @@ export function ReviewSummary({ values, follow }: {
   values: DraftValues;
   follow: (event: MouseEvent<HTMLAnchorElement>, step: ApplicationStep) => void;
 }) {
-  return <>{editableSteps.map((step) => {
+  return <>{activeSteps(values.posts ?? []).filter((step) => step !== 'review').map((step) => {
     const data = Object.fromEntries(stepFields[step].map((key) => [key, values[key]]));
     if (step === 'posts') {
       data.posts = values.posts?.filter((post) => postKeys.includes(post)).map((post) => postLabel(post, values.postLicenceStreams)).join(', ');

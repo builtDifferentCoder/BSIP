@@ -21,7 +21,7 @@ it('moves legacy staff and retains verifier history while backfilling candidate 
         paid_amount = 1500, paid_on = current_date, payment_channel = '1bill', receipt_submitted_at = now();
       UPDATE vouchers SET status = 'verified', verified_at = now(), verified_by = '00000000-0000-4000-8000-000000000001';
     `);
-    await migrateTemporaryPostgres(db, 3);
+    await migrateTemporaryPostgres(db, 3, 12);
     expect((await db.query('SELECT email FROM users')).rows).toEqual([{ email: 'candidate@example.invalid' }]);
     expect((await db.query('SELECT email, is_super FROM admins')).rows)
       .toEqual([{ email: 'legacy@example.invalid', is_super: true }]);

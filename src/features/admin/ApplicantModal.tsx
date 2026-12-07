@@ -5,7 +5,9 @@ import { Card, Result } from '@/components/ui';
 import { ModalDialog } from '@/components/ui/ModalDialog';
 import { formatMoney } from '@/config/site';
 import { TechnicalQualificationDetails } from '@/features/application/cards/post-specific/technical-qualification-details';
-import { readTechnicalQualification, recoverDraftLicences, recoveredLicenceFilePath } from '@/features/application/schema/licence-drafts';
+import { technicalQualificationLabels, militarySpecialities } from '@/features/application/data/technical-qualifications';
+import { recoverApplicationDraft } from '@/features/application/schema/draft-recovery';
+import { readTechnicalQualification } from '@/features/application/schema/licence-drafts';
 import { valueAtPath } from '@/features/application/locked-fields';
 import { postLabel } from '@/features/application/data/post-streams';
 import { posts, type PostKey } from '@/features/application/data/posts';
@@ -19,7 +21,7 @@ import { VoucherVerificationPanel } from './VoucherVerificationPanel';
 
 const personalFields = [
   ['fullName', 'Full name'], ['fatherName', 'Father / husband name'], ['dateOfBirth', 'Date of birth'],
-  ['cnic', 'CNIC number'], ['passportNumber', 'Passport number'], ['gender', 'Gender'], ['domicile', 'Domicile'],
+  ['cnic', 'CNIC number'], ['passportNumber', 'Passport number'], ['gender', 'Gender'], ['religion', 'Religion'], ['disability', 'Disability'], ['domicile', 'Domicile'], ['quota', 'Quota'],
   ['mobile', 'Mobile number'], ['email', 'Email'], ['address.permanentAddress', 'Permanent address'], ['address.temporaryAddress', 'Temporary / current address'],
   ['address.tehsil', 'Tehsil / suburb'], ['address.city', 'City'], ['address.cityOther', 'Other city'], ['address.province', 'Province'],
   ['address.district', 'District'], ['address.districtOther', 'Other district'], ['address.sameAsPermanent', 'Same as permanent address'],
@@ -32,7 +34,6 @@ const sectionLabels = {
   technical: 'Technical qualification',
   techExperience: 'Technical experience',
   atc: 'ATC qualification',
-  investigationExperience: 'Investigation experience',
   courses: 'Investigation courses',
   additionalInformation: 'Additional information',
   office: 'MS Office',
@@ -53,6 +54,7 @@ const fileLabels: Record<string, string> = {
   'driving.front': 'Driving licence — front side',
   'driving.back': 'Driving licence — back side',
   'documents.degrees': 'Academic degrees / result cards',
+  'documents.bundle': 'All documents (single PDF)',
   'documents.experience': 'Experience certificate',
 };
 
@@ -77,7 +79,9 @@ function DisplayValue({ value, legacy }: { value: unknown; legacy?: boolean }) {
     if (!entries.length) return '—';
     return <dl className="admin-detail-values">{entries.map(([key, child]) => <div key={key}>
       <dt>{labelFor(key)}</dt><dd>{legacy && 'category' in value && ['supervisor', 'from', 'to'].includes(key) &&
-        (child == null || child === '') ? '— (not collected)' : <DisplayValue value={child} legacy={legacy} />}</dd>
+        (child == null || child === '') ? '— (not collected)' : <DisplayValue value={key === 'code' && typeof child === 'string' && Object.hasOwn(technicalQualificationLabels, child)
+          ? technicalQualificationLabels[child as keyof typeof technicalQualificationLabels] :
+          key === 'militarySpeciality' ? militarySpecialities.find(({ value }) => value === child)?.label ?? child : child} legacy={legacy} />}</dd>
     </div>)}</dl>;
   }
   return '—';
@@ -85,14 +89,10 @@ function DisplayValue({ value, legacy }: { value: unknown; legacy?: boolean }) {
 
 function ApplicantSections({ detail }: { detail: ApplicantDetail }) {
   const stored = detail.application?.data;
-  const draft = stored && detail.application?.status === 'draft' ? recoverDraftLicences(stored) : undefined;
-  const data = draft?.data ?? stored;
-  const documents = draft ? detail.documents.flatMap((file) => {
-    const path = recoveredLicenceFilePath(file.path, draft);
-    return path ? [{ ...file, path }] : [];
-  }) : detail.documents;
+  const draft = stored && detail.application?.status === 'draft';
+  const data = draft ? recoverApplicationDraft(stored) : stored;
+  const documents = draft ? detail.documents.filter(({ path }) => !isRetiredApplicationFilePath(path)) : detail.documents;
   const technical = readTechnicalQualification(data?.technical);
-  const technicalCertificate = documents.find(({ path }) => path === 'technical.certificate');
   const olderDocuments = detail.application?.status === 'submitted' ?
     documents.filter(({ path }) => isRetiredApplicationFilePath(path)) : [];
   const currentDocuments = documents.filter(({ path }) => !isRetiredApplicationFilePath(path));
@@ -133,14 +133,18 @@ function ApplicantSections({ detail }: { detail: ApplicantDetail }) {
         <dl className="admin-detail-values">
           {Object.entries(sectionLabels).filter(([key]) => data[key] !== undefined).map(([key, label]) =>
             key === 'technical' && technical ? <Fragment key={key}>
-              <TechnicalQualificationDetails technical={technical} certificate={technicalCertificate} />
+              <TechnicalQualificationDetails technical={technical} />
               {valueAtPath(data, 'technical.pcaa') != null &&
                 <div><dt>PCAA licence</dt><dd><DisplayValue value={valueAtPath(data, 'technical.pcaa')} /></dd></div>}
             </Fragment> : <div key={key}><dt>{label}</dt><dd><DisplayValue value={data[key]} legacy={data.legacy === true} /></dd></div>)}
         </dl>
       </Card>
+      {data.investigationExperience !== undefined && <Card>
+        <h2>Aircraft Investigation Qualification &amp; Experience</h2>
+        <DisplayValue value={data.investigationExperience} />
+      </Card>}
       <Card>
-        <h2>4. Documents</h2>
+        <h2>Mandatory / Additional documents to be uploaded</h2>
         {!currentDocuments.length && !olderDocuments.length && <p>—</p>}
         <DocumentGrid files={currentDocuments} />
         {!!olderDocuments.length && <>

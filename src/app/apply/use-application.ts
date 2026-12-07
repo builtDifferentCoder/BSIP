@@ -7,8 +7,8 @@ import { useCallback, useEffect, useEffectEvent, useMemo, useRef, useState } fro
 import { useForm, useWatch, type FieldPath } from 'react-hook-form';
 import type { z } from 'zod';
 import { ApplicationRequestError, requestJson, type ApplicationView, type FormFieldError } from '@/features/application/client-api';
-import type { ApplicationConfig } from '@/features/application/config';
-import { isLockedPath, valueAtPath } from '@/features/application/locked-fields';
+import { documentsPdfPolicy, type ApplicationConfig } from '@/features/application/config';
+import { canChangeTestCentre, isLockedPath, valueAtPath } from '@/features/application/locked-fields';
 import { withAccountContact } from '@/features/application/logic/account-contact';
 import type { PostLicenceStreams } from '@/features/application/data/post-streams';
 import type { PostKey } from '@/features/application/data/posts';
@@ -22,14 +22,14 @@ import {
 } from '@/features/application/local-backup/storage';
 import { draftSchema, type DraftValues } from '@/features/application/schema/draft';
 import {
-  isActiveApplicationFile, isApplicationFilePath, isMultipleApplicationFile as multiple, legacyLicenceCertificateIndex,
-  MAX_FILES_PER_FIELD, recoverOrganisationFiles, type ApplicationFilePath,
+  isApplicationFilePath, isMultipleApplicationFile as multiple,
+  MAX_FILES_PER_FIELD, isCurrentApplicationFile, isRetiredApplicationFilePath, type ApplicationFilePath,
 } from '@/features/application/schema/file-fields';
 import { fileRefShape, type FileRef } from '@/features/application/schema/file-ref';
 import { withoutInactivePostFields } from '@/features/application/schema/normalize';
-import { recoverDraftLicences, recoveredLicenceFilePath } from '@/features/application/schema/licence-drafts';
+import { recoverApplicationDraft } from '@/features/application/schema/draft-recovery';
 import { pageSchemas } from '@/features/application/schema/pages';
-import { editableSteps, stepForField, type ApplicationStep, type EditableStep } from '@/features/application/steps';
+import { activeSteps, stepForField, type ApplicationStep, type EditableStep } from '@/features/application/steps';
 import { submitSchema } from '@/features/application/schema/submit';
 import { logout, registerLogoutCleanup, registerLogoutGuard } from '@/features/auth/logout';
 import { pickedFileError, uploadDocument } from '@/features/uploads/client';
@@ -72,7 +72,7 @@ function snapshotKey(values: DraftValues) {
 function withUploads(formValues: DraftValues, uploaded: Partial<Record<UploadPath, FileRef[]>>) {
   const values = structuredClone(formValues);
   for (const [path, files] of Object.entries(uploaded)) {
-    if (!files?.length || !isApplicationFilePath(path) || !isActiveApplicationFile(path, values)) continue;
+    if (!files?.length || !isCurrentApplicationFile(path)) continue;
     const parts = path.split('.');
     const key = parts.pop()!;
     let parent: Record<string, unknown> = values;
@@ -103,10 +103,13 @@ export function useApplication(userId: string, config: ApplicationConfig, email:
   const router = useRouter();
   const [view, setView] = useState<ApplicationView>(blank);
   const submitted = view.application?.status === 'submitted';
+  const testCentreEditable = canChangeTestCentre(config.today, config.closingDate);
+  const submittedFee = submitted ? view.application?.feeTotal : undefined;
+  const submittedFeeRate = submitted ? view.application?.feePerPost : undefined;
   const savedCentre = submitted ? view.application?.data.testCenter : undefined;
   const contact = useMemo(() => ({ email, mobile }), [email, mobile]);
   const draft = useMemo(() => draftSchema(config, savedCentre, {
-    allowMissingStreams: submitted, legacyQualification: submitted, allowMissingTechnicalCertificate: !submitted,
+    allowMissingStreams: submitted, allowRetiredFields: submitted, allowIncompleteTechnical: true,
   }), [config, savedCentre, submitted]);
   const submit = useMemo(() => submitSchema(config), [config]);
   const pages = useMemo(() => pageSchemas(config), [config]);
@@ -223,8 +226,8 @@ export function useApplication(userId: string, config: ApplicationConfig, email:
       if (blobs.status === 'rejected') setMessage('Could not open file backups on this device.');
       const saved = server.current.application;
       const savedAt = saved?.lastSavedAt ? Date.parse(saved.lastSavedAt) : 0;
-      let localFiles = Object.fromEntries(Object.entries(blobs.status === 'fulfilled' ? blobs.value : {})
-        .filter(([path, files]) => (isApplicationFilePath(path) || legacyLicenceCertificateIndex(path) !== undefined) && files.length &&
+      const localFiles = Object.fromEntries(Object.entries(blobs.status === 'fulfilled' ? blobs.value : {})
+        .filter(([path, files]) => isCurrentApplicationFile(path) && files.length &&
           (!(submittedRef.current || backup?.submitted) || !isLockedPath(path))));
       if (backup && backup.updatedAt > savedAt && (!submittedRef.current || backup.submitted)) {
         activeVersion.current = backup.serverVersion;
@@ -233,30 +236,24 @@ export function useApplication(userId: string, config: ApplicationConfig, email:
           setView({ application: { data: {}, status: 'submitted', version: backup.serverVersion ?? 0, lastSavedAt: null } });
         }
         if (submittedRef.current) {
-          reset(withAccountContact(restoreEditable(saved?.data ?? {}, recoverOrganisationFiles(backup.values)), contact));
+          reset(withAccountContact(restoreEditable(saved?.data ?? {}, { ...recoverApplicationDraft(backup.values),
+            testCenter: testCentreEditable ? backup.values.testCenter : undefined }), contact));
         } else {
-          const recovered = recoverDraftLicences(recoverOrganisationFiles(backup.values));
-          const remapped: PendingFiles = {};
-          const changed = new Set<string>();
-          for (const [path, files] of Object.entries(localFiles)) {
-            const destination = recoveredLicenceFilePath(path, recovered);
-            if (destination && isApplicationFilePath(destination)) remapped[destination] = files;
-            if (destination !== path) {
-              changed.add(path);
-              if (destination && isApplicationFilePath(destination)) changed.add(destination);
-            }
-          }
-          localFiles = remapped;
-          const rewritten = await Promise.allSettled([...changed].map((path) => writeFiles(userId, path, remapped[path] ?? [])));
-          if (controller.signal.aborted || stopped.current) return;
-          if (rewritten.some((result) => result.status === 'rejected')) setMessage('Could not update file backups on this device.');
-          reset(withAccountContact(recovered.data, contact));
+          reset(withAccountContact(recoverApplicationDraft(backup.values), contact));
         }
         lastBackup.current = snapshotKey(backup.values);
         lastWrittenAt.current = backup.updatedAt;
         setRestored(true);
       }
       if (remote.status === 'rejected' && !backup) reset(withAccountContact({}, contact));
+      if (blobs.status === 'fulfilled') {
+        const obsolete = Object.keys(blobs.value).filter(isRetiredApplicationFilePath);
+        void Promise.allSettled(obsolete.map((path) => writeFiles(userId, path, []))).then((results) => {
+          if (!controller.signal.aborted && results.some((result) => result.status === 'rejected')) {
+            setMessage('Could not remove older file backups on this device.');
+          }
+        });
+      }
       if (Object.keys(localFiles).length) {
         fileState.current = localFiles;
         setPending(localFiles);
@@ -271,7 +268,7 @@ export function useApplication(userId: string, config: ApplicationConfig, email:
       controller.abort();
       for (const task of activeFiles.values()) task.abort();
     };
-  }, [adopt, contact, reset, userId]);
+  }, [adopt, contact, reset, testCentreEditable, userId]);
 
   useEffect(() => {
     const timer = window.setTimeout(flush, publicEnv.NEXT_PUBLIC_LOCAL_BACKUP_DEBOUNCE_MS);
@@ -355,8 +352,9 @@ export function useApplication(userId: string, config: ApplicationConfig, email:
   }
 
   function pick(path: UploadPath, selection: File[]) {
-    if (!selection.length || operation.current || (submitted && isLockedPath(path))) return;
-    const reason = selection.map((file) => pickedFileError(file, config, path === 'personal.photo')).find(Boolean);
+    if (!isCurrentApplicationFile(path) || !selection.length || operation.current || (submitted && isLockedPath(path))) return;
+    const policy = path === 'documents.bundle' ? documentsPdfPolicy(config) : config;
+    const reason = selection.map((file) => pickedFileError(file, policy, path === 'personal.photo')).find(Boolean);
     if (reason) { setFileStatus(path, { text: reason, error: true }); return; }
     const count = (multiple(path) ? ((valueAtPath(getValues(), path) as FileRef[] | undefined)?.length ?? 0) +
       (fileState.current[path]?.length ?? 0) : 0) + selection.length;
@@ -382,7 +380,7 @@ export function useApplication(userId: string, config: ApplicationConfig, email:
           maxEdge: path === 'personal.photo' ? publicEnv.NEXT_PUBLIC_IMAGE_MAX_PX_PHOTO : publicEnv.NEXT_PUBLIC_IMAGE_MAX_PX_DOC,
           targetKB: publicEnv.NEXT_PUBLIC_IMAGE_TARGET_KB,
         }, signal);
-        if (compressed.size > config.maxUploadBytes) throw new Error('The prepared file is over the upload limit.');
+        if (compressed.size > policy.maxUploadBytes) throw new Error('The prepared file is over the upload limit.');
         prepared.push(compressed);
       }
       signal.throwIfAborted();
@@ -400,7 +398,7 @@ export function useApplication(userId: string, config: ApplicationConfig, email:
     })();
     prepareTasks.current.set(path, task);
     void task.then(async () => {
-      if (navigator.onLine && !signal.aborted && !operation.current && isActiveApplicationFile(path, getValues())) {
+      if (navigator.onLine && !signal.aborted && !operation.current) {
         await upload(path, signal);
       }
     }).catch((cause: unknown) => {
@@ -440,38 +438,15 @@ export function useApplication(userId: string, config: ApplicationConfig, email:
     setFileStatus(path, { text: removedMessage });
   }
 
-  function clearPendingFiles(paths: UploadPath[]) {
-    const next = { ...fileState.current };
-    for (const path of paths) {
-      controllers.current.get(path)?.abort();
-      uploadTasks.current.delete(path);
-      prepareTasks.current.delete(path);
-      hasUnbackedFiles.current.delete(path);
-      delete uploads.current[path];
-      delete next[path];
-      setFileStatus(path, { text: '' });
-      const writing = (fileWrites.current.get(path) ?? Promise.resolve()).catch(() => {})
-        .then(() => writeFiles(userId, path, []));
-      fileWrites.current.set(path, writing);
-      void writing.catch(() => setMessage('Could not update file backups on this device.'));
-    }
-    fileState.current = next;
-    setPending(next);
-  }
-
   function changePosts(next: PostKey[]) {
     if (operation.current || submittedRef.current) return;
     const previous = getValues();
     const nextValues = withoutInactivePostFields({ ...previous, posts: next.length ? next : undefined }, true);
     const fields = ['technical', 'techExperience', 'atc', 'investigationExperience', 'courses',
       'additionalInformation', 'office', 'driving', 'experience'] as const;
-    const removedFiles = [...new Set([...Object.keys(fileState.current), ...prepareTasks.current.keys()])]
-      .filter(isApplicationFilePath).filter((path) =>
-        isActiveApplicationFile(path, previous) && !isActiveApplicationFile(path, nextValues));
     const dropped = fields.some((field) => snapshotKey({ [field]: previous[field] }) !== snapshotKey({ [field]: nextValues[field] }));
-    if ((dropped || removedFiles.length) &&
+    if (dropped &&
       !window.confirm('Changing the selected posts will remove details that no longer apply. Continue?')) return;
-    clearPendingFiles(removedFiles);
     for (const field of fields) {
       setValue(field, nextValues[field], { shouldDirty: true });
     }
@@ -529,7 +504,7 @@ export function useApplication(userId: string, config: ApplicationConfig, email:
         const remote = await requestJson<ApplicationView>('/api/application', 'GET', undefined, controller.signal);
         input = restoreEditable(remote.application?.data ?? {}, editableValues(input));
       }
-      const active = (path: UploadPath) => isActiveApplicationFile(path, input) && (!submitted || !isLockedPath(path));
+      const active = (path: UploadPath) => isCurrentApplicationFile(path) && (!submitted || !isLockedPath(path));
       await Promise.all([...prepareTasks.current].filter(([path]) => active(path)).map(([, task]) => task));
       const pendingPaths = Object.keys(fileState.current).filter(isApplicationFilePath)
         .filter((path) => fileState.current[path]?.length && active(path));
@@ -542,7 +517,7 @@ export function useApplication(userId: string, config: ApplicationConfig, email:
         });
       }));
       const current = withoutInactivePostFields(withUploads(input, uploads.current), true);
-      const schema = mode === 'submit' ? submit : submitted ? draftSchema(config, input.testCenter, { allowMissingStreams: true }) : draft;
+      const schema = mode === 'submit' ? submit : submitted ? draftSchema(config, savedCentre, { allowMissingStreams: true, allowRetiredFields: !input.technical?.qualifications }) : draft;
       const candidate = submitted ? { ...editableValues(current), posts: current.posts, postLicenceStreams: current.postLicenceStreams,
         academics: current.academics?.length ? [{}, ...current.academics.slice(1)] : undefined } : current;
       const parsed = schema.safeParse(candidate);
@@ -550,7 +525,7 @@ export function useApplication(userId: string, config: ApplicationConfig, email:
         applyErrors(parsed.error.issues.map(({ path, message }) => ({ path: path.join('.'), message })), !inDialog);
         throw new Error('Check the highlighted fields.');
       }
-      const body = { values: submitted ? submittedPatch(current) : parsed.data, version };
+      const body = { values: submitted ? { ...submittedPatch(current), testCenter: testCentreEditable ? current.testCenter : undefined } : parsed.data, version };
       if (mode === 'submit') {
         await requestJson('/api/application/submit', 'POST', body, controller.signal);
         stopped.current = true;
@@ -613,7 +588,7 @@ export function useApplication(userId: string, config: ApplicationConfig, email:
 
   const reviewValues = currentWithPendingFiles();
   const firstIncomplete: ApplicationStep = submitted ? 'review' : ready ?
-    editableSteps.find((step) => !pages[step].safeParse(reviewValues).success) ?? 'review' : 'personal';
+    activeSteps(reviewValues.posts ?? []).find((step) => step !== 'review' && !pages[step].safeParse(reviewValues).success) ?? 'review' : 'personal';
 
   async function saveAndContinue(step: EditableStep) {
     if (operation.current || expired) return false;
@@ -719,8 +694,8 @@ export function useApplication(userId: string, config: ApplicationConfig, email:
     }).format(new Date(savedTime)).toUpperCase() : 'Not saved yet — your changes are kept on this device';
 
   return {
-    form, values, ready, busy, submitted, expired, restored, error, conflict, eligibility, pending, statuses, dialog,
-    dialogError, dialogBusy, status, invalidate, pick, removeFile, clearPendingFiles, changePosts, changeStreams, check, closeDialog, logOutFromDialog,
+    form, values, ready, busy, submitted, submittedFee, submittedFeeRate, testCentreEditable, expired, restored, error, conflict, eligibility, pending, statuses, dialog,
+    dialogError, dialogBusy, status, invalidate, pick, removeFile, changePosts, changeStreams, check, closeDialog, logOutFromDialog,
     save: (version?: number | null) => void persist('save', version).catch((cause: Error) => setMessage(cause.message)),
     submit: () => void persist('submit').catch((cause: Error) => setMessage(cause.message)),
     discardLocal, firstIncomplete, saveAndContinue, flush, reviewValues, fieldAttention,

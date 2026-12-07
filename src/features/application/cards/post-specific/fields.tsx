@@ -21,8 +21,8 @@ export function setPostField<P extends Path>(app: ApplicationUI, path: P, value:
   app.form.setValue(path, value, { shouldDirty: true, shouldValidate: true });
 }
 
-export function usePostRows(app: ApplicationUI, path: FieldArrayPath<DraftValues>, minimum: number) {
-  const { append } = useFieldArray({ control: app.form.control, name: path });
+export function usePostRows(app: ApplicationUI, path: FieldArrayPath<DraftValues>, minimum: number, maximum = 100) {
+  const { append, remove } = useFieldArray({ control: app.form.control, name: path });
   const current = valueAtPath(app.values, path);
   const length = Array.isArray(current) ? current.length : 0;
   // Rows only append. Keep the same key when a displayed starter row first receives data.
@@ -32,7 +32,11 @@ export function usePostRows(app: ApplicationUI, path: FieldArrayPath<DraftValues
     append(Array.from({ length: Math.max(1, minimum + 1 - existing) }, () => ({})), { shouldFocus: false });
     app.invalidate();
   };
-  return { rows, add, disabled: rows.length >= 100 || app.busy || !app.ready };
+  return { rows, add, remove: (index: number) => {
+    if (index < minimum || app.busy || !app.ready) return;
+    remove(index);
+    app.invalidate();
+  }, disabled: rows.length >= maximum || app.busy || !app.ready };
 }
 
 export function PostInput({ app, path, label, required, bare, beforeChange, afterChange, ...props }: Field &
@@ -69,7 +73,7 @@ export function PostSelect({ app, path, label, required, bare, choices, beforeCh
       value={typeof current === 'string' || typeof current === 'number' ? current : (blank === false ? 0 : '')}
       onChange={(event) => {
         beforeChange?.();
-        setPostField(app, path, blank === false ? Number(event.currentTarget.value) : event.currentTarget.value);
+        setPostField(app, path, blank === false ? Number(event.currentTarget.value) : event.currentTarget.value || undefined);
       }}>
       {blank !== false && <option value="">{blank}</option>}
       {choices.map((item) => {

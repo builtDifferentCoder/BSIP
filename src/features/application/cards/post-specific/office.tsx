@@ -1,4 +1,4 @@
-import { FieldMessage, FileField, useField } from '@/app/apply/application-fields';
+import { FieldMessage, useField } from '@/app/apply/application-fields';
 import type { ApplicationUI } from '@/app/apply/application-form';
 import { officeRowsFor } from '../../logic/derive';
 import { AcademicTable, PostInput, PostRadio, setPostField } from './fields';
@@ -19,8 +19,6 @@ function SoftwareRow({ app, index, name }: { app: ApplicationUI; index: number; 
         first={radioIndex === 0} beforeChange={nameRow} />
       {radioIndex === 0 && <FieldMessage path={`${prefix}.level`} message={message} />}
     </td>)}
-    <td><FileField app={app} path={`${prefix}.certificate`} label={'Qualification certificate — ' + name}
-      className="off-cert" onPick={nameRow} bare /></td>
   </tr>;
 }
 
@@ -42,8 +40,8 @@ export function Office({ app }: { app: ApplicationUI }) {
   });
   return <div>
     <h3>Command on MS Office</h3>
-    <p className="hint">For each software, choose Self or Trained. If Trained, you may attach the qualification certificate (optional).</p>
-    <AcademicTable headers={['Software', 'Self', 'Trained', 'Qualification Certificate (optional)']}>
+    <p className="hint">For each software, choose Self or Trained.</p>
+    <AcademicTable headers={['Software', 'Self', 'Trained']}>
       {rows.map(({ name, index }) => <SoftwareRow app={app} key={name} name={name} index={index} />)}
     </AcademicTable>
   </div>;

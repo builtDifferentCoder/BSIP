@@ -22,8 +22,8 @@ describe('portal configuration', () => {
       NEXT_PUBLIC_CONTACT_WEBSITE: 'http://WWW.ETTAPK.COM/',
     }).finally(() => vi.unstubAllEnvs());
 
-    expect(publicEnv.NEXT_PUBLIC_AGENCY_NAME).toBe('Nobel Training and Assessment Services (NTAS)');
-    expect(publicEnv.NEXT_PUBLIC_FOOTER_CREDIT).toBe('Developed by Nobel Training and Assessment Services (NTAS)');
+    expect(publicEnv.NEXT_PUBLIC_AGENCY_NAME).toBe('Noble Training and Assessment Services (NTAS)');
+    expect(publicEnv.NEXT_PUBLIC_FOOTER_CREDIT).toBe('Developed by Noble Training and Assessment Services (NTAS)');
     expect(publicEnv.NEXT_PUBLIC_VOUCHER_PREFIX).toBe('1BILL-NTAS-');
     expect(publicEnv.NEXT_PUBLIC_CONTACT_WEBSITE).toBe('https://www.ntas.org.pk');
   });

@@ -36,6 +36,7 @@ export type FileFieldProps = {
   path: string;
   label: string;
   accept: string;
+  hint?: string;
   pick: (files: File[]) => void;
   remove?: (source: 'saved' | 'pending', index: number) => void;
   pending?: File[];
@@ -52,7 +53,7 @@ export type FileFieldProps = {
   showRequiredMark?: boolean;
 };
 
-export function FileField({ path, label, accept, pick, remove, pending = [], files = [], status, message, disabled,
+export function FileField({ path, label, accept, hint, pick, remove, pending = [], files = [], status, message, disabled,
   lockedNote, required, multiple, bare, className, style, showRequiredMark = true }: FileFieldProps) {
   const input = useRef<HTMLInputElement>(null);
   const saved = pending.length && !multiple ? [] : files;
@@ -102,7 +103,7 @@ export function FileField({ path, label, accept, pick, remove, pending = [], fil
         aria-label={!count ? 'Choose file: ' + label : undefined} onClick={openPicker}>
         {count ? '+ Add another certificate' : 'Choose file'}
       </button>
-      {!count && <span className="muted">{accept.includes('.pdf') ? 'JPG, PNG or PDF' : 'JPG or PNG'}, up to {site.maxUploadMb} MB</span>}
+      {!count && <span className="muted">{hint ?? ((accept.includes('.pdf') ? 'JPG, PNG or PDF' : 'JPG or PNG') + ', up to ' + site.maxUploadMb + ' MB')}</span>}
     </div>}
     {status?.text && (!progress || !pending.length) && <div className="muted mt-[4px]" role={status.error ? 'alert' : 'status'}>{status.text}</div>}
     {lockedNote && <span className="muted">{lockedNote}</span>}

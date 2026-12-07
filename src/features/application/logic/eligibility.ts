@@ -7,7 +7,8 @@ import type { DraftValues } from '../schema/draft';
 import { mobileFormat } from '../schema/common';
 import { composePermanentAddress } from './address';
 import { ageParts, ageText } from './age';
-import { licenceMismatchMessages, needsLicenceSpeciality, otherQualificationValue, visibleBlocks } from './derive';
+import { otherQualificationValue, visibleBlocks } from './derive';
+import { meetsQualification, postQualificationCategories, qualificationCategoryLabel } from '../data/technical-qualifications';
 import { totalExperience } from './experience';
 
 export type EligibilityItem = { path: string; message: string };
@@ -25,7 +26,7 @@ type Checks = {
   warn: (path: string, message: string) => void;
 };
 
-function checkPersonal(personal: DraftValues['personal'], config: EligibilityConfig, checks: Checks) {
+function checkPersonal(personal: DraftValues['personal'], config: EligibilityConfig, checks: Checks, legacy: boolean) {
   const address = personal?.address;
   checks.require(personal?.fullName, 'personal.fullName', 'Full name');
   checks.require(personal?.fatherName, 'personal.fatherName', 'Father / husband name');
@@ -55,6 +56,12 @@ function checkPersonal(personal: DraftValues['personal'], config: EligibilityCon
   checks.require(address?.province, 'personal.address.province', 'Province');
   checks.require(personal?.gender, 'personal.gender', 'Gender');
 
+  if (!legacy) {
+    checks.require(personal?.religion, 'personal.religion', 'Religion');
+    checks.require(personal?.disability, 'personal.disability', 'Disability');
+    checks.require(personal?.quota, 'personal.quota', 'Quota');
+  }
+
   const age = ageParts(personal?.dateOfBirth, config);
   if (age && (age.years < config.ageMin || age.years > config.ageMax)) {
     const reference = config.closingDate ? `closing date (${config.closingDate})` : 'today';
@@ -80,60 +87,37 @@ function checkQualification(values: DraftValues, posts: readonly PostKey[], chec
   }
 }
 
-function checkTechnicalQualification(
-  values: DraftValues, posts: readonly PostKey[], checks: Checks, legacy: boolean,
-) {
-  const { qualification, speciality, certificate, pcaa } = values.technical ?? {};
-  checks.require(qualification, 'technical.qualification', 'Technical qualification (Step 3)');
-  if (qualification === 'None') {
-    checks.warn('technical.qualification',
-      "You selected 'None' for technical qualification — your application will be accepted, but you will be automatically rejected for the examination test (as per the specification).");
-  } else if (qualification) {
-    if (needsLicenceSpeciality(qualification)) {
-      checks.require(speciality, 'technical.speciality', 'Please specify (speciality in aircraft maintenance)');
+function checkTechnicalQualification(values: DraftValues, posts: readonly PostKey[], checks: Checks, legacy: boolean) {
+  const { qualifications, pcaa } = values.technical ?? {};
+  if (!legacy) checks.require(qualifications?.length, 'technical.qualifications', 'Select at least one technical qualification.');
+  qualifications?.forEach((row, index) => {
+    const path = 'technical.qualifications.' + index;
+    checks.require(row.institute, path + '.institute', 'Enter the training organization / institute.');
+    if (row.code === 'EQUIVALENT') checks.require(row.speciality, path + '.speciality', 'Please specify (speciality in aircraft maintenance)');
+    if (row.code === 'MILITARY') checks.require(row.militarySpeciality, path + '.militarySpeciality', 'Select the military speciality.');
+  });
+  if (qualifications?.length) for (const post of posts) {
+    const categories = postQualificationCategories(post, values.postLicenceStreams);
+    if (categories.length && !categories.some((category) => qualifications.some((row) => meetsQualification(category, row)))) {
+      checks.fail('technical.qualifications', 'The post ' + postFor(post).label + ' requires the ' +
+        categories.map(qualificationCategoryLabel).join(' or ') + ' qualification. Tick it under Technical Qualification in Step 3.');
     }
-    checks.require(certificate, 'technical.certificate', 'Technical qualification certificate (Step 3)');
-    for (const message of licenceMismatchMessages(posts, qualification, values.postLicenceStreams, legacy)) checks.fail('technical.qualification', message);
   }
-
   if (pcaa?.holder) {
     checks.require(pcaa.number, 'technical.pcaa.number', 'PCAA licence number (Step 3)');
     if (!pcaa.valid) checks.fail('technical.pcaa.valid', 'Your B1 / B2 / ATC licence must be valid and PCAA-certified.');
-    else {
-      checks.require(pcaa.photo, 'technical.pcaa.photo', 'Licence photograph (Step 3)');
-      checks.require(pcaa.validUptoPhoto, 'technical.pcaa.validUptoPhoto', 'Valid-upto photograph (Step 3)');
-    }
   }
 }
 
 function checkTechnicalExperience(values: DraftValues, checks: Checks) {
-  const organisations = values.techExperience?.orgs ?? [];
-  organisations.forEach((org, index) => {
-    if (org.name) {
-      checks.require(org.certificate?.length, `techExperience.orgs.${index}.certificate`,
-        `Experience certificate for ${org.name} (Step 3 — letterhead, signed by Head of HR)`);
-    }
-  });
-  checks.require(organisations.some((org) => org.name), 'techExperience.orgs.0.name',
+  checks.require(values.techExperience?.orgs?.some((org) => org.name), 'techExperience.orgs.0.name',
     'Technical experience — add at least one organisation (Step 3)');
-  values.investigationExperience?.forEach((row, index) => {
-    if ((row.years ?? 0) > 0) {
-      checks.require(row.certificate, `investigationExperience.${index}.certificate`,
-        'Experience certificate for an investigation experience entry (Step 3)');
-    }
-  });
-  if (values.atc?.sector || values.atc?.institute) {
-    checks.require(values.atc.certificate, 'atc.certificate', 'ATC qualification certificate (Step 3)');
-  }
   values.courses?.forEach((course, index) => {
     if (!course.ticked) return;
-    const path = `courses.${index}`;
-    checks.require(course.name, `${path}.name`, 'Select an investigation course (Step 3)');
+    const path = 'courses.' + index;
+    checks.require(course.name, path + '.name', 'Select an investigation course (Step 3)');
     if (course.name?.startsWith('Other')) {
-      checks.require(course.other, `${path}.other`, "Please specify the 'Other' investigation course (Step 3)");
-    }
-    if (course.name) {
-      checks.require(course.certificate, `${path}.certificate`, `Qualification certificate for the course: ${course.name} (Step 3)`);
+      checks.require(course.other, path + '.other', "Please specify the 'Other' investigation course (Step 3)");
     }
   });
 }
@@ -161,7 +145,7 @@ export function checkEligibility(values: DraftValues, config: EligibilityConfig,
       checks.require(streamsFor(post, values.postLicenceStreams).length, 'postLicenceStreams.' + post, streamRequiredMessage(post));
     }
   }
-  checkPersonal(values.personal, config, checks);
+  checkPersonal(values.personal, config, checks, legacy);
   checkQualification(values, posts, checks);
   for (const [index, row] of (values.academics?.length ? values.academics : [{}]).entries()) {
     if (index > 0 && !row.level) continue;
@@ -175,8 +159,8 @@ export function checkEligibility(values: DraftValues, config: EligibilityConfig,
     }
   }
   const visible = visibleBlocks(posts);
+  checkTechnicalQualification(values, posts, checks, legacy);
   if (visible.technical) {
-    checkTechnicalQualification(values, posts, checks, legacy);
     checkTechnicalExperience(values, checks);
   }
   if (posts.some((key) => ['medical', 'hf'].includes(postFor(key).group))) {
@@ -185,9 +169,8 @@ export function checkEligibility(values: DraftValues, config: EligibilityConfig,
   }
   if (visible.driver) {
     checks.require(values.driving?.licenceType, 'driving.licenceType', 'Driving licence type — LTV / HTV / Both (Step 3)');
-    checks.require(values.driving?.front, 'driving.front', 'Driving licence — front side (Step 3)');
-    checks.require(values.driving?.back, 'driving.back', 'Driving licence — back side (Step 3)');
   }
+  if (!legacy) checks.require(values.documents?.bundle, 'documents.bundle', 'All documents (single PDF)');
   checks.require(values.personal?.photo, 'personal.photo', 'Photograph (Step 1)');
   checks.require(values.testCenter, 'testCenter', 'Preferred test centre (Step 2)');
 

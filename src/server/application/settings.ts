@@ -16,6 +16,7 @@ export function applicationSettings(now = new Date()): ApplicationConfig {
     today: portalDate(now), closingDate: publicEnv.NEXT_PUBLIC_CLOSING_DATE,
     ageMin: publicEnv.NEXT_PUBLIC_AGE_MIN, ageMax: publicEnv.NEXT_PUBLIC_AGE_MAX,
     feePerPost: publicEnv.NEXT_PUBLIC_FEE_PER_POST, recruitmentYear: publicEnv.NEXT_PUBLIC_RECRUITMENT_YEAR,
+    documentsPdfMaxBytes: Math.floor(publicEnv.NEXT_PUBLIC_DOCUMENTS_PDF_MAX_MB * 1024 * 1024),
     maxUploadBytes: Math.floor(publicEnv.NEXT_PUBLIC_MAX_UPLOAD_MB * 1024 * 1024),
     allowedUploadTypes: publicEnv.NEXT_PUBLIC_ALLOWED_UPLOAD_TYPES,
   };

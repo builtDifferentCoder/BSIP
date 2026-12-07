@@ -1,3 +1,4 @@
+import { feeBreakdown } from './fees';
 import { requiresStreams, streamsFor, type PostLicenceStreams } from '../data/post-streams';
 import { officeBase, officeIT, officeOther } from '../data/office';
 import { postFor, postKeys, type PostKey } from '../data/posts';
@@ -80,7 +81,7 @@ export type FeeLine = { key: string; label: string; posts: PostKey[]; amount: nu
  * candidate ticks under it (both → both fees; none yet → its own fee until chosen).
  * Every other post (ATC, Medical, Human Factor, non-technical) is charged separately.
  */
-export function feeBreakdown(selected: readonly PostKey[], feePerPost: number, streams?: unknown): FeeLine[] {
+export function legacyFeeBreakdown(selected: readonly PostKey[], feePerPost: number, streams?: unknown): FeeLine[] {
   const categories = new Map<'B1' | 'B2', PostKey[]>();
   const lines: FeeLine[] = [];
   const ticked = new Set(selected);
@@ -101,6 +102,6 @@ export function feeBreakdown(selected: readonly PostKey[], feePerPost: number, s
   return [...shared, ...lines];
 }
 
-export function totalFee(selected: readonly PostKey[], feePerPost: number, streams?: unknown) {
-  return feeBreakdown(selected, feePerPost, streams).reduce((sum, line) => sum + line.amount, 0);
+export function totalFee(selected: readonly PostKey[], feePerPost: number, streams?: PostLicenceStreams) {
+  return feeBreakdown(selected, feePerPost, streams).reduce((sum, row) => sum + row.fee, 0);
 }

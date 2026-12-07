@@ -39,35 +39,47 @@ describe('draft and submission payloads', () => {
     expect(draft.safeParse({ personal: { address: { province: 'Punjab', district: 'Other' } } }).success).toBe(true);
   });
 
-  it('accepts one supported technical qualification and validates its conditional fields', () => {
+  it('checks qualification rows and their conditional fields', () => {
     const values = applicationFixture();
-    for (const [technical, path] of [
-      [{ qualification: ['B1'] }, 'qualification'],
-      [{ qualification: 'Equivalent' }, 'qualification'],
-      [{ qualification: 'ATC' }, 'qualification'],
-      [{ qualification: 'B1' }, 'certificate'],
-      [{ ...technicalFixture('Equivalent/Military'), speciality: undefined }, 'speciality'],
-    ] as const) {
-      for (const schema of [draft, submit]) {
-        expect(schema.safeParse({ ...values, technical }).error?.issues).toContainEqual(expect.objectContaining({
-          path: ['technical', path],
-        }));
-      }
+    const b1 = { code: 'B1', institute: 'Demo' };
+    for (const qualifications of [
+      [], [{ ...b1, code: 'Unknown' }], [{ ...b1, institute: '' }], [b1, b1],
+      [{ ...b1, code: 'EQUIVALENT' }], [{ ...b1, code: 'MILITARY' }],
+      [{ ...b1, speciality: 'Airframe' }], [{ ...b1, militarySpeciality: 'B1' }],
+      [{ ...b1, code: 'MILITARY', militarySpeciality: 'Other' }],
+    ]) {
+      expect(draft.safeParse({ ...values, technical: { qualifications } }).success).toBe(false);
+      expect(submit.safeParse({ ...values, technical: { qualifications } }).success).toBe(false);
     }
-    expect(submit.safeParse({ ...values, technical: technicalFixture('Others') }).success).toBe(true);
-    expect(submit.safeParse({ ...values, technical: { qualification: 'None' } }).success).toBe(true);
-    expect(submit.safeParse({ ...values, technical: undefined }).error?.issues[0]?.path).toEqual(['technical', 'qualification']);
+    expect(submit.safeParse({ ...values, technical: { qualifications: [
+      { code: 'MILITARY', institute: 'School', militarySpeciality: 'B1' },
+      { code: 'EQUIVALENT', institute: 'Other school', speciality: 'Specialist' },
+    ] } }).success).toBe(true);
+    expect(submit.safeParse({ ...values, technical: undefined }).error?.issues[0]?.path).toEqual(['technical', 'qualifications']);
     expect(submit.safeParse({ ...values, testCenter: undefined, declarationAccepted: false }).error?.issues
       .map((issue) => issue.path)).toEqual([['testCenter'], ['declarationAccepted']]);
     expect(submit.safeParse({ ...values, academics: [...values.academics ?? [], { level: 'Other', obtained: 1, total: 2 }] })
       .error?.issues[0]?.path).toEqual(['academics', 1, 'levelOther']);
   });
 
-  it('drops stale speciality and certificate from a None draft', () => {
+  it('requires valid religion, disability and quota on submission', () => {
     const values = applicationFixture();
-    const technical = { ...technicalFixture('Others'), qualification: 'None' as const };
-    const normalized = normalizeForPosts(draft.parse({ ...values, technical }));
-    expect(normalized.technical).toEqual({ qualification: 'None', trainingInstitute: 'Demo Institute' });
+    for (const key of ['religion', 'disability', 'quota'] as const) {
+      expect(draft.safeParse({ ...values, personal: { ...values.personal, [key]: 'Unknown' } }).success).toBe(false);
+      expect(submit.safeParse({ ...values, personal: { ...values.personal, [key]: undefined } }).error?.issues[0]?.path)
+        .toEqual(['personal', key]);
+    }
+  });
+
+  it('accepts one required PDF within the independent bundle limit', () => {
+    const values = applicationFixture();
+    const file = fileRef('document', 'pdf');
+    const schema = submitSchema({ ...config, documentsPdfMaxBytes: 1200 });
+    expect(schema.safeParse({ ...values, documents: { bundle: file } }).success).toBe(true);
+    for (const bundle of [undefined, [file], fileRef('image', 'jpg'), { ...file, bytes: 1201 }]) {
+      expect(schema.safeParse({ ...values, documents: { bundle } }).success).toBe(false);
+    }
+    expect(draft.safeParse({ ...values, technical: { ...values.technical, certificate: file } }).success).toBe(false);
   });
 
   it('checks upload metadata, configured types and size', () => {
@@ -92,7 +104,7 @@ describe('normalization', () => {
     values.courses = [];
     values.additionalInformation = [];
     const normalized = normalizeForPosts(values);
-    expect(normalized).not.toHaveProperty('technical');
+    expect(normalized.technical?.qualifications).toEqual(values.technical?.qualifications);
     expect(normalized).not.toHaveProperty('driving');
     expect(normalized).not.toHaveProperty('techExperience');
     expect(normalized).not.toHaveProperty('atc');
@@ -151,11 +163,11 @@ describe('authentication and receipt payloads', () => {
     ]) expect(schema.safeParse({ ...receipt, ...input }).success).toBe(false);
   });
 
-  it('has 18 posts and formats the fee in term 19', () => {
+  it('has 18 posts and formats the category fee in the terms', () => {
     expect(postKeys).toHaveLength(18);
     expect(postKeys.reduce((sum, key) => sum + postFor(key).seats, 0)).toBe(34);
-    expect(termsFor(2190).terms).toHaveLength(17);
-    expect(termsFor(2190).feeParagraph).toContain('Rs. 2,190/- charged for each post selected');
+    expect(termsFor(2190).terms).toHaveLength(20);
+    expect(termsFor(2190).sections[1].paragraphs[0]).toContain('Rs. 2,190/- per category');
     expect(termsFor(2190).notes).toHaveLength(3);
   });
 });

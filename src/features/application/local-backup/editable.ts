@@ -7,6 +7,7 @@ export function editableValues(values: DraftValues): DraftValues {
       passportNumber: personal.passportNumber, mobile: personal.mobile, email: personal.email, address: personal.address,
     } }),
     documents: values.documents,
+    testCenter: values.testCenter,
     academics: values.academics?.length ? [{}, ...values.academics.slice(1)] : undefined,
     techExperience: values.techExperience,
     atc: values.atc,
@@ -24,7 +25,7 @@ export function restoreEditable(saved: DraftValues, backup: DraftValues): DraftV
   }
 
   return {
-    ...saved, ...defined(backup), testCenter: saved.testCenter,
+    ...saved, ...defined(backup),
     personal: { ...saved.personal, ...defined(backup.personal) },
     technical: saved.technical,
     ...(backup.academics && { academics: [saved.academics?.[0] ?? {}, ...backup.academics.slice(1)] }),
@@ -35,5 +36,5 @@ export function submittedPatch(values: DraftValues) {
   const patch = editableValues(values);
   // The API replaces arrays as a whole. Send the unchanged locked first row with editable rows.
   if (values.academics?.length) patch.academics = values.academics;
-  return { ...patch, atc: values.atc && { ...values.atc, certificate: values.atc.certificate ?? null } };
+  return { ...patch, documents: values.documents && { bundle: values.documents.bundle ?? null } };
 }

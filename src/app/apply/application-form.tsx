@@ -1,7 +1,7 @@
 'use client';
 
 import { usePathname } from 'next/navigation';
-import { useEffect, useRef, type MouseEvent } from 'react';
+import { useEffect, useMemo, useRef, type MouseEvent } from 'react';
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
 import { formatMoney, site } from '@/config/site';
 import { PostSpecificCard } from '@/features/application/cards/post-specific/post-specific-card';
@@ -9,7 +9,8 @@ import type { ApplicationConfig } from '@/features/application/config';
 import { postFor } from '@/features/application/data/posts';
 import { termsFor } from '@/features/application/data/terms';
 import { readApplicationPreference, writeApplicationPreference } from '@/features/application/local-backup/storage';
-import { applicationSteps, applicationStepPath, parseStep, stepForField, stepTitles, type ApplicationStep } from '@/features/application/steps';
+import { InvestigationExperience } from '@/features/application/cards/post-specific/investigations';
+import { activeSteps, applicationStepPath, parseStep, stepForField, stepTitles, type ApplicationStep } from '@/features/application/steps';
 import { loginPath } from '@/features/auth/redirect';
 import { ReviewSummary } from './review-summary';
 import { totalFee } from '@/features/application/logic/derive';
@@ -22,7 +23,8 @@ export function ApplicationForm({ userId, accountCnic, accountEmail, accountMobi
   const { busy, error, conflict, eligibility, expired, ready, restored, submitted, values } = app;
   const pathname = usePathname();
   const requested = parseStep(pathname.split('/')[2]);
-  const step = requested ?? app.firstIncomplete;
+  const applicationSteps = useMemo(() => activeSteps(values.posts ?? []), [values.posts]);
+  const step = requested && applicationSteps.includes(requested) ? requested : app.firstIncomplete;
   const index = applicationSteps.indexOf(step);
   const firstIncompleteIndex = submitted ? applicationSteps.length : applicationSteps.indexOf(app.firstIncomplete);
   const initialized = useRef(false);
@@ -35,7 +37,7 @@ export function ApplicationForm({ userId, accountCnic, accountEmail, accountMobi
       initialized.current = true;
       const lastStep = restored ? parseStep(readApplicationPreference(userId, 'step')) : undefined;
       const desired = requested ?? lastStep ?? app.firstIncomplete;
-      const allowed = applicationSteps.indexOf(desired) <= firstIncompleteIndex;
+      const allowed = applicationSteps.includes(desired) && applicationSteps.indexOf(desired) <= firstIncompleteIndex;
       const initial = allowed ? desired : app.firstIncomplete;
       if (requested !== initial) {
         window.history.replaceState(null, '', applicationStepPath(initial));
@@ -58,7 +60,7 @@ export function ApplicationForm({ userId, accountCnic, accountEmail, accountMobi
       focusPath.current = '';
       requestAnimationFrame(() => focusApplicationField(field));
     }
-  }, [app.fieldAttention, app.firstIncomplete, firstIncompleteIndex, ready, requested, restored, step, userId]);
+  }, [app.fieldAttention, app.firstIncomplete, applicationSteps, firstIncompleteIndex, ready, requested, restored, step, userId]);
 
   function navigate(next: ApplicationStep, field?: string) {
     app.flush();
@@ -83,7 +85,7 @@ export function ApplicationForm({ userId, accountCnic, accountEmail, accountMobi
   const eligible = eligibility?.status === 'eligible' || eligibility?.status === 'eligible_with_warnings';
   const selected = values.posts ?? [];
   const labels = selected.map((post) => postFor(post).label).join('; ');
-  const fee = formatMoney(totalFee(selected, config.feePerPost, values.postLicenceStreams));
+  const fee = formatMoney(app.submittedFee ?? totalFee(selected, config.feePerPost, values.postLicenceStreams));
 
   return <>
     {expired && <div className="result warn" role="alert">
@@ -118,8 +120,11 @@ export function ApplicationForm({ userId, accountCnic, accountEmail, accountMobi
       {step === 'personal' && <PersonalCard app={app} accountCnic={accountCnic} config={config} />}
       {step === 'posts' && <PostsCard app={app} feePerPost={config.feePerPost} />}
       {step === 'requirements' && <PostSpecificCard app={app} config={config} />}
-      {step === 'documents' && <DocumentsCard app={app} />}
-      {step === 'review' && <ApplicationCard step={5} title="Review, Check Eligibility, Declaration & Submit">
+      {step === 'documents' && <DocumentsCard app={app} step={index + 1} />}
+      {step === 'investigation' && <ApplicationCard step={index + 1} title={stepTitles.investigation}>
+        <InvestigationExperience app={app} />
+      </ApplicationCard>}
+      {step === 'review' && <ApplicationCard step={index + 1} title="Review, Check Eligibility, Declaration & Submit">
         <ReviewSummary values={{ ...app.reviewValues, personal: { ...app.reviewValues.personal, cnic: accountCnic } }} follow={follow} />
         {submitted ? <div className="result ok">
           <h3>Application submitted</h3><a href="/voucher">View voucher</a>
@@ -155,9 +160,11 @@ export function ApplicationForm({ userId, accountCnic, accountEmail, accountMobi
           <div className="terms" tabIndex={0} aria-label="Terms & Conditions">
             <b>TERMS &amp; CONDITIONS</b>
             <ol>{declaration.terms.map((term) => <li key={term}>{term}</li>)}</ol>
-            <p>{declaration.feeParagraph}</p>
             <b>Note:-</b>
             <ol>{declaration.notes.map((note) => <li key={note}>{note}</li>)}</ol>
+            {declaration.sections.map(({ heading, paragraphs }) => <section key={heading}>
+              <b>{heading}</b>{paragraphs.map((paragraph) => <p key={paragraph}>{paragraph}</p>)}
+            </section>)}
           </div>
           <div className="checkline">
             <input type="checkbox" id="declarationAccepted" disabled={busy} {...app.form.register('declarationAccepted')} />

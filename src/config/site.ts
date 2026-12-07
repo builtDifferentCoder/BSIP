@@ -39,6 +39,7 @@ export const site = {
     ? dates.format(new Date(publicEnv.NEXT_PUBLIC_CLOSING_DATE))
     : 'To be announced',
   ageRangeLabel: `${publicEnv.NEXT_PUBLIC_AGE_MIN}–${publicEnv.NEXT_PUBLIC_AGE_MAX} years`,
+  documentsPdfMaxMb: publicEnv.NEXT_PUBLIC_DOCUMENTS_PDF_MAX_MB,
   maxUploadMb: publicEnv.NEXT_PUBLIC_MAX_UPLOAD_MB,
   maxUploadBytes: Math.floor(publicEnv.NEXT_PUBLIC_MAX_UPLOAD_MB * 1024 * 1024),
   allowedUploadTypes: publicEnv.NEXT_PUBLIC_ALLOWED_UPLOAD_TYPES,

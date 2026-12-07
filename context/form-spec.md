@@ -1,8 +1,19 @@
 # Application form specification
 
-The application has five pages under /apply/[step]. Read [Eligibility rules](eligibility-rules.md) for gating and [Open questions](open-questions.md) for implementation defaults. Use the approved reference for the form layout and copy where this specification gives no revisions.
+The application has five or six pages under /apply/[step], depending on the posts selected. Read [Eligibility rules](eligibility-rules.md) for gating and [Open questions](open-questions.md) for implementation defaults. Use the approved reference for the form layout and copy where this specification gives no revisions.
 
 ## Client change log
+
+### Client change log — 2026-12-08
+
+- Require Religion, Disability and Quota. Lock these answers after submission. Use the seven approved quota choices in `data/quotas.ts`.
+- Show the Technical Qualification checkboxes for every candidate. Require an institute for each selected qualification and the relevant speciality for Equivalent/Others and Military. Check each selected post against its category and selected streams. Lock qualification rows after submission.
+- Keep PCAA holder, number and validity. Remove its photo uploads and every other upload from Post-Specific Requirements.
+- Start technical experience with one organisation and one aircraft row. Allow ten organisations and removable additional organisations and aircraft rows.
+- Insert the Aircraft Investigation Qualification & Experience page after Post-Specific Requirements for selections that show technical experience. Keep the `investigationExperience` data path and calculate the step numbers from the visible pages.
+- Replace Supporting Documents with Mandatory / Additional documents to be uploaded. Show the technical list when any post is in the technical group of Step 2. Require one editable `documents.bundle` PDF using the independent size limit.
+- Charge once per fee category, including both ATS posts in one category and each selected B1/B2 stream in its category. Existing vouchers keep their issued amounts.
+- Use the updated declaration, notes and advertisement sections. Test centre changes close after the configured closing date in Asia/Karachi. Recover draft data and retire obsolete uploads on the next save. Show old submitted uploads under Older documents in admin.
 
 ### Client change log — 2026-12-06
 
@@ -40,13 +51,13 @@ The application has five pages under /apply/[step]. Read [Eligibility rules](eli
 ## Flow changes approved by the client
 
 - The form flow is Eligibility → Declaration & Submit → Voucher → Receipt. Remove the original in-form Payment card. The server issues a voucher when submission succeeds, and the browser opens `/voucher`. The applicant pays outside the site and returns to upload a receipt.
-- Use the routes /apply/personal, /apply/posts, /apply/requirements, /apply/documents and /apply/review. /apply resumes an allowed saved step or opens the first incomplete page.
+- Use the routes /apply/personal, /apply/posts, /apply/requirements, /apply/investigation (technical selections only), /apply/documents and /apply/review. /apply resumes an allowed saved step or opens the first incomplete page.
 - Show step number, name and navigation above each numbered card. Mark completed steps with a check and allow navigation up to the first incomplete step.
 - Save & Continue validates the current page against its shared submit rules, links errors to fields, uploads pending files and saves the draft before moving forward. Offline saves keep a local copy and continue, then sync on reconnect. Preserve the local copy on authentication expiry.
 - Back keeps locally backed-up edits. Save writes a partial draft and stays on the page. Keep save status, reload recovery, beforeunload and logout protection across routes.
 - After submission, locked fields are read-only. Update & Continue uses PATCH. Review shows the submitted summary and voucher link.
 
-Unless marked otherwise, text inputs are optional, trimmed for presence checks and have no sample pattern or length restriction. “Required” means the sample eligibility or submission handler checks it, unless a row explicitly describes a label-only requirement. Image/PDF uploads accept `.jpg,.jpeg,.png,.pdf`. The Step 4 hint advertises a 5 MB per-file limit. The sample does not check size or inspect content. The portal enforces the configured type and size limits. Organisation experience certificates and Supporting Documents accept up to 100 files per field. Each other upload accepts one file.
+Unless marked otherwise, text inputs are optional, trimmed for presence checks and have no sample pattern or length restriction. “Required” means the sample eligibility or submission handler checks it, unless a row explicitly describes a label-only requirement. The portal enforces the configured type and size limits. The application accepts a passport photograph and a single document bundle PDF. The PDF has an independent size limit.
 
 ## 1. Personal Information
 
@@ -61,6 +72,8 @@ City and district detail fields appear when their corresponding selection is Oth
 | CNIC number | Read-only text showing the account CNIC with dashes | Comes from the signed-in account. |
 | Passport number (optional) | Text | Optional |
 | Gender | Select with a blank initial choice, then Male, Female, Transgender | Required |
+| Religion | Select Muslim or Non-Muslim | Required and locked after submission |
+| Disability | Select Yes or No | Required and locked after submission |
 | Mobile number | Telephone input with numeric keypad, maximum 11 characters | Required. Exactly 11 digits starting with 03. Starts with the account mobile when the application value is blank. |
 | Email | Email with email autocomplete | Required. Uses sign-up validation and starts with the account email when the application value is blank. |
 | Permanent address | Text, max 200, placeholder “House no., street, area / mohallah” | Required |
@@ -70,6 +83,7 @@ City and district detail fields appear when their corresponding selection is Oth
 | District | Select, initially disabled | Required. Use the selected province's list. |
 | Please specify your district | Text | Visible and required only for Other. |
 | Domicile | Text | Required |
+| Quota | Select from `data/quotas.ts` | Required and locked after submission |
 | Temporary / current address | Text, max 300, preceded by “Same as permanent address” checkbox | Required |
 
 The postal-address hint lists permanent address, tehsil, province, city, district, domicile and temporary address in that order.
@@ -84,10 +98,10 @@ The postal-address hint lists permanent address, tehsil, province, city, distric
 
 ## 2. Posts Applied For
 
-Each post has its own checkbox. At least one post is needed for eligibility. “Technical posts (BPS-15 or below)” contains tech, medical and hf, in catalogue order. “Non-technical posts (BPS-15 or below)” contains nontech, it and driver, in catalogue order. Each row shows the exact label, seats, fee, skill test and any fixed B1, B2 or ATC category. The typing and shorthand figures are catalogue data.
+Each post has its own checkbox. At least one post is needed for eligibility. “Technical posts (BPS-15 or below)” contains tech, medical and hf, in catalogue order. “Non-technical posts (BPS-15 or below)” contains nontech, it and driver, in catalogue order. Each row shows the exact label, seats, skill test and any fixed B1, B2 or ATC category. The typing and shorthand figures are catalogue data.
 
-- B1-only and B2-only posts can be selected together. Technical Assistant (Operation Room) and Technical Assistant (Ops Investigator) each show separate B1 and B2 checkboxes. Selecting the parent post enables those choices. Choose at least one stream for each of these posts. The fee is per post. A required Preferred test centre select groups alphabetical headquarters by configured province and stores the centre ID. Punjab and Sindh each supply one centre per district. Islamabad supplies one centre.
-- When one or more posts are selected → show the count, each selected label with fee, skill test, advertised education and the fixed category or selected streams if present, and the total. Calculate the total from the configured per-post fee × count, and derive the examples for two and three posts from that same fee.
+- B1-only and B2-only posts can be selected together. Technical Assistant (Operation Room) and Technical Assistant (Ops Investigator) each show separate B1 and B2 checkboxes. Selecting the parent post enables those choices. Choose at least one stream for each of these posts. The fee is per category. A required Preferred test centre select groups alphabetical headquarters by configured province and stores the centre ID. Punjab and Sindh each supply one centre per district. Islamabad supplies one centre.
+- Show selected posts, advertised education and streams, then list the distinct fee categories and total.
 - When no post is selected → hide the selected-post summary and all conditional Step 3 blocks. The post-specific walkthrough starts after at least one is selected.
 - When posts change → recompute Step 3 options and requirements, and reset eligibility and declaration. Refresh the qualification choices, technical licence hint and office table.
 
@@ -124,42 +138,25 @@ The hint reads “Add every qualification you hold, from Matric to your highest 
 
 ### Technical Qualification
 
-- Use a radio group with B1, B2, Equivalent/Military, Others and None in that order. A selected technical post requires one choice. The hint reads “Your selected technical post(s) require: {categories}.”
-- Equivalent/Military and Others require “Please specify (speciality in aircraft maintenance)” with the placeholder “e.g. Airframe / Avionics speciality”. Switching to another option clears the field.
-- Show the original None advisory and the optional “Training institute” with the placeholder “Name of the training institute”. Each choice except None requires one “Technical qualification certificate”. None hides the file field and removes its draft file on the next save.
-- Keep qualification, speciality, training institute and certificate in technical, and lock them after submission. Recover older drafts from their previous licence values and keep evidence from the first block. Preserve submitted records and their historical evidence. Show the single qualification and its saved details in Review, on the voucher page and in the admin modal.
+Show B1, B2, ATS, Med, HF, Military, Equivalent/Others and Non-technical for every candidate. At least one checkbox is required. Each selected option requires an institute (120 characters). Equivalent/Others also requires a speciality. Military uses the B1, B2 or ATS speciality dropdown. Store the rows in `technical.qualifications` and lock them after submission.
 
 ### PCAA Licence
 
-- When the optional “I am a PCAA licence holder.” checkbox is checked → show “PCAA licence number” (text) and “My licence is valid & PCAA certified.” (checkbox). Both are checked for eligibility for technical posts. An unchecked validity box fails eligibility.
-- When validity is checked for a holder → show “Licence photograph” and “Valid-upto photograph” (image/PDF files), both required in the applicable eligibility branch.
-- When holder is unchecked → hide number, validity and both files. Reset the validity checkbox as in the sample.
+For technical posts, licence holders supply the number and confirm validity and PCAA certification.
 
 ### Technical Experience — Aviation Maintenance / Engineering Field
 
-Show four panels, “Organisation 01” to “Organisation 04”. At least one must be named. Each has “Name of organisation” (text), “Sector” (select with blank, Civil, Military), four initial aircraft/helicopter rows and “Experience certificate — Organisation 0N” (image/PDF file).
-
-- When an organisation is named → require its certificate on its letterhead signed by Head of HR. The sample does not validate sector or individual rows.
-- When “+ Add another aircraft / helicopter row” is used → append a row inside that organisation with “Aircraft / Helicopter Type” (text), “Years” (number, min 0, step 0.5) and “Months” (integer, 0–11).
-- When row durations change → update “Total technical experience: {total} years”, combining years + months ÷ 12 across all rows and rounding to the nearest tenth. Apply no threshold.
+Start with Organisation 01 and one aircraft or helicopter row. Allow up to ten organisations, each with sector, name, and aircraft types with years and months. Extra organisations and rows can be removed. Require at least one named organisation and retain the live total.
 
 ### Air Traffic Controller Assistant Experience
 
-Optional by default. Show “Sector” (blank/Civil/Military select), “Training institute” (text), “Years” (number, min 0, step 0.5), “Months” (integer, 0–11) and “ATC qualification certificate” (image/PDF file).
-
-- When sector or institute is entered → require the certificate. A duration on its own does not trigger the requirement.
-
-### Aircraft Accident Investigation Experience
-
-Show three fixed panels in appendix order, each with “No. of years” (number, min 0, step 0.5), “Institute” (text) and “Experience certificate” (image/PDF file).
-
-- When a panel has positive years → require its certificate. Sum the three numeric durations and round to the nearest tenth for the investigation total. The sample uses that total in CSV.
+Keep Sector, Training institute, Years and Months as optional fields.
 
 ### Investigation Courses (if any)
 
 Show nine optional checkboxes in appendix order.
 
-- Always show “Training institute” (optional text) and “Certificate” (image/PDF file) for each course. When ticked → require its certificate.
+- Always show the optional Training institute field. Require the specification for a ticked Other course.
 - For courses starting with Other, show “Specify the course” (text) beside the label. Require it when the corresponding box is ticked.
 
 ### Additional Information — Investigations (if any)
@@ -173,12 +170,11 @@ Each of the five appendix categories has an optional “Number of investigations
 
 - When the Office block is visible → show ordered rows from the appendix. When an IT post is selected → insert Networking and Hardware speciality as shown there.
 - When a row is displayed → offer optional Self and Trained radios, with neither selected initially. Any Other Software row also shows “Specify software” (optional text).
-- Show “Qualification Certificate (if trained)” (image/PDF file) for every row. Require it only when Trained is selected.
-- Keep answers and pending certificates attached to their software names when changes to the selected posts insert or remove the IT rows. Saving stores the rows applicable to the selected posts.
+- Associate answers with their software names when the selected posts insert or remove IT rows.
 
 ### Driving Licence
 
-- When driver is selected → require “Driving Licence” (radio choices “LTV — Valid”, “HTV — Valid”, “LTV & HTV — Both Valid”) and both image/PDF files “Licence — front side” and “Licence — back side”. See the open question about Term 9.
+- When driver is selected → require “Driving Licence” (radio choices “LTV — Valid”, “HTV — Valid”, “LTV & HTV — Both Valid”). See the open question about Term 9.
 
 ### Experience — one row for each job
 
@@ -189,11 +185,15 @@ Start with three rows. Columns are “Organisation / Institution” (text), “D
 - When any row's years change → show “Total experience: {total} years”, summing positive Years values and rounding to the nearest tenth.
 - When a medical or HF post is selected → require a rounded total above zero. For other groups with this table visible, entries are optional.
 
-## 4. Supporting Documents
+## Aircraft Investigation Qualification & Experience
 
-Show the optional multiple-file “Experience certificate(s) (optional)” control with a hint that candidates may attach relevant experience evidence.
+For selections that show technical experience, insert this page after Post-Specific Requirements. Keep the three Aircraft Accident Investigation Experience blocks and their years and institute fields at `investigationExperience`.
 
-## 5. Review, Check Eligibility, Declaration & Submit
+## Mandatory / Additional documents to be uploaded
+
+Show the checklist in `data/documents.ts` and the testing notice. Require one PDF under `documents.bundle`. Its configured limit defaults to 10 MB.
+
+## Review, Check Eligibility, Declaration & Submit
 
 Summarize pages 1–4 in read-only groups with an Edit link for each. “Check My Eligibility” runs the shared rules and shows the sample result boxes. Incomplete items navigate to their page and focus the exact field. Eligible outcomes, including warnings, reveal the declaration. Edits reset eligibility and declaration before submission.
 
@@ -282,7 +282,9 @@ Matric, Intermediate, Bachelor, Master, MPhil, PhD, DAE, Diploma, Other.
 
 Insert `Networking` and `Hardware speciality` after `Other Software` when IT Assistant is selected. Finish with `Other Software — 2nd` and `Other Software — 3rd` in either variant.
 
-### Terms & Conditions
+### Previous Terms & Conditions (6 December revision)
+
+The current declaration text and advertisement sections live in `src/features/application/data/terms.ts`.
 
 **TERMS & CONDITIONS**
 

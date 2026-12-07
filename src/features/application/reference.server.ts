@@ -74,8 +74,10 @@ ${centerOptions}
   form = form.replace(/<div class="terms" tabindex="0">[\s\S]*?<\/div>/, () =>
     '<div class="terms" tabindex="0"><b>TERMS &amp; CONDITIONS</b><ol>' +
     declaration.terms.map((term) => '<li>' + escapeHtml(term) + '</li>').join('') +
-    '</ol><p>' + escapeHtml(declaration.feeParagraph) + '</p><b>Note:-</b><ol>' +
-    declaration.notes.map((note) => '<li>' + escapeHtml(note) + '</li>').join('') + '</ol></div>');
+    '</ol><b>Note:-</b><ol>' +
+    declaration.notes.map((note) => '<li>' + escapeHtml(note) + '</li>').join('') + '</ol>' + declaration.sections.map(({ heading, paragraphs }) =>
+      '<section><b>' + escapeHtml(heading) + '</b>' + paragraphs.map((paragraph) => '<p>' + escapeHtml(paragraph) + '</p>').join('') + '</section>'
+    ).join('') + '</div>');
   return renamePrimaryButtons(form);
 }
 

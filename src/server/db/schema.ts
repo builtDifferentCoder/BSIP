@@ -127,6 +127,7 @@ export const pendingAssetDeletions = pgTable('pending_asset_deletions', {
 ]);
 
 export type BankSnapshot = {
+  feeCategories?: string[];
   bankName: string;
   accountTitle: string;
   accountNumber: string;

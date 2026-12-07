@@ -1,3 +1,4 @@
+import { recoverApplicationDraft } from '../schema/draft-recovery';
 import { recoverDraftLicences, recoveredLicenceFilePath } from '../schema/licence-drafts';
 import { expect, it } from 'vitest';
 import { migrateSavedForm, migratedTechnicalCertificatePath } from '../migrate-form-2026-12-04';
@@ -60,4 +61,22 @@ it('recovers single-choice draft qualifications and keeps only the first certifi
     const legacy = recoverDraftLicences({ technical: { licences: [{ category: old, speciality: 'Airframe' }] } });
     expect(legacy.data.technical).toEqual(speciality ? { qualification, speciality } : { qualification });
   }
+});
+
+it('recovers older draft choices and strips retired references without moving the investigation data', () => {
+  const file = { publicId: 'obsolete' };
+  const result = recoverApplicationDraft({
+    technical: { qualification: 'Equivalent/Military', speciality: 'Airframe', trainingInstitute: 'School',
+      certificate: file, pcaa: { holder: true, photo: file } },
+    techExperience: { orgs: [{ certificate: [file] }, { name: 'Organisation', aircraft: [{}, { years: 2 }] }] },
+    investigationExperience: [{ institute: 'Authority', certificate: file }],
+    driving: { licenceType: 'LTV', front: file, back: file },
+    documents: { experience: [file] },
+  });
+  expect(result).toEqual({
+    technical: { qualifications: [{ code: 'EQUIVALENT', institute: 'School', speciality: 'Airframe' }], pcaa: { holder: true } },
+    techExperience: { orgs: [{ name: 'Organisation', aircraft: [{ years: 2 }] }] },
+    investigationExperience: [{ institute: 'Authority' }], driving: { licenceType: 'LTV' }, documents: {},
+  });
+  expect(recoverApplicationDraft({ technical: { qualification: 'None' } }).technical).toEqual({ qualifications: [] });
 });

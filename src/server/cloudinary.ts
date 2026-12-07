@@ -3,6 +3,7 @@ import { randomUUID } from 'node:crypto';
 import { v2 as cloudinary } from 'cloudinary';
 import { z } from 'zod';
 import { loadCloudinaryEnv, publicEnv } from '@/lib/env';
+import { documentsPdfPolicy } from '@/features/application/config';
 import { fileRefSchema, type FileRef } from '@/features/application/schema/file-ref';
 import { RouteError } from './auth/errors';
 import { fileField, fileSlug } from './application/file-fields';
@@ -25,6 +26,8 @@ function cloudSettings() {
 function fieldPolicy(path: string) {
   const field = fileField(path);
   if (!field) throw new RouteError(422, 'INVALID_FILE_FIELD', 'Choose an upload field from the application.');
+  if (path === 'documents.bundle') return { ...field, allowedFormats: ['pdf'],
+    maxBytes: documentsPdfPolicy({}).maxUploadBytes };
   const allowedFormats = [...new Set(publicEnv.NEXT_PUBLIC_ALLOWED_UPLOAD_TYPES.map((value) =>
     value === '.jpeg' ? 'jpg' : value.slice(1)))].filter((value) =>
     ['jpg', 'png', 'pdf'].includes(value) && (!field.photo || value !== 'pdf'));

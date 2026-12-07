@@ -12,9 +12,14 @@ import { domicileGroups, isDomicile } from '@/features/application/data/domicile
 import { licenceStreams, postLabel, requiresStreams, streamsFor } from '@/features/application/data/post-streams';
 import { isMultipleApplicationFile } from '@/features/application/schema/file-fields';
 import { postFor, postKeys, type PostKey } from '@/features/application/data/posts';
-import { isLockedPath, valueAtPath } from '@/features/application/locked-fields';
+import { disabilityOptions, quotas, religions } from '@/features/application/data/quotas';
+import { documents, technicalDocuments } from '@/features/application/data/documents';
+import { testSelectionNotice } from '@/features/application/data/terms';
+import { feeBreakdown } from '@/features/application/logic/fees';
+import { stepTitles } from '@/features/application/steps';
+import { closedCentreMessage, isLockedPath, valueAtPath } from '@/features/application/locked-fields';
 import { ageParts, ageText } from '@/features/application/logic/age';
-import { feeBreakdown, totalFee } from '@/features/application/logic/derive';
+import { totalFee } from '@/features/application/logic/derive';
 import { formatCnic } from '@/features/application/schema/cnic';
 import type { DraftValues } from '@/features/application/schema/draft';
 import type { FileRef } from '@/features/application/schema/file-ref';
@@ -40,7 +45,7 @@ export function Locked() {
 }
 
 export function useField({ app, path }: Pick<Label, 'app' | 'path'>) {
-  const locked = app.submitted && isLockedPath(path);
+  const locked = app.submitted && (isLockedPath(path) || (path === 'testCenter' && !app.testCentreEditable));
   const message = app.form.getFieldState(path, app.form.formState).error?.message;
   return { locked, message, disabled: locked || !app.ready || app.busy };
 }
@@ -87,15 +92,15 @@ function SelectField({ app, path, label, required, choices, placeholder = '— S
   </div>;
 }
 
-export function FileField({ app, path, label, required, multiple, photo, bare, className, style, onPick, showRequiredMark = true }: Omit<Label, 'path'> & {
+export function FileField({ app, path, label, required, multiple, photo, bare, className, style, onPick, hint, showRequiredMark = true }: Omit<Label, 'path'> & {
   path: Parameters<ApplicationUI['pick']>[0]; multiple?: boolean; photo?: boolean; bare?: boolean;
-  className?: string; style?: CSSProperties; onPick?: () => void; showRequiredMark?: boolean;
+  className?: string; style?: CSSProperties; hint?: string; onPick?: () => void; showRequiredMark?: boolean;
 }) {
   const { locked, message, disabled } = useField({ app, path });
   const persisted = valueAtPath(app.values, path) as FileRef | FileRef[] | undefined;
   const files = Array.isArray(persisted) ? persisted : persisted ? [persisted] : [];
-  const accept = site.allowedUploadTypes.filter((extension) => !photo || extension !== '.pdf').join(',');
-  return <UploadField path={path} label={label} accept={accept} required={required} multiple={multiple ?? isMultipleApplicationFile(path)} bare={bare}
+  const accept = path === 'documents.bundle' ? '.pdf' : site.allowedUploadTypes.filter((extension) => !photo || extension !== '.pdf').join(',');
+  return <UploadField path={path} label={label} accept={accept} hint={hint} required={required} multiple={multiple ?? isMultipleApplicationFile(path)} bare={bare}
     className={className} style={style} showRequiredMark={showRequiredMark} disabled={disabled} message={message}
     lockedNote={locked ? 'Cannot be changed after submission' : undefined}
     files={files} remove={(source, index) => app.removeFile(path, source, index)} pending={app.pending[path]} status={app.statuses[path]} pick={(selected) => {
@@ -130,6 +135,8 @@ export function PersonalCard({ app, accountCnic, config }: { app: ApplicationUI;
     </div>
     <div className="row2">
       <SelectField app={app} path="personal.gender" label="Gender" choices={['Male', 'Female', 'Transgender']} required />
+      <SelectField app={app} path="personal.religion" label="Religion" choices={religions} required />
+      <SelectField app={app} path="personal.disability" label="Disability" choices={disabilityOptions} required />
       <InputField app={app} path="personal.mobile" label="Mobile number" type="tel"
         inputMode="numeric" maxLength={11} placeholder="03001234567" required />
     </div>
@@ -160,7 +167,10 @@ export function PersonalCard({ app, accountCnic, config }: { app: ApplicationUI;
         {address?.district === 'Other' && <InputField app={app} path="personal.address.districtOther"
           label="Please specify your district" placeholder="Write your district name" required />}
       </div>
-      <DomicileField app={app} />
+      <div>
+        <DomicileField app={app} />
+        <SelectField app={app} path="personal.quota" label="Quota" choices={quotas} required />
+      </div>
     </div>
     <label className="checkline">
       <input type="checkbox" id="personal.address.sameAsPermanent" checked={!!address?.sameAsPermanent}
@@ -182,6 +192,7 @@ export function PostsCard({ app, feePerPost }: { app: ApplicationUI; feePerPost:
   const selected = app.values.posts ?? [];
   const { locked, disabled, message } = useField({ app, path: 'posts' });
   const fee = formatMoney(feePerPost);
+  const legacyFee = app.submitted && !app.values.technical?.qualifications;
   function toggle(key: PostKey, checked: boolean) {
     const next = postKeys.filter((candidate) => candidate === key ? checked : selected.includes(candidate));
     void app.changePosts(next);
@@ -200,8 +211,7 @@ export function PostsCard({ app, feePerPost }: { app: ApplicationUI; feePerPost:
             checked={checked} disabled={disabled}
             onChange={(event) => toggle(key, event.currentTarget.checked)} />
           <label htmlFor={key === postKeys[0] ? 'posts' : 'post-' + key}>
-            <b>{post.label}</b> — {post.seats} {post.seats > 1 ? 'posts' : 'post'} &nbsp;|&nbsp; Fee: <b>{fee}</b>
-            {post.licCat && post.licCat !== 'ATC' && <> per category</>}
+            <b>{post.label}</b> — {post.seats} {post.seats > 1 ? 'posts' : 'post'}
             {' '}&nbsp;|&nbsp; Skill test: {post.skill}
             {post.licCat && !requiresStreams(key) && <> &nbsp;|&nbsp; <b>{post.licCat}</b></>}
           </label>
@@ -229,12 +239,12 @@ export function PostsCard({ app, feePerPost }: { app: ApplicationUI; feePerPost:
   }
 
   return <ApplicationCard step={2} title="Posts Applied For">
-    <p className="hint">Tick one or more posts. The fee is {fee} per post, except technical posts of the same licence category: all B1 posts share one fee of {fee}, and all B2 posts share one fee of {fee}. The total fee below updates automatically as you tick. The rest of the form changes according to the posts you tick.</p>
+    <p className="hint">Tick one or more posts. The fee is {fee} per category. The total updates as you select posts and streams. The rest of the form changes according to the posts you tick.</p>
     {group(true)}
     {group(false)}
     {locked && <Locked />}
     <FieldMessage path="posts" message={message} />
-    <div className="notebox"><b>Example:</b> tick 2 B1 posts and the total fee is {fee} (one B1 fee). Tick a B1 post and a B2 post and it is {formatMoney(2 * feePerPost)}. Every other post (ATC, Medical, Human Factor and non-technical) is {fee} each.</div>
+    <div className="notebox"><b>Example:</b> two ATS posts cost {fee} together. Applying for B1 and B2 costs {formatMoney(2 * feePerPost)}.</div>
     {!!selected.length && <div className="reqbox">
       <b>Your selected posts ({selected.length}):</b>
       <ul>{selected.map((key) => {
@@ -242,19 +252,21 @@ export function PostsCard({ app, feePerPost }: { app: ApplicationUI; feePerPost:
         return <li key={key}><b>{postLabel(key, app.values.postLicenceStreams)}</b> &nbsp;|&nbsp; {post.skill} &nbsp;|&nbsp; {post.eduText}
           {post.licCat && !requiresStreams(key) && <> &nbsp;|&nbsp; <b>{post.licCat}</b></>}</li>;
       })}</ul>
-      <b>Fee:</b>
-      <ul>{feeBreakdown(selected, feePerPost, app.values.postLicenceStreams).map((line) =>
-        <li key={line.key}>{line.posts.length > 1 || line.key.startsWith('category:') ? <>{line.label}: {line.posts.map((key) => postFor(key).label).join('; ')}</> : line.label} — {formatMoney(line.amount)}</li>)}</ul>
-      <b>Total fee: {formatMoney(totalFee(selected, feePerPost, app.values.postLicenceStreams))}</b>
+      {!legacyFee && <ul>{feeBreakdown(selected, app.submittedFeeRate ?? feePerPost, app.values.postLicenceStreams).map(({ category, fee }) =>
+        <li key={category}>{category} — {formatMoney(fee)}</li>)}</ul>}
+      <b>Total fee: {formatMoney(app.submittedFee ?? totalFee(selected, feePerPost, app.values.postLicenceStreams))}</b>
     </div>}
     <TestCentreField app={app} />
   </ApplicationCard>;
 }
 
-export function DocumentsCard({ app }: { app: ApplicationUI }) {
-  return <ApplicationCard step={4} title="Supporting Documents">
-    <p className="hint">You may attach clear scans or photos of your experience certificates (JPG, PNG or PDF, each up to {site.maxUploadMb} MB).</p>
-    <FileField app={app} path="documents.experience" label="Experience certificate(s) (optional)" multiple />
+export function DocumentsCard({ app, step }: { app: ApplicationUI; step: number }) {
+  const technical = (app.values.posts ?? []).some(technicalPost);
+  return <ApplicationCard step={step} title={stepTitles.documents}>
+    <ol>{(technical ? [...documents, ...technicalDocuments] : documents).map((item) => <li key={item}>{item}</li>)}</ol>
+    <p className="muted">{testSelectionNotice}</p>
+    <FileField app={app} path="documents.bundle" label="All documents (single PDF)" required
+      hint={'Scan all the documents above into ONE PDF file, up to ' + site.documentsPdfMaxMb + ' MB.'} />
   </ApplicationCard>;
 }
 
@@ -275,7 +287,9 @@ function TestCentreField({ app }: { app: ApplicationUI }) {
   }, [app.submitted, offered, app.form]);
   const saved = app.submitted ? current : undefined;
   const legacy = saved && !testCentreGroups.some(({ choices }) => choices.some(({ id }) => id === saved));
-  return <SelectField app={app} path="testCenter" label="Preferred test centre" required
+  return <><SelectField app={app} path="testCenter" label="Preferred test centre" required
     placeholder="— Select a test centre —" groups={testCentreGroups}
-    choices={legacy ? [{ value: saved, label: testCentreLabel(saved) }] : []} />;
+    choices={legacy ? [{ value: saved, label: testCentreLabel(saved) }] : []} />
+    {app.submitted && !app.testCentreEditable && <p className="muted">{closedCentreMessage}</p>}
+  </>;
 }

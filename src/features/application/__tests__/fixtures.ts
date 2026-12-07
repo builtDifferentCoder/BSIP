@@ -34,7 +34,7 @@ export function applicationFixture(scenario: Fixture = 'tech'): DraftValues {
   return {
     personal: {
       fullName: 'Candidate Example', fatherName: 'Parent Example', dateOfBirth: '2003-06-10',
-      cnic: '1234512345671', mobile: '03001234567', email: 'candidate@example.invalid', gender: 'Female', domicile: 'Lahore',
+      cnic: '1234512345671', mobile: '03001234567', email: 'candidate@example.invalid', gender: 'Female', religion: 'Muslim', disability: 'No', quota: 'Punjab', domicile: 'Lahore',
       address: { permanentAddress: 'House 1', sameAsPermanent: true, tehsil: 'Lahore', city: 'Lahore', province: 'Punjab',
         district: 'Lahore', temporaryAddress: 'House 1, Lahore, Lahore, Lahore, Punjab' },
       photo: fileRef('photo'),
@@ -42,13 +42,15 @@ export function applicationFixture(scenario: Fixture = 'tech'): DraftValues {
     posts,
     relevantQualification: tech || scenario === 'udc-it' ? 'Bachelor' : 'Primary',
     academics: [{ institute: 'Example Board', obtained: 60, total: 100 }],
-    ...(tech && {
-      technical: technicalFixture(),
-      techExperience: { orgs: [{ name: 'Demo Organisation', certificate: [fileRef('work')] }] },
-    }),
+    technical: { qualifications: [
+      ...(tech ? [{ code: 'B1' as const, institute: 'Demo Institute' }] : []),
+      ...(!tech || driver ? [{ code: 'NONTECH' as const, institute: 'Example Institute' }] : []),
+    ] },
+    ...(tech && { techExperience: { orgs: [{ name: 'Demo Organisation' }] } }),
     ...(driver && {
-      driving: { licenceType: 'LTV', front: fileRef('licence-front'), back: fileRef('licence-back') },
+      driving: { licenceType: 'LTV' },
     }),
+    documents: { bundle: fileRef('documents', 'pdf') },
     testCenter: 'lahore',
     declarationAccepted: true,
   };

@@ -10,7 +10,7 @@ export function withoutInactivePostFields(values: DraftValues, preserveOfficeSlo
   const visible = visibleBlocks(posts);
 
   if (!visible.technical) {
-    delete normalized.technical;
+    if (normalized.technical) delete normalized.technical.pcaa;
     delete normalized.techExperience;
     delete normalized.atc;
     delete normalized.investigationExperience;

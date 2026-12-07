@@ -7,7 +7,7 @@ const boolean = z.stringbool({ truthy: ['true', '1'], falsy: ['false', '0'] });
 const csv = text.transform((value) => [...new Set(value.split(',').map((item) => item.trim().toLowerCase()))]);
 const postgresUrl = z.url({ protocol: /^postgres(ql)?$/ });
 const localAppUrl = 'http://localhost:3000';
-const agencyName = 'Nobel Training and Assessment Services (NTAS)';
+const agencyName = 'Noble Training and Assessment Services (NTAS)';
 const footerCredit = `Developed by ${agencyName}`;
 const contactWebsite = 'https://www.ntas.org.pk';
 
@@ -19,11 +19,11 @@ export const publicEnvSchema = z.object({
   NEXT_PUBLIC_APP_URL: z.url({ protocol: /^https?$/ }).default(localAppUrl),
   NEXT_PUBLIC_APP_NAME: text.default('Online Application Form'),
   NEXT_PUBLIC_AGENCY_NAME: text.transform((name) =>
-    /^Explore Talent Testing & Exam Agency \(ETTA\)$/i.test(name) ? agencyName : name,
+    /^Explore Talent Testing & Exam Agency \(ETTA\)$/i.test(name) || /^Nobel Training and Assessment Services \(NTAS\)$/i.test(name) ? agencyName : name,
   ).default(agencyName),
   NEXT_PUBLIC_AGENCY_ADDRESS: text.default('Office 303, 3rd Floor, Sunrise Building, near COMSATS University, Park Road, Islamabad'),
   NEXT_PUBLIC_FOOTER_CREDIT: text.transform((credit) =>
-    /^Developed by ETTA — Explore Talent Testing & Exam Agency \(Pvt\.\) Ltd\.$/i.test(credit) ? footerCredit : credit,
+    /^Developed by ETTA — Explore Talent Testing & Exam Agency \(Pvt\.\) Ltd\.$/i.test(credit) || /^Developed by Nobel Training and Assessment Services \(NTAS\)$/i.test(credit) ? footerCredit : credit,
   ).default(footerCredit),
   NEXT_PUBLIC_NOTICE_TITLE: z.string().trim().default(''),
   NEXT_PUBLIC_NOTICE_TEXT: z.string().trim().default(''),
@@ -41,6 +41,7 @@ export const publicEnvSchema = z.object({
   NEXT_PUBLIC_CLOSING_DATE: z.union([z.iso.date(), z.literal('')]).default(''),
   NEXT_PUBLIC_AGE_MIN: integer.nonnegative().default(18),
   NEXT_PUBLIC_AGE_MAX: integer.nonnegative().default(25),
+  NEXT_PUBLIC_DOCUMENTS_PDF_MAX_MB: z.coerce.number().positive().default(10),
   NEXT_PUBLIC_MAX_UPLOAD_MB: z.coerce.number().positive().default(5),
   NEXT_PUBLIC_IMAGE_MAX_PX_PHOTO: integer.positive().default(800),
   NEXT_PUBLIC_IMAGE_MAX_PX_DOC: integer.positive().default(2000),
@@ -110,6 +111,7 @@ export const publicEnv = readEnv(publicEnvSchema, {
   NEXT_PUBLIC_CLOSING_DATE: process.env.NEXT_PUBLIC_CLOSING_DATE,
   NEXT_PUBLIC_AGE_MIN: process.env.NEXT_PUBLIC_AGE_MIN,
   NEXT_PUBLIC_AGE_MAX: process.env.NEXT_PUBLIC_AGE_MAX,
+  NEXT_PUBLIC_DOCUMENTS_PDF_MAX_MB: process.env.NEXT_PUBLIC_DOCUMENTS_PDF_MAX_MB,
   NEXT_PUBLIC_MAX_UPLOAD_MB: process.env.NEXT_PUBLIC_MAX_UPLOAD_MB,
   NEXT_PUBLIC_IMAGE_MAX_PX_PHOTO: process.env.NEXT_PUBLIC_IMAGE_MAX_PX_PHOTO,
   NEXT_PUBLIC_IMAGE_MAX_PX_DOC: process.env.NEXT_PUBLIC_IMAGE_MAX_PX_DOC,

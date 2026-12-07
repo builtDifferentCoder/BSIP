@@ -5,6 +5,8 @@ export type ApplicationView = {
   application: {
     data: DraftValues;
     version: number;
+    feeTotal?: number | null;
+    feePerPost?: number | null;
     status: 'draft' | 'submitted';
     lastSavedAt: string | null;
   } | null;

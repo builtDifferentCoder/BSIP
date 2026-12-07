@@ -1,5 +1,7 @@
 import { z } from 'zod';
-import type { ApplicationConfig } from '../config';
+import { documentsPdfPolicy, type ApplicationConfig } from '../config';
+import { quotas, religions, disabilityOptions } from '../data/quotas';
+import { technicalQualificationCodes, militaryCodes } from '../data/technical-qualifications';
 import { cities } from '../data/cities';
 import { composePermanentAddress } from '../logic/address';
 import { courses } from '../data/courses';
@@ -10,7 +12,7 @@ import { emailSchema } from './auth';
 import { licenceStreams, requiresStreams, streamRequiredMessage } from '../data/post-streams';
 import { postKeys } from '../data/posts';
 import { qualificationLevels } from '../data/qualification-levels';
-import { needsLicenceSpeciality, qualificationOptionsFor, qualificationValues, technicalQualifications, visibleBlocks } from '../logic/derive';
+import { qualificationOptionsFor, qualificationValues, technicalQualifications } from '../logic/derive';
 import { testCentreChoices } from '../test-centers';
 import { entry, isoDate, mobileFormat, optionalEntry, optionalNumber } from './common';
 import { cnicSchema } from './cnic';
@@ -29,19 +31,18 @@ const shortText = entry(80);
 
 type DraftOptions = {
   allowIncompleteTechnical?: boolean;
-  allowMissingTechnicalCertificate?: boolean;
+  allowRetiredFields?: boolean;
   allowMissingStreams?: boolean;
-  legacyQualification?: boolean;
 };
 
 export function draftSchema(config: ApplicationConfig, savedTestCentre?: string, options?: DraftOptions) {
-  const file = fileRefSchema(config).optional();
+  const file = (options?.allowRetiredFields ? fileRefSchema(config) : z.never()).optional();
   const year = optionalNumber(z.number().int().min(1980).max(config.recruitmentYear));
   const certificate = { certificate: file };
   const aircraft = z.strictObject({ type: company, years, months });
   const organisation = z.strictObject({
     name: company, sector: optionalEntry(z.enum(sectors)), aircraft: z.array(aircraft).max(100).optional(),
-    certificate: z.array(fileRefSchema(config)).max(MAX_FILES_PER_FIELD).optional(),
+    certificate: (options?.allowRetiredFields ? z.array(fileRefSchema(config)).max(MAX_FILES_PER_FIELD) : z.never()).optional(),
   });
   const investigation = z.strictObject({
     name: optionalEntry(z.enum(investigationExperience)), institute: company, years, ...certificate,
@@ -56,7 +57,8 @@ export function draftSchema(config: ApplicationConfig, savedTestCentre?: string,
       fullName: company, fatherName: company, dateOfBirth: date,
       cnic: optionalEntry(cnicSchema),
       passportNumber: shortText,
-      gender: optionalEntry(z.enum(genders)),
+      gender: optionalEntry(z.enum(genders)), religion: optionalEntry(z.enum(religions)),
+      disability: optionalEntry(z.enum(disabilityOptions)), quota: optionalEntry(z.enum(quotas)),
       mobile: optionalEntry(z.string().regex(mobileFormat, 'Mobile number must be 11 digits starting with 03.')),
       email: optionalEntry(emailSchema),
       photo: fileRefSchema(config, ['jpg', 'jpeg', 'png']).optional(),
@@ -83,14 +85,20 @@ export function draftSchema(config: ApplicationConfig, savedTestCentre?: string,
       institute: company, obtained: marks, total: marks,
     })).max(100).optional(),
     technical: z.strictObject({
-      qualification: z.enum(options?.legacyQualification ? [...technicalQualifications, 'B1/B2'] as const : technicalQualifications).optional(), speciality: company,
-      trainingInstitute: entry(120), ...certificate,
+      qualifications: z.array(z.strictObject({
+        code: z.enum(technicalQualificationCodes), institute: z.string().trim().max(120),
+        speciality: company, militarySpeciality: z.enum(militaryCodes).optional(),
+      })).max(technicalQualificationCodes.length).optional(),
+      qualification: (options?.allowRetiredFields ?
+        z.enum([...technicalQualifications, 'B1/B2'] as const) : z.never()).optional(),
+      speciality: (options?.allowRetiredFields ? company : z.never()).optional(),
+      trainingInstitute: (options?.allowRetiredFields ? entry(120) : z.never()).optional(), ...certificate,
       pcaa: z.strictObject({
         holder: z.boolean().optional(), number: shortText, valid: z.boolean().optional(),
         photo: file, validUptoPhoto: file,
       }).optional(),
     }).optional(),
-    techExperience: z.strictObject({ orgs: z.array(organisation).max(4).optional() }).optional(),
+    techExperience: z.strictObject({ orgs: z.array(organisation).max(10).optional() }).optional(),
     atc: z.strictObject({
       sector: optionalEntry(z.enum(sectors)), institute: company, years, months, ...certificate,
     }).optional(),
@@ -110,7 +118,8 @@ export function draftSchema(config: ApplicationConfig, savedTestCentre?: string,
       organisation: company, designation: company, from: year, to: year, years,
     })).max(100).optional(),
     documents: z.strictObject({
-      experience: z.array(fileRefSchema(config)).max(MAX_FILES_PER_FIELD).optional(),
+      bundle: fileRefSchema(documentsPdfPolicy(config), ['pdf']).optional(),
+      experience: (options?.allowRetiredFields ? z.array(fileRefSchema(config)).max(MAX_FILES_PER_FIELD) : z.never()).optional(),
     }).optional(),
     testCenter: optionalEntry(z.enum(testCentreChoices(savedTestCentre))),
     declarationAccepted: z.boolean().optional(),
@@ -154,14 +163,25 @@ export function draftSchema(config: ApplicationConfig, savedTestCentre?: string,
       issue(['relevantQualification'], 'Select a qualification offered for the selected posts.');
     }
     const technical = values.technical;
-    if (!options?.allowIncompleteTechnical && visibleBlocks(posts).technical && technical?.qualification) {
-      if (needsLicenceSpeciality(technical.qualification) && !technical.speciality) {
-        issue(['technical', 'speciality'], 'Please specify (speciality in aircraft maintenance)');
-      }
-      if (!options?.allowMissingTechnicalCertificate && technical.qualification !== 'None' && !technical.certificate) {
-        issue(['technical', 'certificate'], 'Technical qualification certificate (Step 3)');
-      }
+    const rows = technical?.qualifications;
+    if (rows && !rows.length && !options?.allowIncompleteTechnical) {
+      issue(['technical', 'qualifications'], 'Select at least one technical qualification.');
     }
+    const codes = new Set<string>();
+    rows?.forEach((row, index) => {
+      const path = ['technical', 'qualifications', index];
+      if (codes.has(row.code)) issue([...path, 'code'], 'Select each technical qualification only once.');
+      codes.add(row.code);
+      if (!options?.allowIncompleteTechnical && !row.institute) issue([...path, 'institute'], 'Enter the training organization / institute.');
+      if (row.code === 'EQUIVALENT' ? !row.speciality && !options?.allowIncompleteTechnical : !!row.speciality) {
+        issue([...path, 'speciality'], row.code === 'EQUIVALENT' ?
+          'Please specify (speciality in aircraft maintenance)' : 'Speciality only applies to Equivalent/Others.');
+      }
+      if (row.code === 'MILITARY' ? !row.militarySpeciality && !options?.allowIncompleteTechnical : !!row.militarySpeciality) {
+        issue([...path, 'militarySpeciality'], row.code === 'MILITARY' ?
+          'Select the military speciality.' : 'Military speciality only applies to Military.');
+      }
+    });
 
     const rowGroups = ['investigationExperience', 'courses', 'additionalInformation', 'office'] as const;
     for (const group of rowGroups) {

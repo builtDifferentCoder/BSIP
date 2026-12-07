@@ -6,6 +6,7 @@ Match the source evaluation order and item wording. Use the configured ages, ref
 
 1. No selected posts → INCOMPLETE immediately. Heading: “Select at least one post first”. Copy: “Tick one or more posts in Step 2 — the requirements and the check depend on them.”
 2. Require at least one valid B1 or B2 stream per selected B1/B2 post. A missing selection is INCOMPLETE “Select B1, B2 or both for {post}”. Trim text and evaluate personal fields in this order:
+   - Missing religion, disability or quota → one INCOMPLETE item per field.
    - Missing full name → INCOMPLETE “Full name”.
    - Missing father/husband name → INCOMPLETE “Father / husband name”.
    - Missing date of birth → INCOMPLETE “Date of birth”.
@@ -17,23 +18,12 @@ Match the source evaluation order and item wording. Use the configured ages, ref
    - Missing domicile, province or gender → one INCOMPLETE item per field, respectively “Domicile”, “Province”, “Gender”.
 3. Calculate full-year age from Step 1. If valid and outside the inclusive configured range → WARN “Your age is outside the advertised 18–25 years (yours: {X years, Y months, Z days} as of {today or closing date (YYYY-MM-DD)}). Age relaxation is as per Government rules — this does not block your application; the department will decide on relaxation.”
 4. Missing relevant qualification → INCOMPLETE “Qualification relevant to the selected posts (Step 3)”. Otherwise, Others without text → INCOMPLETE “Please specify your qualification (Step 3 — Others)”. For a choice besides Others, loop through selected posts in catalogue order. Each post without the choice in its options → FAIL “Your qualification does not match the required qualification for {label} ({eduText}).”
-5. If any technical post is selected, check the technical qualification:
-   - Missing choice → INCOMPLETE “Technical qualification (Step 3)”. Equivalent/Military and Others also require their speciality. All choices except None require a technical qualification certificate.
-   - B1 posts accept B1. B2 posts accept B2. The two B1/B2 posts each accept a qualification matching any stream selected for that post. ATC accepts any available choice except None. Equivalent/Military and Others satisfy every category.
-   - None → WARN “You selected 'None' for technical qualification — your application will be accepted, but you will be automatically rejected for the examination test (as per the specification).”
-   - The mismatch names the required category or selected streams. A mismatch → FAIL “The post {label} requires a {licCat} licence (yours: {value}).”
-   - PCAA holder with missing number → INCOMPLETE “PCAA licence number (Step 3)”.
-   - PCAA holder with validity unchecked → FAIL “Your B1 / B2 / ATC licence must be valid and PCAA-certified.” If checked, missing attachments → INCOMPLETE “Licence photograph (Step 3)” then “Valid-upto photograph (Step 3)”.
-6. For any technical post, check experience and courses:
-   - Each named organisation without a certificate → INCOMPLETE “Experience certificate for {organisation} (Step 3 — letterhead, signed by Head of HR)”.
-   - No named organisation → INCOMPLETE “Technical experience — add at least one organisation (Step 3)”. The sample deliberately applies no technical year threshold.
-   - Each investigation experience block with years above zero and no certificate → INCOMPLETE “Experience certificate for an investigation experience entry (Step 3)”.
-   - ATC sector or institute supplied without a certificate → INCOMPLETE “ATC qualification certificate (Step 3)”.
-   - For each ticked course in display order, unfilled Other detail → INCOMPLETE “Please specify the 'Other' investigation course (Step 3)”. Missing certificate → INCOMPLETE “Qualification certificate for the course: {course label} (Step 3)”.
+5. Require an institute for every selected technical qualification. Require a speciality for Equivalent/Others and a B1/B2/ATS speciality for Military. Match every selected post against its category. B1, B2 and ATS accept the matching Military speciality or Equivalent/Others. Med, HF and non-technical posts need their own category. For stream-based posts, match at least one selected stream.
+6. When a technical post is selected, require at least one named organisation. Keep PCAA holder number and validity checks. No evidence files are required in the requirements or investigation sections.
 7. Require obtained and total marks or CGPA in the first academic row and extra rows with a qualification. Total must be positive and obtained must not exceed total.
-8. For medical or HF selections, rounded positive simple experience total must exceed zero. Otherwise → INCOMPLETE “Experience details — add at least one job in the experience table (Step 3)”. Missing Step 4 experience certificate → INCOMPLETE “Experience certificate (Step 4)”. The sample applies no further threshold.
-9. For a driver selection, check type, front and back in order. Missing entries → INCOMPLETE “Driving licence type — LTV / HTV / Both (Step 3)”, “Driving licence — front side (Step 3)”, “Driving licence — back side (Step 3)”.
-10. Require “Photograph (Step 1)”.
+8. For medical or HF selections, rounded positive simple experience total must exceed zero. Otherwise → INCOMPLETE “Experience details — add at least one job in the experience table (Step 3)”. The sample applies no further threshold.
+9. For a driver selection, require LTV, HTV or LTV & HTV.
+10. Require the passport photograph and a single PDF document bundle.
 11. Require “Preferred test centre (Step 2)” from the configured province-filtered list.
 
 ## Outcome and declaration state

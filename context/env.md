@@ -12,15 +12,15 @@ Candidate authentication requires `JWT_SECRET` and `DATABASE_URL`. Admin seed cr
 
 ## Public configuration
 
-The default portal branding is Nobel Training and Assessment Services (NTAS). Existing deployments with the original agency name and footer credit configured also display the updated branding.
+The default portal branding is Noble Training and Assessment Services (NTAS). Existing deployments with the original agency name and footer credit configured also display the updated branding.
 
 | Variable | Visibility | Example | Controls |
 |---|---|---|---|
 | `NEXT_PUBLIC_APP_URL` | Public | `http://localhost:3000` | Portal origin. On Vercel production, an unset or loopback URL falls back to Vercel’s project production domain. |
 | `NEXT_PUBLIC_APP_NAME` | Public | `Online Application Form` | Portal title |
-| `NEXT_PUBLIC_AGENCY_NAME` | Public | `Nobel Training and Assessment Services (NTAS)` | Agency display name |
+| `NEXT_PUBLIC_AGENCY_NAME` | Public | `Noble Training and Assessment Services (NTAS)` | Agency display name |
 | `NEXT_PUBLIC_AGENCY_ADDRESS` | Public | `Office 303, 3rd Floor, Sunrise Building, near COMSATS University, Park Road, Islamabad` | Footer address |
-| `NEXT_PUBLIC_FOOTER_CREDIT` | Public | `Developed by Nobel Training and Assessment Services (NTAS)` | Footer attribution before the agency address |
+| `NEXT_PUBLIC_FOOTER_CREDIT` | Public | `Developed by Noble Training and Assessment Services (NTAS)` | Footer attribution before the agency address |
 | `NEXT_PUBLIC_NOTICE_TITLE` | Public | Empty or `SAMPLE v10 — for testing the flow only.` | Optional bold text at the start of the notice |
 | `NEXT_PUBLIC_NOTICE_TEXT` | Public | Empty or configured notice copy | Notice bar body. An empty value hides the bar. |
 | `NEXT_PUBLIC_CLIENT_ORG_NAME` | Public | `Bureau of Aircraft Safety Investigation Pakistan` | Client organisation name. Set this to the revised value in .env.local and Vercel. The BPS wording comes from site configuration. |
@@ -29,11 +29,12 @@ The default portal branding is Nobel Training and Assessment Services (NTAS). Ex
 | `NEXT_PUBLIC_QUERIES_PHONE` | Public | `0305-9889048` | Phone shown in the declaration terms |
 | `NEXT_PUBLIC_CONTACT_WEBSITE` | Public | `https://www.ntas.org.pk` | Recruitment website and declaration advertisement link. The former ETTA host also resolves to this default in the portal. |
 | `NEXT_PUBLIC_RECRUITMENT_YEAR` | Public | `2026` | Screening year and year cap for experience fields |
-| `NEXT_PUBLIC_FEE_PER_POST` | Public | `1500` | Non-refundable fee in rupees for each selected post |
+| `NEXT_PUBLIC_FEE_PER_POST` | Public | `1500` | Fee in rupees for each selected category. The variable name is retained for deployment compatibility. |
 | `NEXT_PUBLIC_CURRENCY_LABEL` | Public | `Rs.` | Currency display prefix |
-| `NEXT_PUBLIC_CLOSING_DATE` | Public | empty or `YYYY-MM-DD` | Age calculation reference. An empty value uses today. |
+| `NEXT_PUBLIC_CLOSING_DATE` | Public | `2026-12-22` | Age calculation reference and inclusive cutoff for post-submission centre changes in Asia/Karachi. An empty value uses today for age and leaves centre changes open. |
 | `NEXT_PUBLIC_AGE_MIN` | Public | `18` | Inclusive age warning minimum |
 | `NEXT_PUBLIC_AGE_MAX` | Public | `25` | Inclusive age warning maximum |
+| `NEXT_PUBLIC_DOCUMENTS_PDF_MAX_MB` | Public | `10` | Independent limit for the single Supporting Documents PDF, enforced at selection, signing and verification. |
 | `NEXT_PUBLIC_MAX_UPLOAD_MB` | Public | `5` | Maximum size of each upload |
 | `NEXT_PUBLIC_ALLOWED_UPLOAD_TYPES` | Public | `.jpg,.jpeg,.png,.pdf` | Allowed extensions, narrowed to images for the passport-size photograph |
 | `NEXT_PUBLIC_APPLICATION_PREFIX` | Public | `BASIP-2026-` | Application reference display prefix. The database application ID is a UUID. |

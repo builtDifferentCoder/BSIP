@@ -40,13 +40,15 @@ Receipt dates use Pakistan time. The submitted receipt is read-only and its view
 
 ## D. Fields locked after submission
 
+Migration 0013 leaves `personal.photo` as the sole document lock. The API enforces the test-centre deadline and returns `403 LOCKED_FIELD` after it.
+
 The shared list in `src/features/application/locked-fields.ts` is the code contract. Enforce read-only UI, API path comparisons, and database triggers for extracted columns, locked document paths, and voucher transitions. Read the application status and previous values from stored data when enforcing a lock.
 
 | Area | Locked fields |
 |---|---|
 | Identity | Full name, passport-size photograph, father/husband name, date of birth, CNIC number; gender and domicile. |
-| Posts and fee | Posts applied for across all groups, selected `postLicenceStreams`, preferred test centre, fee per post and total fee. |
-| Eligibility basis | Relevant qualification and academic row 1, technical.licences including all certificates and historical technical.none values, PCAA licence number, validity and photos, driving licence type and front/back images. A change to a governing option must not clear or rewrite locked data. |
+| Posts and fee | Posts applied for across all groups, selected `postLicenceStreams`, fee per category and total fee. The preferred test centre is editable until the configured closing date inclusive in Asia/Karachi. |
+| Eligibility basis | Religion, disability, quota, relevant qualification, academic row 1, `technical.qualifications`, PCAA holder, number and validity, and driving licence type. A change to a governing option must not clear or rewrite locked data. |
 | Declaration | Declaration acceptance, submission status and time. |
 | Payment | Voucher contents and snapshots. The one-time receipt fields and permitted status transitions follow Section C. Admin verification fields belong to Phase 2. |
 
@@ -106,7 +108,7 @@ The shared domain lives under `src/features/application/`. Browser and server co
 
 - On save and submit, trim and strictly parse objects. Reject unknown keys and supplied values outside authoritative choices, including post keys, province-linked city and district values, test-centre IDs, relevant qualifications, licence category, software names, courses, investigation counts, sector, gender, driving licence and receipt payment channel.
 - Accept B1 and B2 streams only for the two selected B1/B2 posts. Each selected stream-based post must have at least one stream. Validate the current single technical qualification on writes. Preserve historical submitted qualifications and streams during edits.
-- On read, recover older drafts by clearing a stored B1/B2 technical qualification, retaining the associated evidence, and remapping older licence certificate slots. The next save removes obsolete files through the existing deletion queue. Submitted records retain historical blocks and attachments, and those fields remain locked during editable updates.
+- Recover earlier drafts into qualification rows and trim empty organisation and aircraft rows. Strip the retired upload references. The document bundle remains editable. The next save removes obsolete files through the existing deletion queue. Submitted records retain historical blocks and attachments, and those fields remain locked during editable updates.
 - Normalize inactive blocks and derived values on the server. Strip values and document rows for hidden blocks before storing. Remove their draft assets after commit. Derive age, experience totals and fees from validated inputs and trusted configuration.
 - Save uses the draft schema and allows incomplete fields. Submit requires full validation, required evidence, declaration acceptance, and server eligibility. Run the same shared validation and eligibility after submitted edits. Only eligible results with or without warnings can submit.
 

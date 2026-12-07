@@ -1,20 +1,20 @@
 import { expect, it } from 'vitest';
 import { editableValues, restoreEditable, submittedPatch } from '../local-backup/editable';
-import { isActiveApplicationFile, isApplicationFilePath } from '../schema/file-fields';
+import { isCurrentApplicationFile, isApplicationFilePath, isRetiredApplicationFilePath } from '../schema/file-fields';
 import { withoutInactivePostFields } from '../schema/normalize';
 import { applicationFixture, fileRef } from './fixtures';
 
-it('uses the same upload paths for Card 3 activity and API validation', () => {
+it('keeps only the photograph and document bundle active', () => {
   expect(isApplicationFilePath('academics.0.certificate')).toBe(false);
   expect(isApplicationFilePath('courses.9.certificate')).toBe(false);
-  const values = applicationFixture('tech-driver');
   expect(isApplicationFilePath('training.certificate')).toBe(false);
-  expect(isActiveApplicationFile('technical.certificate', values)).toBe(true);
-  expect(isActiveApplicationFile('driving.back', values)).toBe(true);
-  expect(isActiveApplicationFile('technical.pcaa.photo', values)).toBe(false);
-  values.technical = { qualification: 'None' };
-  expect(isActiveApplicationFile('technical.certificate', values)).toBe(false);
-  expect(isActiveApplicationFile('techExperience.orgs.0.certificate', values)).toBe(true);
+  expect(isCurrentApplicationFile('personal.photo')).toBe(true);
+  expect(isCurrentApplicationFile('documents.bundle')).toBe(true);
+  expect(isRetiredApplicationFilePath('technical.pcaa.photo')).toBe(true);
+  expect(isCurrentApplicationFile('technical.certificate')).toBe(false);
+  expect(isCurrentApplicationFile('driving.back')).toBe(false);
+  expect(isCurrentApplicationFile('technical.pcaa.photo')).toBe(false);
+  expect(isCurrentApplicationFile('techExperience.orgs.0.certificate')).toBe(false);
 });
 
 it('preserves visible file indexes for client errors while dropping inactive office evidence', () => {
@@ -23,8 +23,8 @@ it('preserves visible file indexes for client errors while dropping inactive off
     { name: 'Networking', level: 'Trained', certificate: fileRef('network') },
     { name: 'Other Software — 2nd', level: 'Trained', certificate: fileRef('software') },
   ];
-  expect(isActiveApplicationFile('office.0.certificate', values)).toBe(false);
-  expect(isActiveApplicationFile('office.1.certificate', values)).toBe(true);
+  expect(isCurrentApplicationFile('office.0.certificate')).toBe(false);
+  expect(isCurrentApplicationFile('office.1.certificate')).toBe(false);
   expect(withoutInactivePostFields(values, true).office).toEqual([{}, values.office[1]]);
   expect(withoutInactivePostFields(values).office).toEqual([values.office[1]]);
 });

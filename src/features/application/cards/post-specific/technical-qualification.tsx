@@ -1,58 +1,65 @@
-import { FieldMessage, FileField, Locked, Required, useField } from '@/app/apply/application-fields';
+import { FieldMessage, Locked, Required, useField } from '@/app/apply/application-fields';
 import type { ApplicationUI } from '@/app/apply/application-form';
-import { needsLicenceSpeciality, selectedLicenceCategories, technicalQualifications } from '../../logic/derive';
-import { CheckLine, PostInput, PostRadio, setPostField } from './fields';
-
-const pcaaFiles = ['technical.pcaa.photo', 'technical.pcaa.validUptoPhoto'] as const;
+import { militarySpecialities, postQualificationCategories, qualificationCategoryLabel, technicalQualificationCodes, technicalQualificationLabels } from '../../data/technical-qualifications';
+import { visibleBlocks } from '../../logic/derive';
+import { readTechnicalQualification } from '../../schema/licence-drafts';
+import { CheckLine, PostInput, PostSelect, setPostField } from './fields';
+import { TechnicalQualificationDetails } from './technical-qualification-details';
 
 export function TechnicalQualification({ app }: { app: ApplicationUI }) {
-  const technical = app.values.technical;
-  const categories = selectedLicenceCategories(app.values.posts ?? [], app.values.postLicenceStreams);
-  const { locked, message } = useField({ app, path: 'technical.qualification' });
+  const path = 'technical.qualifications';
+  const qualifications = app.values.technical?.qualifications ?? [];
+  const posts = app.values.posts ?? [];
+  const categories = [...new Set(posts.flatMap((post) =>
+    postQualificationCategories(post, app.values.postLicenceStreams).map(qualificationCategoryLabel)))];
+  const { locked, disabled, message } = useField({ app, path });
+  const historical = locked && !qualifications.length && readTechnicalQualification(app.values.technical);
   return <div>
     <h3>Technical Qualification <Required /></h3>
-    <p className="hint">Your selected technical post(s) require: {categories.join(' / ')}.</p>
-    <div className="radioline" role="radiogroup" aria-label="Technical Qualification" aria-required="true">
-      {(locked && technical?.qualification === 'B1/B2' ? [...technicalQualifications, 'B1/B2'] as const : technicalQualifications).map((choice, index) => <label key={choice}>
-        <PostRadio app={app} path="technical.qualification" label={choice} choice={choice} first={index === 0} beforeChange={() => {
-          if (!needsLicenceSpeciality(choice)) setPostField(app, 'technical.speciality', undefined);
-          if (choice === 'None') {
-            setPostField(app, 'technical.certificate', undefined);
-            app.clearPendingFiles(['technical.certificate']);
-          }
-        }} /> {choice}
-      </label>)}
-    </div>
+    {historical ? <dl><TechnicalQualificationDetails technical={historical} /></dl> : <>
+      <p className="hint">Your selected post(s) require: {categories.join(', ')}. Tick every qualification you hold.</p>
+      <div role="group" aria-label="Technical Qualification">
+        {technicalQualificationCodes.map((code, position) => {
+          const index = qualifications.findIndex((row) => row.code === code);
+          const label = technicalQualificationLabels[code];
+          const id = position === 0 ? path : path + '-' + code;
+          return <div key={code}>
+            <div className="checkline">
+              <input type="checkbox" id={id} checked={index >= 0} disabled={disabled}
+                aria-invalid={!!message} aria-describedby={message ? path + '-error' : undefined}
+                onChange={(event) => {
+                  const current = app.form.getValues(path) ?? [];
+                  const rows = event.currentTarget.checked ? [...current, { code, institute: '' }] :
+                    current.filter((row) => row.code !== code);
+                  setPostField(app, path, rows.length ? rows : undefined);
+                  app.invalidate();
+                }} />
+              <label htmlFor={id}>{label}</label>
+            </div>
+            {index >= 0 && <div className="ml-[24px]">
+              <PostInput app={app} path={`technical.qualifications.${index}.institute`}
+                label={label + ' — Training Organization / Institute'} required maxLength={120} />
+              {code === 'EQUIVALENT' && <PostInput app={app} path={`technical.qualifications.${index}.speciality`}
+                label="Please specify (speciality in aircraft maintenance)" required
+                placeholder="e.g. Specialist trade equivalent to B1 or B2" />}
+              {code === 'MILITARY' && <PostSelect app={app} path={`technical.qualifications.${index}.militarySpeciality`}
+                label="Military speciality" choices={militarySpecialities} required />}
+            </div>}
+          </div>;
+        })}
+      </div>
+    </>}
     {locked && <Locked />}
-    <FieldMessage path="technical.qualification" message={message} />
-    {needsLicenceSpeciality(technical?.qualification) &&
-      <PostInput app={app} path="technical.speciality" label="Please specify (speciality in aircraft maintenance)"
-        placeholder="e.g. Airframe / Avionics speciality" required />}
-    <p className="muted">If you select <b>None</b>, your application will still be accepted — but you will be automatically rejected for the examination test.</p>
-    <PostInput app={app} path="technical.trainingInstitute" label="Training institute"
-      placeholder="Name of the training institute" maxLength={120} />
-    {technical?.qualification !== 'None' &&
-      <FileField app={app} path="technical.certificate" label="Technical qualification certificate" required />}
-    <h3>PCAA Licence</h3>
-    <CheckLine app={app} path="technical.pcaa.holder" label="I am a PCAA licence holder." afterChange={(checked) => {
-      if (!checked) {
-        setPostField(app, 'technical.pcaa', { holder: false });
-        app.clearPendingFiles([...pcaaFiles]);
-      }
-    }} />
-    {technical?.pcaa?.holder && <div>
-      <PostInput app={app} path="technical.pcaa.number" label="PCAA licence number" placeholder="e.g. PCAA-B1-12345" required />
-      <CheckLine app={app} path="technical.pcaa.valid" label="My licence is valid & PCAA certified." required afterChange={(checked) => {
-        if (!checked) {
-          setPostField(app, 'technical.pcaa.photo', undefined);
-          setPostField(app, 'technical.pcaa.validUptoPhoto', undefined);
-          app.clearPendingFiles([...pcaaFiles]);
-        }
+    <FieldMessage path={path} message={message} />
+    {visibleBlocks(posts).technical && <>
+      <h3>PCAA Licence</h3>
+      <CheckLine app={app} path="technical.pcaa.holder" label="I am a PCAA licence holder" afterChange={(checked) => {
+        if (!checked) setPostField(app, 'technical.pcaa', { holder: false });
       }} />
-      {technical.pcaa.valid && <>
-        <FileField app={app} path="technical.pcaa.photo" label="Licence photograph" required />
-        <FileField app={app} path="technical.pcaa.validUptoPhoto" label="Valid-upto photograph" required />
+      {app.values.technical?.pcaa?.holder && <>
+        <PostInput app={app} path="technical.pcaa.number" label="PCAA licence number" placeholder="e.g. PCAA-B1-12345" required />
+        <CheckLine app={app} path="technical.pcaa.valid" label="My licence is valid & PCAA certified" required />
       </>}
-    </div>}
+    </>}
   </div>;
 }
