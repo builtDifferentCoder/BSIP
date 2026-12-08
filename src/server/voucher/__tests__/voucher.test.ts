@@ -32,6 +32,7 @@ it('renders an A4 PDF with a single page for the complete post catalogue', async
   }));
   expect(pdf.subarray(0, 4).toString()).toBe('%PDF');
   expect(pdf.length).toBeGreaterThan(5000);
+  expect(pdf.toString('latin1')).toContain('/Subtype /Image');
   expect(pdf.toString('latin1')).toMatch(/\/Type \/Pages\s*\/Count 1\b/);
   const dimensions = /\/MediaBox \[0 0 ([\d.]+) ([\d.]+)\]/.exec(pdf.toString('latin1'));
   expect(Number(dimensions?.[1])).toBeCloseTo(595.28, 1);

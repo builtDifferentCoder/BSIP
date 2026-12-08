@@ -7,6 +7,7 @@ const config: NextConfig = {
   experimental: { agentUpgrade: false, reactDebugChannel: false },
   outputFileTracingIncludes: {
     '/apply/image-worker': ['./node_modules/browser-image-compression/dist/browser-image-compression.js'],
+    '/api/**/vouchers/**/pdf': ['./public/logos/ntas-voucher.jpg'],
   },
 };
 
