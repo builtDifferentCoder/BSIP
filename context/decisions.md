@@ -41,4 +41,5 @@ These decisions are accepted for the indicated phase. Record any new dependency 
 | 035 | PGlite as test tooling | Exercise migrations and administrative SQL in isolated PostgreSQL without a shared Neon database. |
 | 036 | Axe Playwright integration | Run the admin accessibility checks against the rendered Chrome pages and open dialogs. |
 | 037 | Derive technical licences from selected posts | Use one shared rule for mandatory B1, B2 and ATC blocks and the B1/B2 alternative. Recover older drafts on read and keep submitted evidence locked. |
-| 038 | Candidate authentication uses CNIC | BASIP identifies candidates by CNIC. Keep a unique email for contact and future password recovery. Staff authentication continues to use email. |
+| 038 | Candidate authentication uses CNIC | BASIP identifies candidates by CNIC. Keep a unique email for contact. Staff authentication continues to use email. |
+| 039 | Candidate recovery uses CNIC and account mobile | The client cannot send email or SMS for recovery. Limit attempts by CNIC and IP, use single-use tokens with a 10-minute default and an HttpOnly SameSite=Strict cookie, and invalidate old sessions after a reset. |

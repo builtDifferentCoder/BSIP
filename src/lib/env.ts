@@ -202,6 +202,22 @@ export function loadVoucherEnv() {
     BANK_BRANCH_CODE: process.env.BANK_BRANCH_CODE || undefined,
   }, 'voucher');
 }
+export function loadPasswordResetEnv() {
+  return readEnv(z.object({
+    PASSWORD_RESET_TOKEN_TTL_MINUTES: integer.positive().default(10),
+    PASSWORD_RESET_MAX_PER_CNIC: integer.positive().default(5),
+    PASSWORD_RESET_MAX_PER_IP: integer.positive().default(20),
+    PASSWORD_RESET_WINDOW_MINUTES: integer.positive().default(60),
+    PASSWORD_RESET_COOKIE_NAME: text.regex(/^[A-Za-z0-9_-]+$/).default('basip_reset'),
+  }), {
+    PASSWORD_RESET_TOKEN_TTL_MINUTES: process.env.PASSWORD_RESET_TOKEN_TTL_MINUTES || undefined,
+    PASSWORD_RESET_MAX_PER_CNIC: process.env.PASSWORD_RESET_MAX_PER_CNIC || undefined,
+    PASSWORD_RESET_MAX_PER_IP: process.env.PASSWORD_RESET_MAX_PER_IP || undefined,
+    PASSWORD_RESET_WINDOW_MINUTES: process.env.PASSWORD_RESET_WINDOW_MINUTES || undefined,
+    PASSWORD_RESET_COOKIE_NAME: process.env.PASSWORD_RESET_COOKIE_NAME || undefined,
+  }, 'password reset');
+}
+
 export function authCookieName() {
   return readEnv(z.object({ AUTH_COOKIE_NAME: text.regex(/^[A-Za-z0-9_-]+$/).default('basip_session') }), {
     AUTH_COOKIE_NAME: process.env.AUTH_COOKIE_NAME || undefined,

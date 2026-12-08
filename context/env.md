@@ -59,6 +59,11 @@ The default portal branding is Noble Training and Assessment Services (NTAS). Ex
 | `JWT_EXPIRES_IN` | `7d` | JWT lifetime and session cookie expiry |
 | `AUTH_COOKIE_NAME` | `basip_session` | Session cookie name |
 | `BCRYPT_ROUNDS` | `12` | bcrypt password hashing cost |
+| `PASSWORD_RESET_TOKEN_TTL_MINUTES` | `10` | Lifetime of the candidate reset token and cookie |
+| `PASSWORD_RESET_MAX_PER_CNIC` | `5` | Failed verifications allowed per normalized CNIC within the window |
+| `PASSWORD_RESET_MAX_PER_IP` | `20` | Recovery attempts allowed per IP within the window |
+| `PASSWORD_RESET_WINDOW_MINUTES` | `60` | Rolling recovery throttle window |
+| `PASSWORD_RESET_COOKIE_NAME` | `basip_reset` | HttpOnly candidate recovery cookie scoped to `/api/auth/password` |
 | `LOGIN_MAX_ATTEMPTS` | `5` | Failed login limit for an email and IP within the login window |
 | `LOGIN_WINDOW_MINUTES` | `15` | Window used to count failed login attempts |
 | `CLOUDINARY_CLOUD_NAME` | `etta-recruitment` | Cloudinary cloud used by the server SDK |

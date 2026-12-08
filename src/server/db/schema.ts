@@ -19,6 +19,8 @@ export const users = pgTable('users', {
   cnic: char('cnic', { length: 13 }).unique(),
   mobile: char('mobile', { length: 11 }),
   passwordHash: text('password_hash').notNull(),
+  tokenVersion: integer('token_version').notNull().default(0),
+  passwordChangedAt: dateTime('password_changed_at'),
   fullName: text('full_name').notNull(),
   createdAt: createdAt(),
   updatedAt: updatedAt(),
@@ -27,6 +29,30 @@ export const users = pgTable('users', {
   index('users_registration_page_idx').on(row.createdAt.desc(), row.id),
   check('users_cnic_format', sql`${row.cnic} ~ '^[1-7][0-9]{12}$'`),
   check('users_email_normalized', sql`${row.email} = lower(btrim(${row.email})) AND ${row.email} <> ''`),
+]);
+
+export const passwordResetTokens = pgTable('password_reset_tokens', {
+  id: uuid('id').defaultRandom().primaryKey(),
+  userId: uuid('user_id').notNull().references(() => users.id, { onDelete: 'cascade' }),
+  tokenHash: char('token_hash', { length: 64 }).notNull().unique(),
+  expiresAt: dateTime('expires_at').notNull(),
+  usedAt: dateTime('used_at'),
+  createdAt: createdAt(),
+  requestIp: text('request_ip').notNull(),
+}, (row) => [
+  index('password_reset_tokens_user_used_idx').on(row.userId, row.usedAt),
+]);
+
+export const passwordResetAttempts = pgTable('password_reset_attempts', {
+  id: uuid('id').defaultRandom().primaryKey(),
+  cnic: char('cnic', { length: 13 }).notNull(),
+  ip: text('ip').notNull(),
+  succeeded: boolean('succeeded').notNull(),
+  throttled: boolean('throttled').notNull().default(false),
+  createdAt: createdAt(),
+}, (row) => [
+  index('password_reset_attempts_cnic_created_idx').on(row.cnic, row.createdAt),
+  index('password_reset_attempts_ip_created_idx').on(row.ip, row.createdAt),
 ]);
 
 export const admins = pgTable('admins', {

@@ -14,8 +14,8 @@ type CandidateSession = SessionUser & { cnic: string; mobile: string | null };
 
 const cookieOptions = () => ({ httpOnly: true, secure: secureAuthCookie(), sameSite: 'lax' as const, path: '/' });
 
-export async function setSessionCookie(user: SessionUser, settings = loadAuthEnv()) {
-  const token = await signSessionToken(user, settings);
+export async function setSessionCookie(user: SessionUser, settings = loadAuthEnv(), tokenVersion = 0) {
+  const token = await signSessionToken(user, settings, tokenVersion);
   (await cookies()).set(authCookieName(), token, { ...cookieOptions(), maxAge: settings.JWT_EXPIRES_IN });
 }
 
@@ -30,9 +30,20 @@ export const getSession = cache(async (): Promise<CandidateSession | null> => {
   if (!verified) return null;
 
   const { db } = await import('../db/client');
-  const [user] = await db.select({ id: users.id, email: users.email, fullName: users.fullName, cnic: users.cnic, mobile: users.mobile })
+  const [user] = await db.select({ id: users.id, email: users.email, fullName: users.fullName, cnic: users.cnic, mobile: users.mobile,
+    tokenVersion: users.tokenVersion })
     .from(users).where(eq(users.id, verified.sub)).limit(1);
-  return user?.cnic ? { ...user, cnic: user.cnic, role: 'user' } : null;
+  if (!user?.cnic) return null;
+  if (verified.tv !== user.tokenVersion) {
+    try {
+      await clearSessionCookie();
+    } catch (error) {
+      // Server Components can reject stale sessions but cannot write response cookies.
+      if (!(error instanceof Error) || !error.message.includes('Cookies can only be modified')) throw error;
+    }
+    return null;
+  }
+  return { id: user.id, email: user.email, fullName: user.fullName, cnic: user.cnic, mobile: user.mobile, role: 'user' };
 });
 
 export async function requireUser() {

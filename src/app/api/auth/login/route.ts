@@ -16,6 +16,6 @@ export const POST = withRoute(async ({ request, input }) => {
   if (result.outcome === 'invalid') {
     throw new RouteError(401, 'INVALID_CREDENTIALS', 'CNIC or password is not correct');
   }
-  await setSessionCookie(result.user, settings);
+  await setSessionCookie(result.user, settings, result.tokenVersion);
   return Response.json({ user: result.user });
 }, { auth: 'public', mutating: true, schema: loginSchema });
