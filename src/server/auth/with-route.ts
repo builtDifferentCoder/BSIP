@@ -17,7 +17,7 @@ type RouteUser<A extends Access> = A extends 'public' ? null : A extends 'admin'
 
 export function withRoute<T = undefined, A extends Access = Access>(
   handler: (context: { request: Request; input: T; user: RouteUser<A> }) => Promise<Response>,
-  options: { auth: A; mutating?: boolean; schema?: z.ZodType<T> },
+  options: { auth: A; mutating?: boolean; schema?: z.ZodType<T>; unexpectedErrorMessage?: string },
 ) {
   return async function route(request: Request) {
     try {
@@ -50,6 +50,7 @@ export function withRoute<T = undefined, A extends Access = Access>(
         return errorResponse(error.status, { code: error.code, message: error.message, fields: error.details?.fields },
           error.headers, error.details?.current);
       }
+      if (options.unexpectedErrorMessage) console.error(options.unexpectedErrorMessage);
       return errorResponse(500, { code: 'INTERNAL_ERROR', message: 'The request could not be completed. Try again.' });
     }
   };

@@ -38,6 +38,7 @@ export async function verifyLogin(
     await insertAttempt(matches);
     if (!matches || !account) return { outcome: 'invalid' as const };
     const { id, fullName } = account;
-    return { outcome: 'valid' as const, user: { id, email: account.email, fullName, role: 'user' as const } };
+    return { outcome: 'valid' as const, tokenVersion: account.tokenVersion,
+      user: { id, email: account.email, fullName, role: 'user' as const } };
   });
 }

@@ -19,6 +19,8 @@ The form uses the CNIC from the account. The dashboard masks the middle seven di
 
 The home page's “Start application” links to `/apply`. A logged-out visit to `/apply`, `/dashboard` or `/voucher` goes to `/login?next=…`, using the requested page as the destination. The login and sign-up pages keep the destination when linking to each other. After successful authentication, use a validated same-site `next` path or fall back to `/dashboard`.
 
+Candidates can open Forgot password from login or sign-up. They enter their CNIC and registered mobile, choose a new password, then return to login. The reset ends their previous candidate sessions and preserves their saved work. Candidates without a recorded mobile can call the queries number for help. Staff have no self-service reset.
+
 ## Logout and expiry
 
 Put “Log out” at the top right of every signed-in page. If unsaved changes exist, ask the user to save and log out, log out without saving, or cancel. A failed save keeps the user signed in and their backup intact. Explicit logout clears the session, all app localStorage keys, IndexedDB files, cached session info and in-memory data on the device. Notify every open tab so they clear the data and return to login as well.

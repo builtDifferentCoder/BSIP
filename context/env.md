@@ -7,6 +7,8 @@ Restart the local development server after editing bank settings. The updated de
 
 Database commands load the local settings. `pnpm db:migrate` uses `DATABASE_URL_UNPOOLED`. `pnpm db:test:migrate` and `pnpm test:db` use `DATABASE_URL_TEST` and check that it differs from the configured dev database. Test cleanup truncates the BASIP tables inside a transaction that rolls back after each case. `pnpm db:seed` hashes the configured admin password and targets `DATABASE_URL`.
 
+Run migration 0014 before using candidate password recovery. If the database ran the earlier recovery prototype, the migration preserves its attempt history in `legacy_password_reset_attempts` and invalidates its unused reset tokens.
+
 During development, set `BASIP_ALLOW_SHARED_TEST_DATABASE=true` in the command's environment to run the test migration or suite on the shared development branch. The test transactions roll back their changes. A migration applies schema changes to the shared branch.
 
 Candidate authentication requires `JWT_SECRET` and `DATABASE_URL`. Admin seed credentials are only required by `pnpm db:seed`. `pnpm test:auth` uses Chrome and the configured development database. It reuses a running local server when available and cleans up only the temporary candidate accounts it creates. Set `BASIP_AUTH_TEST_PORT` to change its default local port (3000).
@@ -59,6 +61,11 @@ The default portal branding is Noble Training and Assessment Services (NTAS). Ex
 | `JWT_EXPIRES_IN` | `7d` | JWT lifetime and session cookie expiry |
 | `AUTH_COOKIE_NAME` | `basip_session` | Session cookie name |
 | `BCRYPT_ROUNDS` | `12` | bcrypt password hashing cost |
+| `PASSWORD_RESET_TOKEN_TTL_MINUTES` | `10` | Lifetime of the candidate reset token and cookie |
+| `PASSWORD_RESET_MAX_PER_CNIC` | `5` | Failed verifications allowed per normalized CNIC within the window |
+| `PASSWORD_RESET_MAX_PER_IP` | `20` | Recovery attempts allowed per IP within the window |
+| `PASSWORD_RESET_WINDOW_MINUTES` | `60` | Rolling recovery throttle window |
+| `PASSWORD_RESET_COOKIE_NAME` | `basip_reset` | HttpOnly candidate recovery cookie scoped to `/api/auth/password` |
 | `LOGIN_MAX_ATTEMPTS` | `5` | Failed login limit for an email and IP within the login window |
 | `LOGIN_WINDOW_MINUTES` | `15` | Window used to count failed login attempts |
 | `CLOUDINARY_CLOUD_NAME` | `etta-recruitment` | Cloudinary cloud used by the server SDK |

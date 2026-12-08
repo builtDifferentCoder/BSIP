@@ -6,8 +6,8 @@ import { AuthForm } from '../auth-form';
 
 export const metadata: Metadata = { title: 'Log in' };
 
-export default async function LoginPage({ searchParams }: { searchParams: Promise<{ next?: string | string[] }> }) {
+export default async function LoginPage({ searchParams }: { searchParams: Promise<{ next?: string | string[]; reset?: string | string[] }> }) {
   if (await getSession()) redirect('/dashboard');
-  const { next } = await searchParams;
-  return <AuthForm mode="login" next={safeNext(typeof next === 'string' ? next : undefined)} />;
+  const { next, reset } = await searchParams;
+  return <AuthForm mode="login" next={safeNext(typeof next === 'string' ? next : undefined)} passwordReset={reset === '1'} />;
 }

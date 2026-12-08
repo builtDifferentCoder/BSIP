@@ -99,6 +99,13 @@
       "when": 1796407787653,
       "tag": "0013_revise_application_locks",
       "breakpoints": true
+    },
+    {
+      "idx": 14,
+      "version": "7",
+      "when": 1796758363319,
+      "tag": "0014_candidate_password_reset",
+      "breakpoints": true
     }
   ]
 }

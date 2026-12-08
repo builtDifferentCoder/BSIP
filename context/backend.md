@@ -12,7 +12,9 @@ Database names use snake_case. TypeScript uses camelCase. Times use timestamp wi
 
 | Table | Columns and constraints |
 |---|---|
-| `users` | `id` UUID primary key. `cnic` char(13) unique. `email` text unique for contact, stored trimmed and lowercased. `mobile` char(11) for contact. `password_hash`, `full_name` text. `created_at`, `updated_at`. |
+| `users` | `id` UUID primary key. `cnic` char(13) unique. `email` text unique for contact, stored trimmed and lowercased. `mobile` char(11) for contact and recovery. `password_hash`, `full_name` text. `token_version` integer default 0, nullable `password_changed_at`, `created_at`, `updated_at`. |
+| `password_reset_tokens` | UUID primary key, candidate FK with cascade on deletion, unique SHA-256 digest in `token_hash` char(64), expiry, nullable use time, creation time and request IP. Index by candidate and use time. |
+| `password_reset_attempts` | UUID primary key, normalized CNIC, IP, success and throttle flags, and creation time. Indexes by CNIC and time and by IP and time. The throttle flag keeps refused requests out of the CNIC's failed-verification count. |
 | `admins` | Separate staff identity table with UUID primary key, normalized unique email, full name, password hash, super admin label, creator FK, timestamps and last login. |
 | `admin_login_attempts` | Independent login throttle records. |
 | `admin_audit_log` | Admin FK, action, target type and ID, JSON metadata, IP, creation time. |
@@ -66,6 +68,8 @@ Use shared Zod schemas for JSON inputs. Errors have the shape `{ error: { code, 
 | `POST /api/auth/login` | Accept `{ cnic, password }`, enforce the CNIC/IP throttle and start a session. Invalid credentials return the same generic message. |
 | `POST /api/auth/logout` | Clear the session cookie. |
 | `GET /api/auth/me` | Read the current session and user. |
+| `POST /api/auth/password/verify` | Match the CNIC and registered mobile, throttle verification attempts, and set a reset cookie on success. |
+| `POST /api/auth/password/reset` | Consume a valid reset cookie, change the candidate password and clear both candidate cookies. |
 | `GET /api/application` | Return the current user's application or null, its documents with short-lived signed URLs, and its voucher. |
 | `PUT /api/application/draft` | Save a draft with the lenient schema and version. Return 409 on version conflict or if the application is submitted. Return the server copy on version conflict. |
 | `POST /api/application/submit` | Run full validation, eligibility and declaration checks. Store extracted fields and issue the voucher in one transaction. Return the voucher. |
@@ -80,6 +84,9 @@ Application write requests send `{ values, version }`. Draft saves require `vers
 ## F. Authentication and security
 
 - Issue the JWT only in an httpOnly cookie with Secure in production, SameSite=Lax and Path=/, using the configured name and lifetime. Keep the JWT out of browser storage and response bodies. Load the current candidate from the DB during session validation.
+- Candidate sign-up and login issue a `tv` claim matching `users.token_version`. Treat an absent claim as version zero. A mismatch rejects the session and expires its cookie when handling a writable response.
+- Candidate recovery checks the registered account mobile with a constant-time comparison, including a dummy comparison for missing accounts. The public routes enforce Origin. A verification transaction serializes limits by IP and CNIC. Count all recorded attempts by IP and actual failed verifications by CNIC within the configured window. An incomplete or incorrect identity returns the same response for every well-formed pair.
+- Verification revokes older reset tokens and issues a random, single-use token in a separate HttpOnly cookie with Secure in production, SameSite=Strict and Path=/api/auth/password. Store only its digest. Redemption claims the unexpired token, changes the password and increments the candidate session version in one transaction. It also consumes any remaining tokens for the candidate. Application and payment records stay intact.
 - Use the shared route wrapper for authorization policy, validation, formatting errors and the Origin check. Every protected route or service verifies the session. The Next.js proxy is the first gate. Enforce the `NEXT_PUBLIC_APP_URL` origin on every mutating route.
 - Scope reads and writes to the session user. Request bodies never select the acting user or application. Recompute fee, eligibility, application state and voucher state on the server. Replace any submitted form CNIC with the verified account CNIC on every application write. Keep CNIC out of JWT claims. Sign-up creates a candidate. The idempotent seed and authenticated admin management create staff accounts.
 - Throttle candidate login per normalized CNIC and IP. Staff login still uses the email and IP. Record all attempts. Return generic credential errors and omit stack traces and secrets from responses.

@@ -12,7 +12,7 @@ import type { AuthError } from '@/features/auth/types';
 type Fields = { cnic: string; mobile?: string; email?: string; password: string; fullName?: string; confirmPassword?: string };
 const fieldNames = ['cnic', 'mobile', 'email', 'password', 'fullName', 'confirmPassword'] as const;
 
-export function AuthForm({ mode, next }: { mode: 'login' | 'signup'; next: string | null }) {
+export function AuthForm({ mode, next, passwordReset = false }: { mode: 'login' | 'signup'; next: string | null; passwordReset?: boolean }) {
   const signup = mode === 'signup';
   const title = signup ? 'Create account' : 'Log in';
   const pending = useRef(false);
@@ -54,6 +54,7 @@ export function AuthForm({ mode, next }: { mode: 'login' | 'signup'; next: strin
   return (
     <Card className="auth-card">
       <h2>{title}</h2>
+      {passwordReset && <Result tone="ok">Your password has been changed. Log in with your CNIC and new password.</Result>}
       <form method="post" noValidate onSubmit={(event) => void handleSubmit(submit)(event)}>
         {signup && <TextField label="Full name" autoComplete="name" required error={errors.fullName?.message} {...register('fullName')} />}
         <TextField {...cnic} label="CNIC number" inputMode="numeric" autoComplete={signup ? 'off' : 'username'}
@@ -64,6 +65,7 @@ export function AuthForm({ mode, next }: { mode: 'login' | 'signup'; next: strin
         {signup && <TextField label="Email" type="email" autoComplete="email" required error={errors.email?.message} {...register('email')} />}
         <TextField label="Password" type="password" autoComplete={signup ? 'new-password' : 'current-password'}
           required error={errors.password?.message} {...register('password')} />
+        {!signup && <p className="muted"><Link href="/forgot-password">Forgot password?</Link></p>}
         {signup && <TextField label="Confirm password" type="password" autoComplete="new-password"
           required error={errors.confirmPassword?.message} {...register('confirmPassword')} />}
         {errors.root?.message && <Result tone="warn">{errors.cnic?.type === 'duplicate' ?
@@ -72,6 +74,7 @@ export function AuthForm({ mode, next }: { mode: 'login' | 'signup'; next: strin
       </form>
       <p className="muted">{signup ? 'Already have an account? ' : "Don't have an account? "}
         <Link href={alternate}>{signup ? 'Log in' : 'Create one'}</Link></p>
+      {signup && <p className="muted">Forgot your password? <Link href="/forgot-password">Reset it</Link></p>}
     </Card>
   );
 }
