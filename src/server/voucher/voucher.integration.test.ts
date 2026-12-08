@@ -4,7 +4,7 @@ import { afterAll, expect, it, vi } from 'vitest';
 import { requireDatabaseUrl } from '@/lib/env';
 import { fileRef } from '@/features/application/__tests__/fixtures';
 import { RouteError } from '../auth/errors';
-import type { AssetStorage } from '../cloudinary';
+import type { AssetStorage } from '../storage/r2';
 import { createDatabase, type Transaction } from '../db/connection';
 import { applications, users, vouchers } from '../db/schema';
 import { voucherFixture } from './__tests__/fixtures';
@@ -44,20 +44,20 @@ async function owner(tx: Transaction, submitted = true) {
 
 function storage() {
   return {
-    verifyAsset: vi.fn<AssetStorage['verifyAsset']>(async (publicId, userId, path, ref) => {
-      if (path !== 'receipt' || !publicId.startsWith('basip/' + userId + '/receipt-')) {
+    verifyObject: vi.fn<AssetStorage['verifyObject']>(async (key, userId, path) => {
+      if (path !== 'receipt' || !key.startsWith('basip/' + userId + '/receipt-')) {
         throw new RouteError(422, 'INVALID_FILE', 'Use your own receipt file.');
       }
-      return { ...ref, secureUrl: 'https://example.invalid/raw/authenticated/receipt.pdf' };
+      return { key, bytes: 1024, contentType: 'application/pdf' };
     }),
-    signedUrl: vi.fn<AssetStorage['signedUrl']>(() => 'https://example.invalid/temporary-access'),
+    signedUrl: vi.fn<AssetStorage['signedUrl']>(async () => 'https://example.invalid/temporary-access'),
   };
 }
 
 function receipt(userId: string, ref = 'REF-1234') {
   return {
     transactionRef: ref, paidAmount: 4500, paidOn: '2026-12-03', paymentChannel: 'Bank branch',
-    receipt: { ...fileRef('receipt', 'pdf'), publicId: 'basip/' + userId + '/receipt-original.pdf', resourceType: 'raw' },
+    receipt: { originalFilename: fileRef('receipt', 'pdf').originalFilename, key: 'basip/' + userId + '/receipt-original.pdf' },
   };
 }
 
@@ -76,7 +76,7 @@ it('limits voucher access to the owner and records an immutable receipt with a s
       view: { status: 'unverified' },
       receipt: { transactionRef: 'REF-1234', paidAmount: 4500, viewUrl: 'https://example.invalid/temporary-access' },
     });
-    expect(files.signedUrl).toHaveBeenCalledWith({ publicId: receipt(user).receipt.publicId, format: 'pdf', resourceType: 'raw' });
+    expect(files.signedUrl).toHaveBeenCalledWith(receipt(user).receipt.key, { filename: 'receipt.pdf' });
     await expect(service.submitReceipt(user, receipt(user, 'NEW-REF'))).rejects.toMatchObject({
       status: 409, code: 'RECEIPT_ALREADY_SUBMITTED',
     });
@@ -97,7 +97,7 @@ it('rejects underpayment, out-of-range dates and reused transaction references',
         status: 422, details: { fields: expect.arrayContaining([expect.objectContaining({ path: 'paidOn' })]) },
       });
     }
-    expect(files.verifyAsset).not.toHaveBeenCalled();
+    expect(files.verifyObject).not.toHaveBeenCalled();
     await service.submitReceipt(first, receipt(first));
     await expect(tx.transaction((nested) => createVoucherService(nested, files, clock)
       .submitReceipt(second, receipt(second, ' REF-1234 ')))).rejects.toMatchObject({

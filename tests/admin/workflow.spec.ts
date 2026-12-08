@@ -30,7 +30,7 @@ test.describe('isolated seeded workflow', () => {
 
   test('the Unverified table previews receipts, approves or rejects, and updates the candidate voucher', async ({ page, playwright, baseURL }) => {
     const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMB/Yo53oIAAAAASUVORK5CYII=', 'base64');
-    await page.route('https://api.cloudinary.com/**', (route) => route.fulfill({ contentType: 'image/png', body: png }));
+    await page.route('https://*.r2.cloudflarestorage.com/**', (route) => route.fulfill({ contentType: 'image/png', body: png }));
     await signIn(page);
     await page.getByRole('link', { name: 'Applicants', exact: true }).click();
     const unverified = page.getByRole('button', { name: /^Unverified \(2\)$/ });

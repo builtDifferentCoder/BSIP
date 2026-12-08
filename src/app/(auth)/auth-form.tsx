@@ -74,7 +74,6 @@ export function AuthForm({ mode, next, passwordReset = false }: { mode: 'login' 
       </form>
       <p className="muted">{signup ? 'Already have an account? ' : "Don't have an account? "}
         <Link href={alternate}>{signup ? 'Log in' : 'Create one'}</Link></p>
-      {signup && <p className="muted">Forgot your password? <Link href="/forgot-password">Reset it</Link></p>}
     </Card>
   );
 }

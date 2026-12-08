@@ -1,4 +1,7 @@
+'use client';
+
 import Image from 'next/image';
+import { usePathname } from 'next/navigation';
 import type { ReactNode } from 'react';
 import { site } from '@/config/site';
 
@@ -6,6 +9,8 @@ const logoClass = 'h-[40px] w-full object-contain min-[640px]:h-[64px]';
 const logoSizes = '(min-width: 640px) 96px, 60px';
 
 export function PortalHeader({ session, children }: { session?: ReactNode; children: ReactNode }) {
+  const pathname = usePathname();
+  if (pathname === '/') return null;
   return <header>
     <div className="header-strip">
       {session && <div className="header-session">{session}</div>}

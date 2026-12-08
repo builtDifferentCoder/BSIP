@@ -1,28 +1,55 @@
+import { existsSync } from 'node:fs';
+import { join } from 'node:path';
+import Image from 'next/image';
 import Link from 'next/link';
-import { buttonClass, Card } from '@/components/ui';
+import { buttonClass } from '@/components/ui';
 import { site } from '@/config/site';
+import { isDevelopment } from '@/lib/env';
 
-const noticeClass = 'muted m-[0px]! rounded-[4px] border border-solid border-current text-[color:inherit]! px-[8px] py-[6px]';
+const organisation = `${site.organisation} (${site.organisationShort})`;
+const phoneLink = 'tel:' + site.queriesPhone.replace(/[^\d+]/g, '');
+
+if (isDevelopment() && !existsSync(join(process.cwd(), 'public', site.userGuidePath))) {
+  console.warn('The homepage user guide PDF is missing from the public directory.');
+}
 
 export default function Home() {
-  return (
-    <Card>
-      <h2>Screening Test {site.recruitmentYear}</h2>
-      <div className="row2 min-[521px]:grid-cols-[minmax(0,1fr)_42%]!">
-        <div>
-          <p>{site.postTypes} posts across {site.seats} seats</p>
-          <p className="hint">Closing date: {site.closingDateLabel}</p>
-          <p className="hint">Advertised age range: {site.ageRangeLabel}</p>
-          <p className="hint mb-[0px]!">Screening test fee: {site.feeLabel} per category</p>
-        </div>
-        <div className="grid content-start gap-[12px] pt-[7px]">
-          <p className={noticeClass}><span className="req" aria-hidden="true">*</span> {site.mandatoryFields}</p>
-          <p className={noticeClass + ' text-justify'}>{site.ageRelaxation}</p>
-        </div>
+  return <div className="landing">
+    <header className="landing-brand">
+      <Image {...site.logos.basip} alt={site.logos.basip.alt} sizes="(max-width: 640px) 66px, 108px" priority />
+      <div>
+        <h1>{site.agencyName}</h1>
+        <p className="landing-organisation">{organisation}</p>
+        <p>Career Opportunities — Non-Gazetted Posts</p>
       </div>
-      {site.applicationsOpen && <Link href="/apply" className={buttonClass()}>Start application</Link>}
-      <Link href="/signup" className={buttonClass()}>Create account</Link>
-      <Link href="/login" className={buttonClass()}>Log in</Link>
-    </Card>
-  );
+      <Image {...site.logos.agency} alt={site.logos.agency.alt} sizes="(max-width: 640px) 66px, 108px" priority />
+    </header>
+    <h2 className="landing-title">{organisation} — Career Opportunities</h2>
+    <table className="landing-actions" aria-label="Application information">
+      <tbody>
+        <tr>
+          <td colSpan={2} className="landing-disclaimer">
+            <p>Submit your application form online. Only online filled application forms will be entertained. Handwritten forms will not be entertained.</p>
+            <p><span aria-hidden="true">☎ </span>Helpline: <a href={phoneLink}>{site.queriesPhone}</a></p>
+          </td>
+        </tr>
+        <tr>
+          <th scope="row">User Guide :</th>
+          <td><a href={site.userGuidePath} download className={buttonClass('gold')} aria-label="Download user guide PDF">Download</a></td>
+        </tr>
+        <tr>
+          <th scope="row">For Online Application Form :</th>
+          <td><Link href="/login" className={buttonClass()} aria-label="Click here for the online application form">Click Here</Link></td>
+        </tr>
+        <tr>
+          <th scope="row">Last Date for Application Submission :</th>
+          <td><strong className="landing-deadline">{site.closingDateLabel}</strong></td>
+        </tr>
+      </tbody>
+    </table>
+    <div className="landing-notes">
+      <p><span className="req" aria-hidden="true">*</span> {site.mandatoryFields}</p>
+      <p>{site.ageRelaxation}</p>
+    </div>
+  </div>;
 }

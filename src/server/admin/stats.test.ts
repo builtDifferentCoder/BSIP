@@ -32,8 +32,8 @@ it('aggregates 40 candidates with zero rows, multi-post submissions and contiguo
       SELECT 'VCH-' || split_part(u.email, '-', 2), a.id, u.id, 1500, 1500, a.posts, '{}', '2030-01-10'
       FROM applications a JOIN users u ON u.id = a.user_id;
 
-      UPDATE vouchers SET status = 'unverified', receipt_public_id = voucher_no, receipt_url = 'https://example.invalid',
-        receipt_format = 'jpg', transaction_ref = voucher_no, paid_amount = 1500, paid_on = '2030-01-07',
+      UPDATE vouchers SET status = 'unverified', receipt_key = voucher_no, receipt_filename = 'receipt.jpg',
+        receipt_content_type = 'image/jpeg', receipt_bytes = 200, transaction_ref = voucher_no, paid_amount = 1500, paid_on = '2030-01-07',
         payment_channel = '1bill', receipt_submitted_at = now()
       WHERE split_part(split_part(voucher_no, '-', 2), '@', 1)::int % 4 >= 2;
 

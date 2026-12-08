@@ -8,8 +8,9 @@ import { Result } from '@/components/ui';
 import { formatMoney } from '@/config/site';
 import type { adminReceipt, VerificationView } from '@/server/admin/applicants';
 import { adminDate } from './format';
+import { fileMovingMessage } from '@/features/application/schema/file-ref';
 
-type Receipt = NonNullable<ReturnType<typeof adminReceipt>>;
+type Receipt = NonNullable<Awaited<ReturnType<typeof adminReceipt>>>;
 
 function ReceiptImage({ receipt, onError, style }: {
   receipt: Receipt; onError: () => void; style?: React.CSSProperties;
@@ -24,6 +25,11 @@ function ReceiptViewer({ receipt }: { receipt: Receipt }) {
   const [opened, setOpened] = useState(false);
   const [failed, setFailed] = useState(false);
   const hasImage = !failed && Boolean(receipt.previewUrl);
+  if (receipt.storageLegacy) return <p className="muted">{fileMovingMessage}</p>;
+  if (receipt.pdfUrl) return <>
+    <p><a href={receipt.pdfUrl} target="_blank" rel="noreferrer">View PDF</a></p>
+    <iframe className="receipt-pdf receipt-pdf-desktop" title="Uploaded receipt PDF" src={receipt.pdfUrl} loading="lazy" referrerPolicy="no-referrer" />
+  </>;
   return <>
     {hasImage && <button type="button" className="receipt-open" aria-label="Enlarge receipt" onClick={() => setOpened(true)}>
       <ReceiptImage receipt={receipt} onError={() => setFailed(true)} />
@@ -44,14 +50,15 @@ function ReceiptDialog({ receipt, error, close }: { receipt?: Receipt; error?: s
       <h2 id={title}>Uploaded receipt</h2>
       <button type="button" className="btn btn-outline" onClick={close}>Close</button>
     </div>
-    {error ? <Result tone="no">{error}</Result> : !receipt ? <p role="status">Loading receipt…</p> : <>
+    {error ? <Result tone="no">{error}</Result> : !receipt ? <p role="status">Loading receipt…</p> :
+      receipt.storageLegacy ? <p className="muted">{fileMovingMessage}</p> : <>
       <div className="admin-controls">
         {hasImage && <>
           <Button onClick={() => setScale((value) => Math.min(value + 0.25, 4))} disabled={scale >= 4}>Zoom in</Button>
           <Button onClick={() => setScale((value) => Math.max(value - 0.25, 0.5))} disabled={scale <= 0.5}>Zoom out</Button>
           <Button onClick={() => setAngle((value) => (value + 90) % 360)}>Rotate 90°</Button>
         </>}
-        <a href={receipt.viewUrl} target="_blank" rel="noreferrer">Open original</a>
+        <a href={receipt.viewUrl} target="_blank" rel="noreferrer">{receipt.pdfUrl ? 'View PDF' : 'Open original'}</a>
       </div>
       <div className="receipt-scroll">
         {hasImage ? <ReceiptImage receipt={receipt} onError={() => setFailed(true)}

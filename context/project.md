@@ -17,9 +17,9 @@ Sign up or log in → `/apply` → complete four application pages with Save & C
 
 The form uses the CNIC from the account. The dashboard masks the middle seven digits. Each user can have one application, which can cover several posts. Authentication is required to see the form, including any style-guide preview that renders it, and to save or submit. Drafts are editable in full. After submission, fields listed in [the backend lock contract](backend.md#d-fields-locked-after-submission) are read-only. Other fields can still be updated if the application remains valid and eligible.
 
-The home page's “Start application” links to `/apply`. A logged-out visit to `/apply`, `/dashboard` or `/voucher` goes to `/login?next=…`, using the requested page as the destination. The login and sign-up pages keep the destination when linking to each other. After successful authentication, use a validated same-site `next` path or fall back to `/dashboard`.
+The home page's “Click Here” link for the application form opens `/login`. Signed-in candidates go to `/dashboard`. A logged-out visit to `/apply`, `/dashboard` or `/voucher` goes to `/login?next=…`, using the requested page as the destination. The login and sign-up pages keep the destination when linking to each other. After successful authentication, use a validated same-site `next` path or fall back to `/dashboard`.
 
-Candidates can open Forgot password from login or sign-up. They enter their CNIC and registered mobile, choose a new password, then return to login. The reset ends their previous candidate sessions and preserves their saved work. Candidates without a recorded mobile can call the queries number for help. Staff have no self-service reset.
+Candidates can open Forgot password from the login page. They enter their CNIC and registered mobile, choose a new password, then return to login. The reset ends their previous candidate sessions and preserves their saved work. Candidates without a recorded mobile can call the queries number for help. Staff have no self-service reset.
 
 ## Logout and expiry
 
@@ -29,7 +29,7 @@ Session expiry preserves the local backup and pending files. Restore them after 
 
 ## Phases
 
-1. **Phase 1.** Full user-facing portal with Next.js App Router and TypeScript, Neon Postgres with Drizzle, JWT sessions, Cloudinary, and Vercel deployment.
+1. **Phase 1.** Full user-facing portal with Next.js App Router and TypeScript, Neon Postgres with Drizzle, JWT sessions, a private R2 bucket, and Vercel deployment.
 2. **Phase 2.** NTAS admin features, including reviewing applications, verifying receipts, filtering by post and exporting records.
 
 ## Glossary

@@ -4,13 +4,12 @@ import { and, asc, desc, eq, ilike, isNull, or, sql, type SQL } from 'drizzle-or
 import { escapeSearch, receiptChecks, type ApplicantQuery } from '@/features/admin/applicants';
 import { postLabel } from '@/features/application/data/post-streams';
 import { postKeys, type PostKey } from '@/features/application/data/posts';
-import { loadCloudinaryEnv } from '@/lib/env';
 import { valueAtPath } from '@/features/application/locked-fields';
 import { auditLog } from '../admin-auth/audit';
 import { toFileRef } from '../application/documents';
 import { portalDate } from '../application/settings';
 import { RouteError } from '../auth/errors';
-import * as cloudinary from '../cloudinary';
+import * as r2 from '../storage/r2';
 import type { Database, Transaction } from '../db/connection';
 import { admins, applications, applicationDocuments, applicationEdits, users, vouchers, type Voucher } from '../db/schema';
 import { buildVoucherView, type VoucherCandidate } from '../voucher/build';
@@ -113,24 +112,19 @@ export function applicantListQuery(db: Pick<Database, '$with' | 'select' | 'with
     .orderBy(pageSort, asc(page.userId));
 }
 
-function staffSignedUrl(file: Parameters<typeof cloudinary.signedUrl>[0]) {
-  return cloudinary.signedUrl(file, Math.min(600, loadCloudinaryEnv().CLOUDINARY_SIGNED_URL_TTL_SECONDS));
-}
-
-export function adminReceipt(voucher: Voucher) {
-  const receipt = receiptDetails(voucher, { signedUrl: staffSignedUrl });
+export async function adminReceipt(voucher: Voucher) {
+  const receipt = await receiptDetails(voucher, r2);
   if (!receipt) return null;
-  const preview = '/api/admin/vouchers/' + voucher.id + '/receipt-preview';
   return {
     ...receipt,
     receiptSubmittedAt: receipt.receiptSubmittedAt.toISOString(),
-    previewUrl: receipt.format === 'pdf' ? receipt.resourceType === 'image' ? preview : null : receipt.viewUrl,
-    pdfUrl: receipt.format === 'pdf' ? preview + '?original=1' : null,
+    previewUrl: receipt.contentType === 'application/pdf' ? undefined : receipt.viewUrl,
+    pdfUrl: receipt.contentType === 'application/pdf' ? receipt.viewUrl : undefined,
   };
 }
 
-function verification(voucher: Voucher, candidate: VoucherCandidate, verifiedByName: string | null) {
-  const receipt = adminReceipt(voucher);
+async function verification(voucher: Voucher, candidate: VoucherCandidate, verifiedByName: string | null) {
+  const receipt = await adminReceipt(voucher);
   return {
     id: voucher.id, view: buildVoucherView(voucher, candidate), amount: voucher.amount,
     verifiedAt: voucher.verifiedAt?.toISOString() ?? null, verifiedByName,
@@ -148,17 +142,17 @@ export async function listApplicants(db: Database | Transaction, query: Applican
   const result = await applicantListQuery(db, query);
   const counts = result[0].counts;
   const total = counts[query.status];
-  const rows = result.flatMap(({ row, voucher, verifiedByName }) => {
-    if (!row?.userId) return [];
+  const rows = await Promise.all(result.filter(({ row }) => row?.userId).map(async ({ row, voucher, verifiedByName }) => {
+    if (!row?.userId) throw new Error('Missing applicant account.');
     const { applicationId, fatherName, mobile: phone, postLicenceStreams, ...summary } = row;
-    return [{
+    return {
       ...summary, posts: labelledPosts(row.posts, postLicenceStreams), registeredAt: row.registeredAt.toISOString(),
       submittedAt: row.submittedAt?.toISOString() ?? null, receiptSubmittedAt: row.receiptSubmittedAt?.toISOString() ?? null,
-      verification: voucher && applicationId ? verification(voucher, {
+      verification: voucher && applicationId ? await verification(voucher, {
         id: applicationId, fullName: row.fullName, fatherName, cnic: row.cnic, mobile: phone, postLicenceStreams,
       }, verifiedByName) : null,
-    }];
-  });
+    };
+  }));
   return { rows, counts, total, pages: Math.max(1, Math.ceil(total / query.pageSize)), page: query.page, pageSize: query.pageSize };
 }
 
@@ -178,7 +172,7 @@ export async function applicantDetails(db: Database | Transaction, userId: strin
     const edits = application ? await tx.select().from(applicationEdits)
       .where(eq(applicationEdits.applicationId, application.id)).orderBy(desc(applicationEdits.createdAt)) : [];
     const phone = valueAtPath(application?.data, 'personal.mobile');
-    const payment = application && row.voucher ? verification(row.voucher, {
+    const payment = application && row.voucher ? await verification(row.voucher, {
       id: application.id, fullName: row.displayName, fatherName: application.fatherName, cnic: row.cnic,
       mobile: typeof phone === 'string' ? phone : null, postLicenceStreams: application.data.postLicenceStreams,
     }, row.verifiedByName) : null;
@@ -190,9 +184,13 @@ export async function applicantDetails(db: Database | Transaction, userId: strin
         id: application.id, status: application.status, data: application.data, submittedAt: application.submittedAt?.toISOString(),
         lastSavedAt: application.lastSavedAt?.toISOString(), fee: application.feeTotal, version: application.version,
       } : null,
-      documents: documents.map((document) => ({
-        path: document.fieldPath, position: document.position, format: document.format,
-        filename: document.originalFilename, url: staffSignedUrl(toFileRef(document)),
+      documents: await Promise.all(documents.map(async (document) => {
+        const file = toFileRef(document);
+        return {
+          path: document.fieldPath, position: document.position, contentType: file.contentType,
+          filename: file.originalFilename, storageLegacy: document.storageLegacy,
+          url: document.storageLegacy ? undefined : await r2.signedUrl(file.key, { filename: file.originalFilename }),
+        };
       })),
       edits: edits.map((edit) => ({
         id: edit.id, changedPaths: edit.changedPaths, before: edit.before, after: edit.after,
@@ -212,8 +210,7 @@ export async function reviewVoucher(
       .where(and(eq(vouchers.id, id), eq(vouchers.status, 'unverified'))).returning();
     if (!voucher) throw new RouteError(409, 'NOT_AWAITING_VERIFICATION', 'This voucher is not waiting for verification');
     await auditLog(tx, adminId, status === 'verified' ? 'voucher.verify' : 'voucher.reject', { type: 'voucher', id }, { voucherNo: voucher.voucherNo }, ip);
-    const { receiptUrl: _url, receiptPublicId: _asset, ...verified } = voucher;
-    void _url;
+    const { receiptKey: _asset, ...verified } = voucher;
     void _asset;
     return verified;
   });
@@ -231,4 +228,4 @@ export async function adminVoucher(db: Database, id: string) {
 
 export type ApplicantList = Awaited<ReturnType<typeof listApplicants>>;
 export type ApplicantDetail = Awaited<ReturnType<typeof applicantDetails>>;
-export type VerificationView = ReturnType<typeof verification>;
+export type VerificationView = Awaited<ReturnType<typeof verification>>;

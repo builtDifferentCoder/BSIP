@@ -8,6 +8,7 @@ const props = {
   path: 'certificate', label: 'Experience certificate', accept: '.jpg,.png,.pdf',
   pick: vi.fn(), remove: vi.fn(),
 };
+const viewable = (name: string) => ({ ...fileRef(name, 'pdf'), viewUrl: 'https://example.invalid/view' });
 
 it('shows a custom picker and the allowed formats when no file is attached', () => {
   const html = renderToStaticMarkup(createElement(FileField, props));
@@ -18,7 +19,7 @@ it('shows a custom picker and the allowed formats when no file is attached', () 
 });
 
 it('shows the attached file, size and View, Replace and Delete actions', () => {
-  const html = renderToStaticMarkup(createElement(FileField, { ...props, files: [fileRef('work', 'pdf')] }));
+  const html = renderToStaticMarkup(createElement(FileField, { ...props, files: [viewable('work')] }));
   expect(html).toContain('work.pdf · 1 KB');
   expect(html).toContain('>View</a>');
   expect(html).toContain('>Replace</button>');
@@ -27,7 +28,7 @@ it('shows the attached file, size and View, Replace and Delete actions', () => {
 });
 
 it('lists multiple files with Delete and Add another, and keeps locked files viewable', () => {
-  const files = [fileRef('first', 'pdf'), fileRef('second', 'pdf')];
+  const files = [viewable('first'), viewable('second')];
   const editable = renderToStaticMarkup(createElement(FileField, { ...props, files, multiple: true }));
   expect(editable).toContain('Delete first.pdf');
   expect(editable).toContain('Delete second.pdf');
@@ -39,4 +40,12 @@ it('lists multiple files with Delete and Add another, and keeps locked files vie
   expect(locked).not.toContain('type="file"');
   expect(locked).not.toContain('Delete');
   expect(locked).not.toContain('Add another');
+});
+
+it('shows a migration status in place of a legacy file link', () => {
+  const html = renderToStaticMarkup(createElement(FileField, { ...props,
+    files: [{ ...fileRef('legacy', 'pdf'), storageLegacy: true }], lockedNote: 'Locked',
+  }));
+  expect(html).toContain('File is being moved — check back later');
+  expect(html).not.toContain('>View</a>');
 });

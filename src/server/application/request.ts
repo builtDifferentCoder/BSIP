@@ -13,7 +13,7 @@ export const draftWriteSchema = applicationWriteSchema.extend({ version });
 
 export const signUploadSchema = z.strictObject({
   fieldPath: z.string().trim().min(1).max(150),
-  fileName: z.string().trim().min(1).max(255),
-  fileType: z.string().trim().min(1).max(100),
+  originalFilename: z.string().trim().min(1).max(255),
+  contentType: z.string().trim().min(1).max(100),
   bytes: z.number().int().positive(),
 });

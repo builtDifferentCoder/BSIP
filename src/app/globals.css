@@ -91,6 +91,33 @@ header .agency-logo { width: 48px; height: 48px; flex: none; border-radius: 8px;
 }
 header h1 { margin: 6px 0 2px; font-size: 21px; }
 header p { margin: 2px 0; font-size: 13px; opacity: .92; }
+.landing { margin-top: 14px; background: var(--surface); }
+.landing-brand { display: grid; grid-template-columns: 108px minmax(0, 1fr) 108px; align-items: center; gap: 10px; background: var(--surface); color: var(--brand-green); padding: 18px 12px; }
+.landing-brand img { width: 100%; height: 72px; object-fit: contain; }
+.landing-brand h1 { margin: 0 0 4px; font-size: clamp(1.06rem, 3.6vw, 1.8rem); overflow-wrap: anywhere; }
+.landing-brand .landing-organisation { font-size: 14px; font-weight: 600; color: var(--text); }
+.landing-title { margin: 0; padding: 12px; background: var(--brand-green); color: var(--surface); border-bottom: 3px solid var(--brand-gold); font-size: 18px; text-align: center; }
+.landing-actions { width: 100%; table-layout: fixed; border-collapse: collapse; }
+.landing-actions th, .landing-actions td { border: 1px solid var(--tint-border); padding: 12px; }
+.landing-actions th { width: 58%; text-align: right; }
+.landing-actions td { text-align: center; }
+.landing-disclaimer, .landing-disclaimer a, .landing-deadline { color: var(--sample-failure-text); font-weight: 700; }
+.landing-actions .landing-disclaimer { background: var(--sample-failure); }
+.landing-disclaimer p { margin: 0 0 6px; }
+.landing-disclaimer p:last-child { margin-bottom: 0; }
+.landing-actions .btn { display: inline-block; width: auto; max-width: 100%; margin: 0; padding: 8px 13px; font-size: 14px; text-decoration: none; }
+.landing-actions a:focus-visible { outline: 2px solid var(--brand-green-dark); outline-offset: 3px; }
+.landing-notes { display: grid; gap: 6px; padding: 12px 0 0; background: var(--page-bg); }
+.landing-notes p { margin: 0; padding: 6px 8px; border: 1px solid var(--tint-border); border-radius: 4px; background: var(--tint-bg); color: var(--sample-hint); font-size: 12px; }
+.landing-notes p:last-child { text-align: justify; }
+@media (max-width: 640px) {
+  .landing-brand { grid-template-columns: 66px minmax(0, 1fr) 66px; gap: 6px; padding: 12px 5px; }
+  .landing-brand img { height: 44px; }
+  .landing-brand .landing-organisation { font-size: 12px; }
+  .landing-title { font-size: 16px; }
+  .landing-actions th, .landing-actions td { padding: 8px 6px; font-size: 14px; }
+  .landing-actions .btn { padding: 8px; }
+}
 .samplebar { background: var(--sample-notice); color: var(--sample-notice-text); text-align: center; font-size: 13px; padding: 8px 10px; border-bottom: 1px solid var(--sample-note-border); }
 .card { background: var(--surface); border-radius: 10px; padding: 16px; margin-top: 14px; box-shadow: 0 1px 4px rgba(0,0,0,.08); }
 .card h2 { margin: 0 0 4px; font-size: 17px; color: var(--brand-green); border-bottom: 2px solid var(--brand-gold); padding-bottom: 6px; }
@@ -237,6 +264,8 @@ table.acad th a, table.acad th a:hover { color: inherit; }
 .btn-reject { background: var(--sample-failure-border); color: var(--surface); }
 .receipt-row-actions { min-width: 220px; margin: 0; }
 .receipt-pdf { width: 100%; min-height: 60vh; border: 0; }
+.receipt-pdf-desktop { display: none; }
+@media (min-width: 1024px) { .receipt-pdf-desktop { display: block; } }
 
 .apply-progress p { margin-bottom: 6px; }
 .apply-progress ol { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 6px 12px; }

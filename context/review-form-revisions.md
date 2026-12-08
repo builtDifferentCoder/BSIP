@@ -33,6 +33,6 @@ Rows: 4, 4 changed, 4 draft document(s) removed, 0 certificate(s) moved, 10 subm
 
 - TypeScript strict check, ESLint with zero warnings, 112 Vitest cases and the production build passed.
 - The seven application service integration cases and eight database contract cases passed on local PostgreSQL via PGlite with the committed migrations. The configured environment lacked a separate Neon test branch for the standard database integration command.
-- All 15 Chrome tests passed across the full development run and a targeted rerun. The full run timed out during one temporary candidate signup. The rerun passed that submitted-edit test, the B1/B2 submission flow and the style comparisons. The candidate flow uses real development authentication with fixtures for Cloudinary and selected API responses. The voucher test covers the private PDF and receipt workflow.
+- All 15 Chrome tests passed across the full development run and a targeted rerun. The full run timed out during one temporary candidate signup. The rerun passed that submitted-edit test, the B1/B2 submission flow and the style comparisons. The candidate flow uses real development authentication with fixtures for file storage and selected API responses. The voucher test covers the private PDF and receipt workflow.
 - Chrome compared the sample card, heading and button styles and captured all five application pages at 375px and 1280px.
 - The current migration preview reproduced the four-row summary above. It used read-only mode.

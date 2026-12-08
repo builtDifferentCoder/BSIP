@@ -2,18 +2,18 @@ import 'server-only';
 import { and, eq } from 'drizzle-orm';
 import { valueAtPath } from '@/features/application/locked-fields';
 import { readTechnicalQualification } from '@/features/application/schema/licence-drafts';
-import { fileRefShape } from '@/features/application/schema/file-ref';
+import { contentTypeSchema, fileIdentitySchema } from '@/features/application/schema/file-ref';
 import { receiptSchema, type ReceiptConfig } from '@/features/application/schema/receipt';
 import { RouteError } from '../auth/errors';
 import { applicationSettings, portalDate } from '../application/settings';
-import * as cloudinary from '../cloudinary';
-import type { AssetStorage } from '../cloudinary';
+import * as r2 from '../storage/r2';
+import type { AssetStorage } from '../storage/r2';
 import type { Database, Transaction } from '../db/connection';
 import { toFileRef } from '../application/documents';
 import { applicationDocuments, applications, vouchers, type Voucher } from '../db/schema';
 import { buildVoucherView } from './build';
 
-type ReceiptStorage = Pick<AssetStorage, 'verifyAsset' | 'signedUrl'>;
+type ReceiptStorage = Pick<AssetStorage, 'verifyObject' | 'signedUrl'>;
 
 export function voucherReceiptConfig(voucher: Pick<Voucher, 'issuedAt' | 'amount'>, now = new Date()): ReceiptConfig {
   const { today, maxUploadBytes, allowedUploadTypes } = applicationSettings(now);
@@ -32,16 +32,14 @@ function isDuplicateReference(error: unknown): boolean {
   return error instanceof Error && error.cause !== error && isDuplicateReference(error.cause);
 }
 
-export function receiptDetails(voucher: Voucher, storage: Pick<ReceiptStorage, 'signedUrl'>) {
-  const { receiptPublicId, receiptFormat, receiptUrl, transactionRef, paidAmount, paidOn, paymentChannel, receiptSubmittedAt } = voucher;
-  if (!receiptPublicId || !receiptFormat || !receiptUrl || !transactionRef || paidAmount === null ||
+export async function receiptDetails(voucher: Voucher, storage: Pick<ReceiptStorage, 'signedUrl'>) {
+  const { receiptKey, receiptContentType, receiptFilename, storageLegacy, transactionRef, paidAmount, paidOn, paymentChannel, receiptSubmittedAt } = voucher;
+  if (!receiptKey || !receiptContentType || !transactionRef || paidAmount === null ||
       !paidOn || !paymentChannel || !receiptSubmittedAt) return null;
-  const format = fileRefShape.shape.format.parse(receiptFormat);
-  const delivery = /\/(raw|image)\/authenticated\//.exec(new URL(receiptUrl).pathname)?.[1];
-  const resourceType = delivery === 'raw' || (!delivery && format === 'pdf' && receiptPublicId.endsWith('.pdf')) ? 'raw' : 'image';
   return {
-    transactionRef, paidAmount, paidOn, paymentChannel, receiptSubmittedAt, format, resourceType,
-    viewUrl: storage.signedUrl({ publicId: receiptPublicId, format, resourceType }),
+    transactionRef, paidAmount, paidOn, paymentChannel, receiptSubmittedAt, storageLegacy,
+    contentType: contentTypeSchema.parse(receiptContentType),
+    viewUrl: storageLegacy ? undefined : await storage.signedUrl(receiptKey, { filename: receiptFilename ?? undefined }),
   };
 }
 
@@ -66,27 +64,28 @@ export function createVoucherService(db: Database | Transaction, storage: Receip
       const mobile = valueAtPath(row.data, 'personal.mobile');
       const view = buildVoucherView(row.voucher, { ...row, mobile: typeof mobile === 'string' ? mobile : null, postLicenceStreams: row.data.postLicenceStreams }, now);
       const technicalQualification = includeTechnical ? readTechnicalQualification(row.data.technical) : undefined;
-      let technicalCertificate: { filename: string; url: string } | undefined;
+      let technicalCertificate: { filename: string; url?: string; storageLegacy: boolean } | undefined;
       if (technicalQualification && technicalQualification.qualification !== 'None') {
         const [document] = await db.select().from(applicationDocuments).where(and(
           eq(applicationDocuments.applicationId, row.id), eq(applicationDocuments.fieldPath, 'technical.certificate'),
         ));
         if (document) {
           const file = toFileRef(document);
-          technicalCertificate = { filename: file.originalFilename, url: storage.signedUrl(file) };
+          technicalCertificate = { filename: file.originalFilename, storageLegacy: document.storageLegacy,
+            url: document.storageLegacy ? undefined : await storage.signedUrl(file.key, { filename: file.originalFilename }) };
         }
       }
       return {
-        view, technicalQualification, technicalCertificate,
+        view, selectedPostKeys: row.voucher.posts, technicalQualification, technicalCertificate,
         receiptConfig: voucherReceiptConfig(row.voucher, now),
-        receipt: includeReceipt ? receiptDetails(row.voucher, storage) : null,
+        receipt: includeReceipt ? await receiptDetails(row.voucher, storage) : null,
       };
     },
 
     async dashboard(userId: string) {
       const [row] = await db.select({
         applicationStatus: applications.status, lastSavedAt: applications.lastSavedAt, submittedAt: applications.submittedAt,
-        voucher: { number: vouchers.voucherNo, amount: vouchers.amount, status: vouchers.status },
+        voucher: { number: vouchers.voucherNo, amount: vouchers.amount, status: vouchers.status, posts: vouchers.posts },
       }).from(applications).leftJoin(vouchers, and(
         eq(vouchers.applicationId, applications.id), eq(vouchers.userId, applications.userId),
       )).where(eq(applications.userId, userId));
@@ -97,15 +96,16 @@ export function createVoucherService(db: Database | Transaction, storage: Receip
       const row = await getOwned(userId);
       if (!row) throw new RouteError(404, 'VOUCHER_NOT_FOUND', 'No issued voucher was found.');
       if (row.voucher.status !== 'pending') throw alreadySubmitted();
-      const parsed = receiptSchema(voucherReceiptConfig(row.voucher, clock())).safeParse(input);
+      const parsed = receiptSchema(voucherReceiptConfig(row.voucher, clock())).extend({ receipt: fileIdentitySchema }).safeParse(input);
       if (!parsed.success) throw new RouteError(422, 'VALIDATION_ERROR', 'Check the highlighted fields.', undefined, {
         fields: parsed.error.issues.map(({ path, message }) => ({ path: path.join('.'), message })),
       });
       const { receipt, transactionRef, paidAmount, paidOn, paymentChannel } = parsed.data;
-      const file = await storage.verifyAsset(receipt.publicId, userId, 'receipt', receipt);
+      const file = await storage.verifyObject(receipt.key, userId, 'receipt');
       try {
         const [saved] = await db.update(vouchers).set({
-          status: 'unverified', receiptPublicId: file.publicId, receiptUrl: file.secureUrl, receiptFormat: file.format,
+          status: 'unverified', receiptKey: file.key, receiptContentType: file.contentType,
+          receiptFilename: receipt.originalFilename, receiptBytes: file.bytes,
           transactionRef, paidAmount, paidOn, paymentChannel, receiptSubmittedAt: clock(),
         }).where(and(eq(vouchers.id, row.voucher.id), eq(vouchers.userId, userId), eq(vouchers.status, 'pending')))
           .returning({ status: vouchers.status });
@@ -121,5 +121,5 @@ export function createVoucherService(db: Database | Transaction, storage: Receip
 
 export async function voucherService() {
   const { db } = await import('../db/client');
-  return createVoucherService(db, cloudinary);
+  return createVoucherService(db, r2);
 }

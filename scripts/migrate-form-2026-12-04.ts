@@ -71,8 +71,7 @@ async function main() {
         }).where(eq(applications.id, row.id));
         if (obsolete.length) {
           await tx.insert(pendingAssetDeletions).values(obsolete.map((file) => ({
-            userId: row.userId, publicId: file.cloudinaryPublicId,
-            resourceType: file.resourceType, deliveryType: file.deliveryType,
+            userId: row.userId, storageKey: file.storageKey, storageLegacy: file.storageLegacy,
           }))).onConflictDoNothing();
           await tx.delete(applicationDocuments).where(inArray(applicationDocuments.id, obsolete.map(({ id }) => id)));
         }
@@ -89,14 +88,14 @@ async function main() {
     }, { accessMode: apply ? 'read write' : 'read only' });
     if (cleanup.length) {
       const { createApplicationService } = await import('../src/server/application/service');
-      const cloudinary = await import('../src/server/cloudinary');
+      const storage = await import('../src/server/storage/r2');
       const { applicationSettings, voucherSettings } = await import('../src/server/application/settings');
-      const service = createApplicationService(db, cloudinary, applicationSettings(), voucherSettings);
+      const service = createApplicationService(db, storage, applicationSettings(), voucherSettings);
       for (const { userId, count } of cleanup) {
         for (let batch = 0; batch < Math.ceil(count / 10); batch++) await service.retryAssetDeletions(userId);
       }
       const [remaining] = await db.select({ count: sql<number>`count(*)::int` }).from(pendingAssetDeletions);
-      console.log(`Cloudinary deletion jobs still queued: ${remaining.count}.`);
+      console.log(`File deletion jobs still queued: ${remaining.count}.`);
     }
   } finally {
     await pool.end();

@@ -6,7 +6,7 @@ import { canChangeTestCentre, closedCentreMessage, diffLockedPaths, diffValuePat
 import { editableValues, restoreEditable } from '@/features/application/local-backup/editable';
 import { checkEligibility } from '@/features/application/logic/eligibility';
 import { withAccountContact, type AccountContact } from '@/features/application/logic/account-contact';
-import { fileRefSchema } from '@/features/application/schema/file-ref';
+import { contentTypeForExtension, fileIdentitySchema, fileRefSchema } from '@/features/application/schema/file-ref';
 import { draftSchema, type DraftValues } from '@/features/application/schema/draft';
 import { deriveApplicationTotals, normalizeForPosts } from '@/features/application/schema/normalize';
 import { isCurrentApplicationFile } from '@/features/application/schema/file-fields';
@@ -14,7 +14,7 @@ import { recoverApplicationDraft } from '@/features/application/schema/draft-rec
 import { feeBreakdown } from '@/features/application/logic/fees';
 import { submitSchema } from '@/features/application/schema/submit';
 import { testCenters } from '@/features/application/test-centers';
-import * as cloudinary from '../cloudinary';
+import * as r2 from '../storage/r2';
 import { RouteError } from '../auth/errors';
 import type { Database, Transaction } from '../db/connection';
 import { applications, applicationDocuments, applicationEdits, pendingAssetDeletions, vouchers, users, type Application } from '../db/schema';
@@ -24,7 +24,7 @@ import { applicationSettings, voucherSettings, type VoucherSettings } from './se
 
 type Executor = Database | Transaction;
 export type ApplicationWrite = { values: Record<string, unknown>; version?: number | null };
-type Storage = cloudinary.AssetStorage;
+type Storage = r2.AssetStorage;
 
 function invalidFields(issues: z.ZodIssue[]) {
   return new RouteError(422, 'VALIDATION_ERROR', 'Check the highlighted fields.', undefined,
@@ -87,7 +87,7 @@ function withoutClientFees(values: Record<string, unknown>) {
 /** The reference identity is locked. Provider metadata and expiring URLs are server-owned. */
 function comparableLocks(values: Record<string, unknown>) {
   function compact(value: unknown) {
-    return records(value).publicId !== undefined ? { publicId: records(value).publicId } : value;
+    return records(value).key !== undefined ? { key: records(value).key } : value;
   }
 
   function compactFields(value: unknown, fields: string[]) {
@@ -160,7 +160,21 @@ export function createApplicationService(
   async function previousFiles(tx: Transaction, row: Application) {
     return (await tx.select().from(applicationDocuments).where(eq(applicationDocuments.applicationId, row.id)))
       .map((document) => ({ id: document.id, fieldPath: document.fieldPath, position: document.position,
-        deliveryType: document.deliveryType, file: toFileRef(document) }));
+        storageLegacy: document.storageLegacy, file: toFileRef(document) }));
+  }
+
+  function expandFileReferences(values: Record<string, unknown>, stored: readonly DocumentSlot[]) {
+    const result = { ...values };
+    for (const [group, name] of [['personal', 'photo'], ['documents', 'bundle']] as const) {
+      const data = records(values[group]);
+      const reference = fileIdentitySchema.safeParse(data[name]);
+      if (!reference.success) continue;
+      const file = stored.find((slot) => slot.fieldPath === group + '.' + name && slot.file.key === reference.data.key)?.file;
+      const contentType = file?.contentType ?? contentTypeForExtension(reference.data.key.split('.').at(-1) ?? '');
+      // Verify the actual metadata in replaceFiles before persisting a new reference.
+      if (contentType) result[group] = { ...data, [name]: { ...reference.data, contentType, bytes: file?.bytes ?? 1 } };
+    }
+    return result;
   }
 
   async function readView(tx: Transaction, userId: string, row: Application | undefined, account: AccountContact & { cnic: string }) {
@@ -179,9 +193,10 @@ export function createApplicationService(
       draftSchema(config, savedTestCentre(stored), { allowIncompleteTechnical: true, allowMissingStreams: true }).parse(data);
     const totals = deriveApplicationTotals(values, { ...config, feePerPost: row.feePerPost ?? config.feePerPost });
     if (row.status === 'submitted' && row.feeTotal !== null) totals.feeTotal = row.feeTotal;
-    const documents = activeFiles.map(({ fieldPath, position, file }) => ({
-      fieldPath, position, file: { ...file, secureUrl: storage.signedUrl(file) },
-    }));
+    const documents = await Promise.all(activeFiles.map(async ({ fieldPath, position, file, storageLegacy }) => ({
+      fieldPath, position, file: { ...file, storageLegacy,
+        viewUrl: storageLegacy ? undefined : await storage.signedUrl(file.key, { filename: file.originalFilename }) },
+    })));
     return { application: { ...row, data: withDocuments(recovered, documents), totals }, documents, voucher: voucher ?? null };
   }
 
@@ -195,27 +210,28 @@ export function createApplicationService(
     const { data, documents } = splitDocuments(values);
     const previous = await previousFiles(tx, row);
     const bySlot = new Map(previous.map((document) => [documentSlot(document), document]));
-    const byPublicId = new Map(previous.map((document) => [document.file.publicId, document]));
+    const byKey = new Map(previous.map((document) => [document.file.key, document]));
     const verifiedIds = new Set<string>();
     const canonical: DocumentSlot[] = [];
     const insert: (typeof applicationDocuments.$inferInsert)[] = [];
 
     for (const proposed of documents.filter(({ fieldPath }) => isCurrentApplicationFile(fieldPath))) {
-      if (verifiedIds.has(proposed.file.publicId)) {
+      if (verifiedIds.has(proposed.file.key)) {
         throw new RouteError(422, 'INVALID_FILE', 'Use a separate upload for each file slot.', undefined,
           { fields: [{ path: proposed.fieldPath, message: 'Upload a separate file for this slot.' }] });
       }
-      verifiedIds.add(proposed.file.publicId);
+      verifiedIds.add(proposed.file.key);
       const key = documentSlot(proposed);
       const same = bySlot.get(key);
-      if (same?.file.publicId === proposed.file.publicId) {
+      if (same?.file.key === proposed.file.key) {
         bySlot.delete(key);
         canonical.push(same);
         continue;
       }
-      const existing = byPublicId.get(proposed.file.publicId);
+      const existing = byKey.get(proposed.file.key);
       const moved = existing?.fieldPath === proposed.fieldPath && fileField(proposed.fieldPath)?.multiple ? existing : undefined;
-      const file = moved?.file ?? await storage.verifyAsset(proposed.file.publicId, userId, proposed.fieldPath, proposed.file);
+      const file = moved?.file ?? { ...await storage.verifyObject(proposed.file.key, userId, proposed.fieldPath),
+        originalFilename: proposed.file.originalFilename };
       if (proposed.fieldPath === 'documents.bundle' && !fileRefSchema(documentsPdfPolicy(config), ['pdf']).safeParse(file).success) {
         throw new RouteError(422, 'INVALID_FILE', 'Choose a PDF within the document bundle limit.', undefined, {
           fields: [{ path: proposed.fieldPath, message: 'Choose a PDF within the document bundle limit.' }],
@@ -224,8 +240,8 @@ export function createApplicationService(
       canonical.push({ ...proposed, file });
       insert.push({
         applicationId: row.id, fieldPath: proposed.fieldPath, position: proposed.position,
-        cloudinaryPublicId: file.publicId, secureUrl: file.secureUrl, resourceType: file.resourceType,
-        deliveryType: moved?.deliveryType ?? 'authenticated', format: file.format, bytes: file.bytes, originalFilename: file.originalFilename,
+        storageKey: file.key, contentType: file.contentType, storageLegacy: moved?.storageLegacy,
+        bytes: file.bytes, originalFilename: file.originalFilename,
       });
     }
     const removed = [...bySlot.values()].filter(({ fieldPath }) =>
@@ -233,8 +249,8 @@ export function createApplicationService(
     if (removed.length) {
       await tx.delete(applicationDocuments).where(and(eq(applicationDocuments.applicationId, row.id),
         inArray(applicationDocuments.id, removed.map(({ id }) => id))));
-      const obsolete = removed.filter(({ file }) => !verifiedIds.has(file.publicId)).map(({ file, deliveryType }) => ({
-        userId, publicId: file.publicId, resourceType: file.resourceType, deliveryType,
+      const obsolete = removed.filter(({ file, storageLegacy }) => !storageLegacy && !verifiedIds.has(file.key)).map(({ file }) => ({
+        userId, storageKey: file.key,
       }));
       if (obsolete.length) await tx.insert(pendingAssetDeletions).values(obsolete).onConflictDoNothing();
     }
@@ -253,17 +269,17 @@ export function createApplicationService(
           .where(eq(pendingAssetDeletions.userId, userId)).orderBy(desc(pendingAssetDeletions.createdAt)).limit(10);
         const current = await mine(tx, userId, 'share');
         const live = current ? await previousFiles(tx, current) : [];
-        const referenced = new Set(live.map(({ file }) => file.publicId));
+        const referenced = new Set(live.map(({ file }) => file.key));
         const outcomes = await Promise.allSettled(jobs.map(async (job) => {
-          if (!referenced.has(job.publicId)) await storage.deleteAsset(job);
+          if (!job.storageLegacy && !referenced.has(job.storageKey)) await storage.deleteObject(job.storageKey);
           return job.id;
         }));
         const completed = outcomes.flatMap((outcome) => outcome.status === 'fulfilled' ? [outcome.value] : []);
         if (completed.length) await tx.delete(pendingAssetDeletions).where(inArray(pendingAssetDeletions.id, completed));
-        if (completed.length < jobs.length) console.warn('Cloudinary cleanup will retry after a later application request.');
+        if (completed.length < jobs.length) console.warn('File cleanup will retry after a later application request.');
       });
     } catch {
-      console.warn('Could not process pending Cloudinary deletions.');
+      console.warn('Could not process pending file deletions.');
     }
   }
 
@@ -283,10 +299,10 @@ export function createApplicationService(
       });
     },
 
-    async issueUpload(userId: string, input: { fieldPath: string; fileName: string; fileType: string; bytes: number }) {
+    async issueUpload(userId: string, input: { fieldPath: string; originalFilename: string; contentType: string; bytes: number }) {
       const field = fileField(input.fieldPath);
       if (!field || (field.kind === 'application' && !isCurrentApplicationFile(input.fieldPath))) throw new RouteError(422, 'INVALID_FILE_FIELD', 'Choose an upload field from the application.');
-      const format = uploadFormat(input.fileName, input.fileType);
+      const format = uploadFormat(input.originalFilename, input.contentType);
       const allowedFormats = config.allowedUploadTypes.map((value) => value === '.jpeg' ? 'jpg' : value.slice(1));
       const bundle = input.fieldPath === 'documents.bundle';
       const maxBytes = bundle ? documentsPdfPolicy(config).maxUploadBytes : config.maxUploadBytes;
@@ -300,7 +316,7 @@ export function createApplicationService(
             .where(and(eq(vouchers.applicationId, row.id), eq(vouchers.userId, userId))).for('share') : [];
           if (voucher?.status !== 'pending') throw new RouteError(409, 'RECEIPT_UNAVAILABLE', 'A pending voucher is required to upload a receipt.');
         } else if (row?.status === 'submitted' && isLockedPath(input.fieldPath)) throw lockError([input.fieldPath]);
-        return storage.signUpload({ userId, fieldPath: input.fieldPath, kind: field.kind, isImage: format !== 'pdf' });
+        return storage.createUploadUrl({ ...input, userId, kind: field.kind });
       });
     },
 
@@ -311,7 +327,8 @@ export function createApplicationService(
         const current = await mine(tx, userId, 'update');
         if (current?.status === 'submitted') throw new RouteError(409, 'SUBMITTED', 'This application has already been submitted.');
         await checkVersion(tx, userId, current, input.version, account);
-        const values = parse(withAccount(input.values, account), false, undefined, current);
+        const inputValues = expandFileReferences(input.values, current ? await previousFiles(tx, current) : []);
+        const values = parse(withAccount(inputValues, account), false, undefined, current);
         const row = current ?? await draftRow(tx, userId);
         const files = await replaceFiles(tx, userId, row, values);
         const [saved] = await tx.update(applications).set({
@@ -334,7 +351,8 @@ export function createApplicationService(
             throw new RouteError(409, 'ALREADY_SUBMITTED', 'This application has already been submitted.');
           }
           await checkVersion(tx, userId, current, input.version, account);
-          const values = parse(withAccount(input.values, account), true);
+          const inputValues = expandFileReferences(input.values, current ? await previousFiles(tx, current) : []);
+          const values = parse(withAccount(inputValues, account), true);
           const payment = getVoucherSettings();
           const row = current ?? await draftRow(tx, userId);
           const files = await replaceFiles(tx, userId, row, values);
@@ -380,11 +398,11 @@ export function createApplicationService(
         const row = await mine(tx, userId, 'update');
         if (row?.status !== 'submitted') throw new RouteError(409, 'NOT_SUBMITTED', 'Submit the application before updating it.');
         await checkVersion(tx, userId, row, input.version, account);
-        const previous = withDocuments(withAccount(omitKeys(row.data, ['legacy']), account),
-          (await previousFiles(tx, row)).filter(({ fieldPath }) => isCurrentApplicationFile(fieldPath)));
+        const storedFiles = (await previousFiles(tx, row)).filter(({ fieldPath }) => isCurrentApplicationFile(fieldPath));
+        const previous = withDocuments(withAccount(omitKeys(row.data, ['legacy']), account), storedFiles);
         const technical = records(previous.technical);
         const legacy = !Array.isArray(technical.qualifications);
-        const patch = withoutClientFees(input.values);
+        const patch = withoutClientFees(expandFileReferences(input.values, storedFiles));
         const mergedPatch = mergePatch(previous, patch);
         if (records(patch.documents).bundle === null) mergedPatch.documents = omitKeys(records(mergedPatch.documents), ['bundle']);
         if (Object.hasOwn(patch, 'testCenter') && patch.testCenter !== previous.testCenter &&
@@ -430,5 +448,5 @@ export function createApplicationService(
 
 export async function applicationService() {
   const { db } = await import('../db/client');
-  return createApplicationService(db, cloudinary, applicationSettings(), voucherSettings);
+  return createApplicationService(db, r2, applicationSettings(), voucherSettings);
 }

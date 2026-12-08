@@ -1,6 +1,6 @@
 import { expect, it, vi } from 'vitest';
 import { config } from '@/features/application/__tests__/fixtures';
-import * as storage from '../cloudinary';
+import * as storage from '../storage/r2';
 import type { Database, Transaction } from '../db/connection';
 import { createApplicationService } from './service';
 

@@ -11,7 +11,7 @@ import { districts, provinces } from '@/features/application/data/districts';
 import { domicileGroups, isDomicile } from '@/features/application/data/domiciles';
 import { licenceStreams, postLabel, requiresStreams, streamsFor } from '@/features/application/data/post-streams';
 import { isMultipleApplicationFile } from '@/features/application/schema/file-fields';
-import { postFor, postKeys, type PostKey } from '@/features/application/data/posts';
+import { postFor, postKeys, technicalPost, type PostKey } from '@/features/application/data/posts';
 import { disabilityOptions, quotas, religions } from '@/features/application/data/quotas';
 import { documents, technicalDocuments } from '@/features/application/data/documents';
 import { testSelectionNotice } from '@/features/application/data/terms';
@@ -186,7 +186,6 @@ export function PersonalCard({ app, accountCnic, config }: { app: ApplicationUI;
   </ApplicationCard>;
 }
 
-const technicalPost = (key: PostKey) => ['tech', 'medical', 'hf'].includes(postFor(key).group);
 
 export function PostsCard({ app, feePerPost }: { app: ApplicationUI; feePerPost: number }) {
   const selected = app.values.posts ?? [];

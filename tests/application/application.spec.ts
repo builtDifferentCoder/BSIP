@@ -152,24 +152,20 @@ test('a large photo is compressed, signed at its final size and recovered after 
   await page.route('**/api/uploads/sign', async (route) => {
     uploadSize = route.request().postDataJSON().bytes;
     await route.fulfill({ json: {
-      cloudName: 'basip-fixture', apiKey: 'fixture-key', resourceType: 'auto', signature: 'fixture-signature',
-      uploadParams: { public_id: 'basip/fixture/photo', type: 'authenticated', overwrite: false, timestamp: 1 },
+      uploadUrl: 'https://storage.example.invalid/upload', key: 'basip/fixture/photo.jpg',
+      headers: { 'Content-Type': 'image/jpeg' },
     } });
   });
-  await page.route('https://api.cloudinary.com/v1_1/basip-fixture/auto/upload', async (route) => {
+  await page.route('https://storage.example.invalid/upload', async (route) => {
     const cors = {
       'Access-Control-Allow-Origin': '*',
-      'Access-Control-Allow-Methods': 'POST, OPTIONS',
+      'Access-Control-Allow-Methods': 'PUT, OPTIONS', 'Access-Control-Allow-Headers': 'content-type',
     };
     if (route.request().method() === 'OPTIONS') { await route.fulfill({ headers: cors }); return; }
     if (++transfers === 1) { await route.abort('connectionreset'); return; }
-    const multipart = route.request().postDataBuffer();
-    expect(multipart?.includes(Buffer.from('filename="large-photo.jpg"'))).toBe(true);
-    expect(multipart?.includes(Buffer.from('fixture-signature'))).toBe(true);
-    await route.fulfill({ headers: cors, json: {
-      public_id: 'basip/fixture/photo', secure_url: 'https://res.cloudinary.com/basip-fixture/image/authenticated/photo',
-      format: 'jpg', bytes: uploadSize, resource_type: 'image',
-    } });
+    expect(route.request().method()).toBe('PUT');
+    expect(route.request().postDataBuffer()?.length).toBe(uploadSize);
+    await route.fulfill({ headers: cors, status: 200 });
   });
   await nameInput(page).fill('Image recovery');
   const inputSize = await page.evaluate(async () => {
@@ -349,21 +345,16 @@ const draftView = (data: DraftValues, version = 1) => ({
 
 async function mockUploads(page: Page) {
   await page.route('**/api/uploads/sign', (route) => {
-    const { fieldPath } = route.request().postDataJSON();
+    const { fieldPath, contentType } = route.request().postDataJSON();
     return route.fulfill({ json: {
-      cloudName: 'basip-fixture', apiKey: 'fixture-key', resourceType: 'auto', signature: 'fixture-signature',
-      uploadParams: { public_id: fieldPath.replaceAll('.', '-') + '-' + randomUUID(), type: 'authenticated', overwrite: false, timestamp: 1 },
+      uploadUrl: 'https://storage.example.invalid/upload', key: fieldPath.replaceAll('.', '-') + '-' + randomUUID() + (contentType === 'application/pdf' ? '.pdf' : '.jpg'),
+      headers: { 'Content-Type': contentType },
     } });
   });
-  await page.route('https://api.cloudinary.com/v1_1/basip-fixture/auto/upload', (route) => {
-    const headers = { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Methods': 'POST, OPTIONS' };
+  await page.route('https://storage.example.invalid/upload', (route) => {
+    const headers = { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Methods': 'PUT, OPTIONS', 'Access-Control-Allow-Headers': 'content-type' };
     if (route.request().method() === 'OPTIONS') return route.fulfill({ headers });
-    const body = route.request().postDataBuffer()?.toString() ?? '';
-    const id = body.match(/name="public_id"\r\n\r\n([^\r\n]+)/)?.[1] ?? 'fixture-' + randomUUID();
-    const format = body.includes('application/pdf') ? 'pdf' : 'jpg';
-    return route.fulfill({ headers, json: {
-      public_id: id, secure_url: 'https://example.invalid/file.' + format, format, bytes: 128, resource_type: 'image',
-    } });
+    return route.fulfill({ headers, status: 200 });
   });
 }
 

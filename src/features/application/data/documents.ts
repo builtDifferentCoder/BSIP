@@ -17,5 +17,5 @@ export const technicalDocuments = [
   "Human Factor Course certificate (if done)",
   "Aviation in Medicine certificate (if done)",
   "Human Factor in Aviation Course certificate (if done)",
-  "PCAA Licence Holder (if done*) – PCAA Licence photograph with validity page photograph"
+  "Licence Holder (if done*) - Licence Photograph with validity page photograph"
 ] as const;

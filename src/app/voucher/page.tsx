@@ -2,6 +2,7 @@ import type { Metadata } from 'next';
 import Link from 'next/link';
 import { redirect } from 'next/navigation';
 import { buttonClass, Card, Result } from '@/components/ui';
+import { ResourceMaterial } from '@/components/voucher/resource-material';
 import { formatMoney } from '@/config/site';
 import { TechnicalQualificationDetails } from '@/features/application/cards/post-specific/technical-qualification-details';
 import { voucherStatuses } from '@/features/voucher/presentation';
@@ -24,6 +25,7 @@ export default async function VoucherPage() {
     <Card>
       <h2>Payment Voucher</h2>
       <Result tone={status.tone}>{status.message}</Result>
+      <ResourceMaterial status={view.status} posts={voucher.selectedPostKeys} />
       <VoucherPreview view={view} />
       {voucher.technicalQualification && <dl className="voucher-details">
         <TechnicalQualificationDetails technical={voucher.technicalQualification} certificate={voucher.technicalCertificate} />
@@ -41,7 +43,8 @@ export default async function VoucherPage() {
         { label: 'Payment channel', value: receipt.paymentChannel },
         { label: 'Receipt submitted on', value: formatPortalDate(receipt.receiptSubmittedAt) },
       ]} />
-      <a href={receipt.viewUrl} target="_blank" rel="noreferrer">View receipt</a>
+      {receipt.storageLegacy ? <p className="muted">File is being moved — check back later</p> :
+        <a href={receipt.viewUrl} target="_blank" rel="noreferrer">View receipt</a>}
     </Card>}
   </>;
 }

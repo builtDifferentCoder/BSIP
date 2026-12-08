@@ -6,6 +6,11 @@ The application has five or six pages under /apply/[step], depending on the post
 
 ### Client change log — 2026-12-09
 
+- Use “Licence Holder (if done*) - Licence Photograph with validity page photograph” for item 16 of the upload checklist.
+- Default the closing date to December 22, 2026. The homepage shows “Dec 22, 2026”. The terms, age calculation and test-centre change cutoff use the configured date.
+- Show the resource material on the dashboard and voucher after payment verification. Choose the technical and non-technical folders using the Step 2 post groups and the posts on the issued voucher.
+- Use a green and gold career-opportunities homepage with BASIP and NTAS branding, a linked queries helpline, the supplied advertisement PDF, and a link to the candidate login. Keep the mandatory-fields and age-relaxation notices below the application table.
+
 - Add Quetta as the only Balochistan test centre. Place Balochistan after Sindh and before Islamabad in the 25-centre catalogue.
 - Configure the approved Askari Bank account in the environment example. Skip empty bank rows in voucher previews, PDFs and admin tiles. Show the configured payment account on pending vouchers issued with the demo IBAN and an all-zero account number. Existing vouchers retain their issued snapshots. Display the NTAS logo in the voucher preview and PDF.
 - Use “Organization / Institute” in Technical Qualification and display the corrected B2 and ATC military speciality labels. Keep the stored codes B1, B2 and ATS.

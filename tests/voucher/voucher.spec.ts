@@ -110,25 +110,25 @@ test('application submission opens the private voucher, downloads the PDF and sh
     await page.getByRole('link', { name: 'Upload receipt' }).click();
     await expect(page).toHaveURL(/\/voucher#payment-receipt$/);
 
-    const publicId = 'basip/' + userId + '/receipt-fixture';
-    await page.route('https://api.cloudinary.com/v1_1/**/auto/upload', async (route) => {
-      const headers = { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Methods': 'POST, OPTIONS' };
+    const key = 'basip/' + userId + '/receipt-fixture.pdf';
+    await page.route('**/api/uploads/sign', (route) => route.fulfill({ json: {
+      key, uploadUrl: 'https://storage.example.invalid/upload', headers: { 'Content-Type': 'application/pdf' },
+    } }));
+    await page.route('https://storage.example.invalid/upload', async (route) => {
+      const headers = { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Methods': 'PUT, OPTIONS', 'Access-Control-Allow-Headers': 'content-type' };
       if (route.request().method() === 'OPTIONS') { await route.fulfill({ headers }); return; }
-      expect(route.request().postData()).toContain('receipt-test.pdf');
-      await route.fulfill({ headers, json: {
-        public_id: publicId, secure_url: 'https://example.invalid/image/authenticated/receipt-fixture.pdf',
-        format: 'pdf', bytes: 20, resource_type: 'image',
-      } });
+      expect(route.request().postData()).toContain('%PDF');
+      await route.fulfill({ headers, status: 200 });
     });
     const transactionRef = 'REF-' + randomUUID();
     await page.route('**/api/vouchers/me/receipt', async (route) => {
       const payload = route.request().postDataJSON();
       expect(payload).toMatchObject({ transactionRef, paidAmount: amount, paidOn, paymentChannel: 'Bank branch',
-        receipt: { publicId, originalFilename: 'receipt-test.pdf' } });
-      // Use the real voucher lifecycle while substituting Cloudinary's verification of the fixture.
+        receipt: { key, originalFilename: 'receipt-test.pdf' } });
+      // Use the real voucher lifecycle while substituting object verification of the fixture.
       const [updated] = await db.update(vouchers).set({
-        status: 'unverified', receiptPublicId: payload.receipt.publicId, receiptUrl: payload.receipt.secureUrl,
-        receiptFormat: 'pdf', transactionRef, paidAmount: amount, paidOn,
+        status: 'unverified', receiptKey: key, receiptFilename: 'receipt-test.pdf', receiptBytes: 14,
+        receiptContentType: 'application/pdf', transactionRef, paidAmount: amount, paidOn,
         paymentChannel: 'Bank branch', receiptSubmittedAt: new Date(),
       }).where(and(eq(vouchers.userId, userId), eq(vouchers.status, 'pending'))).returning({ status: vouchers.status });
       await route.fulfill({ json: updated });

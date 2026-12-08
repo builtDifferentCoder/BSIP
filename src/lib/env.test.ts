@@ -84,13 +84,11 @@ describe('portal configuration', () => {
     try {
       const { loadServerEnv } = await configuration({
         NEXT_PUBLIC_USE_MOCK_API: 'false',
-        NEXT_PUBLIC_CLOUDINARY_CLOUD_NAME: 'test-cloud',
         DATABASE_URL: undefined,
-        CLOUDINARY_API_SECRET: undefined,
         JWT_SECRET: undefined,
       });
 
-      expect(loadServerEnv).toThrow(/DATABASE_URL: Required[\s\S]*JWT_SECRET: Required[\s\S]*CLOUDINARY_API_SECRET: Required/);
+      expect(loadServerEnv).toThrow(/DATABASE_URL: Required[\s\S]*JWT_SECRET: Required/);
     } finally {
       vi.unstubAllEnvs();
     }

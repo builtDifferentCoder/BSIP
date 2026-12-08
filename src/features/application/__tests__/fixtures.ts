@@ -2,17 +2,17 @@ import type { ApplicationConfig } from '../config';
 import type { TechnicalQualificationChoice } from '../logic/derive';
 import type { PostKey } from '../data/posts';
 import type { DraftValues } from '../schema/draft';
-import type { FileRef } from '../schema/file-ref';
+import { contentTypeForExtension, type FileRef } from '../schema/file-ref';
 
 export const config: ApplicationConfig = {
   today: '2026-05-01', ageMin: 18, ageMax: 25, recruitmentYear: 2026,
   feePerPost: 1500, maxUploadBytes: 5 * 1024 * 1024, allowedUploadTypes: ['.jpg', '.jpeg', '.png', '.pdf'],
 };
 
-export function fileRef(name = 'certificate', format: FileRef['format'] = 'jpg'): FileRef {
+export function fileRef(name = 'certificate', format: 'jpg' | 'jpeg' | 'png' | 'pdf' = 'jpg'): FileRef {
   return {
-    publicId: `basip/example-user/${name}`, secureUrl: `https://example.invalid/${name}.${format}`,
-    format, bytes: 1024, originalFilename: `${name}.${format}`, resourceType: 'image',
+    key: `basip/example-user/${name}.${format}`, contentType: contentTypeForExtension(format)!,
+    bytes: 1024, originalFilename: `${name}.${format}`,
   };
 }
 

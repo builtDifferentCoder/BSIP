@@ -46,7 +46,7 @@ const copy = [
     "Change of Centre: The requests for change of center after closing date will not be entertained."
   ],
   [
-    "The last date for submission of applications is {closing date formatted like \"(Tuesday) 22nd December, 2026\"}."
+    "The last date for submission of applications is {closingDate}."
   ],
   [
     "It is personal responsibility of all candidates to be aware of the fact that primary source of information relating to all stages of recruitment process is official website of NTAS {website}. Therefore, the website {website} must be frequently visited by the candidates for being informed about test schedules, syllabus, Roll No Slips, documents submission notice and interview call etc. In case a candidate remains unaware of any information uploaded on the official website, the NTAS shall not be responsible in any manner, what so ever."
@@ -69,7 +69,7 @@ export function termsFor(feePerPost = site.feePerPost) {
   const insert = (paragraph: string) => paragraph.replaceAll('{website}', () => site.contactWebsite)
     .replaceAll('{queries phone}', () => site.queriesPhone)
     .replaceAll('{fee}', () => formatMoney(feePerPost))
-    .replace(/\{closing date[^}]*}/g, () => advertisedClosingDate(site.closingDate));
+    .replaceAll('{closingDate}', () => advertisedClosingDate(site.closingDate));
   const headings = ['How to apply', 'Application and Testing Fee', 'Conduct of Test', 'Last date', 'Disclaimer'];
   const sections = headings.map((heading, index) => ({ heading, paragraphs: copy[index + 2].map(insert) }));
   return { terms: copy[0].map(insert), notes: copy[1].map(insert), sections };

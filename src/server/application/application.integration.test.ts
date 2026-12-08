@@ -8,7 +8,7 @@ import type { DraftValues } from '@/features/application/schema/draft';
 import { createDatabase, type Transaction } from '../db/connection';
 import { applications, applicationDocuments, applicationEdits, pendingAssetDeletions, users } from '../db/schema';
 import { RouteError } from '../auth/errors';
-import { signUpload, type AssetStorage } from '../cloudinary';
+import { type AssetStorage } from '../storage/r2';
 import { splitDocuments, withDocuments } from './documents';
 import { applicationWriteSchema } from './request';
 import { createApplicationService } from './service';
@@ -49,49 +49,50 @@ function fixture(userId: string, scenario: Parameters<typeof applicationFixture>
   if (values.personal) values.personal.cnic = '99999' + randomInt(10000000, 99999999);
   const { data, documents } = splitDocuments(values);
   return withDocuments(data, documents.map((document) => ({
-    ...document, file: { ...document.file, publicId: `basip/${userId}/${randomUUID()}` },
+    ...document, file: { ...document.file, key: `basip/${userId}/${randomUUID()}` },
   }))) as DraftValues;
 }
 
 function fakeStorage() {
   return {
-    verifyAsset: vi.fn<AssetStorage['verifyAsset']>(async (publicId, userId, path, file) => {
-      if (!publicId.startsWith(`basip/${userId}/`)) {
+    verifyObject: vi.fn<AssetStorage['verifyObject']>(async (key, userId, path) => {
+      if (!key.startsWith(`basip/${userId}/`)) {
         throw new RouteError(422, 'INVALID_FILE', 'Invalid upload', undefined, { fields: [{ path, message: 'Invalid upload' }] });
       }
-      return { ...file, secureUrl: 'https://example.invalid/provider-reference', bytes: 1040 };
+      return { key, contentType: path === 'documents.bundle' ? 'application/pdf' : 'image/jpeg', bytes: 1040 };
     }),
-    signedUrl: vi.fn<AssetStorage['signedUrl']>(() => 'https://example.invalid/development-signed-view'),
-    deleteAsset: vi.fn<AssetStorage['deleteAsset']>(async () => {}),
-    signUpload: vi.fn<AssetStorage['signUpload']>(signUpload),
+    signedUrl: vi.fn<AssetStorage['signedUrl']>(async () => 'https://example.invalid/development-signed-view'),
+    deleteObject: vi.fn<AssetStorage['deleteObject']>(async () => {}),
+    createUploadUrl: vi.fn<AssetStorage['createUploadUrl']>(async ({ userId, fieldPath }) => ({
+      key: 'basip/' + userId + '/' + fieldPath.replaceAll('.', '-') + '-fixture',
+      headers: { 'Content-Type': 'image/jpeg' }, uploadUrl: 'https://example.invalid/upload',
+    })),
   };
 }
 
-it('keeps a saved photo until the replacement succeeds and retries failed Cloudinary deletion', async () => {
+it('keeps a saved photo until the replacement succeeds and retries failed object deletion', async () => {
   await isolated(async (tx) => {
     const owner = await createUser(tx);
     const storage = fakeStorage();
     const service = createApplicationService(tx, storage, config, () => settings);
-    const oldPhoto = { ...fileRef('old'), publicId: `basip/${owner}/old-photo` };
-    const newPhoto = { ...fileRef('new'), publicId: `basip/${owner}/new-photo` };
+    const oldPhoto = { ...fileRef('old'), key: `basip/${owner}/old-photo` };
+    const newPhoto = { ...fileRef('new'), key: `basip/${owner}/new-photo` };
 
     await service.saveDraft(owner, { version: null, values: { personal: { photo: oldPhoto } } });
     await expect(service.saveDraft(owner, { version: null, values: { personal: { photo: newPhoto } } }))
       .rejects.toMatchObject({ code: 'VERSION_CONFLICT' });
-    expect(storage.deleteAsset).not.toHaveBeenCalled();
+    expect(storage.deleteObject).not.toHaveBeenCalled();
 
-    storage.deleteAsset.mockRejectedValueOnce(new Error('Temporary storage failure'));
+    storage.deleteObject.mockRejectedValueOnce(new Error('Temporary storage failure'));
     const saved = await service.saveDraft(owner, { version: 1, values: { personal: { photo: newPhoto } } });
-    expect(saved.documents.map(({ file }) => file.publicId)).toEqual([newPhoto.publicId]);
-    expect(storage.deleteAsset).toHaveBeenCalledWith(expect.objectContaining({
-      publicId: oldPhoto.publicId, resourceType: 'image', deliveryType: 'authenticated',
-    }));
+    expect(saved.documents.map(({ file }) => file.key)).toEqual([newPhoto.key]);
+    expect(storage.deleteObject).toHaveBeenCalledWith(oldPhoto.key);
     const queued = () => tx.select().from(pendingAssetDeletions).where(eq(pendingAssetDeletions.userId, owner));
-    expect(await queued()).toMatchObject([{ publicId: oldPhoto.publicId }]);
+    expect(await queued()).toMatchObject([{ storageKey: oldPhoto.key }]);
 
     await service.retryAssetDeletions(owner);
     expect(await queued()).toEqual([]);
-    expect(storage.deleteAsset).toHaveBeenCalledTimes(2);
+    expect(storage.deleteObject).toHaveBeenCalledTimes(2);
   });
 });
 
@@ -104,15 +105,15 @@ it('creates and versions a draft, restricts ownership, rejects unknown fields an
     const values = fixture(owner);
     const first = await service.saveDraft(owner, { version: null, values });
     expect(first.application?.version).toBe(1);
-    expect(storage.verifyAsset).toHaveBeenCalled();
-    expect(first.documents[0]?.file).toMatchObject({ secureUrl: 'https://example.invalid/development-signed-view', bytes: 1040 });
+    expect(storage.verifyObject).toHaveBeenCalled();
+    expect(first.documents[0]?.file).toMatchObject({ viewUrl: 'https://example.invalid/development-signed-view', bytes: 1040 });
     const [stored] = await tx.select().from(applications).where(eq(applications.userId, owner));
     expect(stored.data.personal).not.toHaveProperty('photo');
 
-    const verified = storage.verifyAsset.mock.calls.length;
+    const verified = storage.verifyObject.mock.calls.length;
     const updated = await service.saveDraft(owner, { version: 1, values: first.application!.data });
     expect(updated.application?.version).toBe(2);
-    expect(storage.verifyAsset).toHaveBeenCalledTimes(verified);
+    expect(storage.verifyObject).toHaveBeenCalledTimes(verified);
 
     await expect(service.saveDraft(owner, { version: 1, values })).rejects.toMatchObject({
       status: 409, code: 'VERSION_CONFLICT', details: { current: { application: { version: 2 } } },
@@ -136,7 +137,7 @@ it('rejects invalid eligibility and files, trusts server fees, issues one vouche
 
     const photo = values.personal!.photo!;
     await expect(service.saveDraft(owner, { version: null, values: {
-      ...values, personal: { ...values.personal, photo: { ...photo, publicId: `basip/${stranger}/other-file` } },
+      ...values, personal: { ...values.personal, photo: { ...photo, key: `basip/${stranger}/other-file` } },
     } })).rejects.toMatchObject({ status: 422 });
 
     const voucher = await service.submit(owner, { values: { ...values, feeTotal: 1, feePerPost: 1 } });
@@ -154,7 +155,7 @@ it('rejects invalid eligibility and files, trusts server fees, issues one vouche
       changedPaths: ['personal.mobile'], before: { 'personal.mobile': '03001234567' }, after: { 'personal.mobile': '03021234567' },
     });
     for (const patch of [
-      { personal: { photo: { ...photo, publicId: `basip/${owner}/another-file` } } },
+      { personal: { photo: { ...photo, key: `basip/${owner}/another-file` } } },
       { posts: ['driver', 'tech-supt'] },
     ]) await expect(service.updateSubmitted(owner, { values: patch })).rejects.toMatchObject({ status: 403, code: 'LOCKED_FIELD' });
 
@@ -187,8 +188,8 @@ it('rejects invalid eligibility and files, trusts server fees, issues one vouche
     const [secondAccount] = await tx.select({ cnic: users.cnic }).from(users).where(eq(users.id, stranger));
     expect(draft.application?.cnic).toBe(secondAccount.cnic);
     expect(draft.application?.data.personal).toMatchObject({ cnic: secondAccount.cnic });
-    await expect(service.issueUpload(owner, { fieldPath: 'personal.photo', fileName: 'photo.jpg',
-      fileType: 'image/jpeg', bytes: 500 })).rejects.toMatchObject({ status: 403, code: 'LOCKED_FIELD' });
+    await expect(service.issueUpload(owner, { fieldPath: 'personal.photo', originalFilename: 'photo.jpg',
+      contentType: 'image/jpeg', bytes: 500 })).rejects.toMatchObject({ status: 403, code: 'LOCKED_FIELD' });
   });
 });
 
@@ -199,39 +200,27 @@ it('removes inactive documents after saving the draft and signs only allowed upl
     const service = createApplicationService(tx, storage, config, () => settings);
     const values = fixture(owner);
     const first = await service.saveDraft(owner, { version: null, values });
-    const licenceId = values.driving!.front!.publicId;
-    const previousFirst = first.documents.find(({ file }) => file.publicId === licenceId);
+    const licenceId = values.driving!.front!.key;
+    const previousFirst = first.documents.find(({ file }) => file.key === licenceId);
     expect(previousFirst?.fieldPath).toBe('driving.front');
     const updated = await service.saveDraft(owner, {
       version: 1, values: { ...values, posts: ['udc'], relevantQualification: 'Bachelor' },
     });
     expect(updated.application?.data).not.toHaveProperty('driving');
-    expect(storage.deleteAsset).toHaveBeenCalledWith(expect.objectContaining({ publicId: licenceId }));
+    expect(storage.deleteObject).toHaveBeenCalledWith(licenceId);
     const documents = await tx.select().from(applicationDocuments)
       .where(eq(applicationDocuments.applicationId, updated.application!.id));
     expect(documents.some(({ fieldPath }) => fieldPath.startsWith('driving.'))).toBe(false);
 
-    await expect(service.issueUpload(owner, { fieldPath: 'personal.unknown', fileName: 'pic.jpg',
-      fileType: 'image/jpeg', bytes: 800 })).rejects.toMatchObject({ status: 422 });
-    await expect(service.issueUpload(owner, { fieldPath: 'receipt', fileName: 'receipt.pdf',
-      fileType: 'application/pdf', bytes: 800 })).rejects.toMatchObject({ status: 409 });
+    await expect(service.issueUpload(owner, { fieldPath: 'personal.unknown', originalFilename: 'pic.jpg',
+      contentType: 'image/jpeg', bytes: 800 })).rejects.toMatchObject({ status: 422 });
+    await expect(service.issueUpload(owner, { fieldPath: 'receipt', originalFilename: 'receipt.pdf',
+      contentType: 'application/pdf', bytes: 800 })).rejects.toMatchObject({ status: 409 });
 
-    const fakeEnv = {
-      CLOUDINARY_CLOUD_NAME: 'test-cloud', CLOUDINARY_API_KEY: 'fixture-key', CLOUDINARY_API_SECRET: 'fixture-secret',
-      CLOUDINARY_UPLOAD_FOLDER: 'basip', NEXT_PUBLIC_IMAGE_MAX_PX_PHOTO: '800',
-    };
-    for (const [key, value] of Object.entries(fakeEnv)) vi.stubEnv(key, value);
-    try {
-      const image = await service.issueUpload(owner, { fieldPath: 'personal.photo', fileName: 'photo.jpeg',
-        fileType: 'image/jpeg', bytes: 800 });
-      const pdf = await service.issueUpload(owner, { fieldPath: 'documents.experience', fileName: 'grade.pdf',
-        fileType: 'application/pdf', bytes: 800 });
-      expect(image).toMatchObject({ transformation: 'c_limit,w_800,h_800,q_auto:good',
-        type: 'authenticated', uploadParams: { type: 'authenticated', overwrite: false } });
-      expect(image.publicId).toContain(`basip/${owner}/personal-photo-`);
-      expect(pdf.transformation).toBeUndefined();
-      expect(pdf.uploadParams).not.toHaveProperty('transformation');
-    } finally { vi.unstubAllEnvs(); }
+    const image = await service.issueUpload(owner, { fieldPath: 'personal.photo', originalFilename: 'photo.jpeg',
+      contentType: 'image/jpeg', bytes: 800 });
+    expect(image.key).toContain('basip/' + owner + '/personal-photo-');
+    expect(image.headers).toEqual({ 'Content-Type': 'image/jpeg' });
   });
 });
 
@@ -298,11 +287,11 @@ it('recovers the first draft certificate and deletes it on a later None save', a
       ...row.data, technical: { licences: [{ category: 'B1', institute: 'First Institute' }, { category: 'B2', institute: 'Second Institute' }] },
     } }).where(eq(applications.id, id));
     await tx.update(applicationDocuments).set({ fieldPath: 'technical.licences.0.certificate' })
-      .where(eq(applicationDocuments.cloudinaryPublicId, values.technical!.certificate!.publicId));
+      .where(eq(applicationDocuments.storageKey, values.technical!.certificate!.key));
     const recovered = await service.getMine(owner);
     expect(recovered.application?.data.technical).toMatchObject({
       trainingInstitute: 'First Institute', certificate: expect.objectContaining({
-        publicId: values.technical!.certificate!.publicId,
+        key: values.technical!.certificate!.key,
       }),
     });
     const recoveredData = recovered.application!.data;
@@ -313,7 +302,7 @@ it('recovers the first draft certificate and deletes it on a later None save', a
     } });
     expect(cleared.application?.data.technical).toEqual({ qualification: 'None', trainingInstitute: 'First Institute' });
     expect(cleared.documents.map(({ fieldPath }) => fieldPath)).not.toContain('technical.certificate');
-    expect(storage.deleteAsset).toHaveBeenCalledWith(expect.objectContaining({ publicId: values.technical!.certificate!.publicId }));
+    expect(storage.deleteObject).toHaveBeenCalledWith(values.technical!.certificate!.key);
   });
 });
 
@@ -344,15 +333,15 @@ it('fills missing contacts on save and submit, and persists appended and deleted
     const full = fixture(owner);
     const values = { ...full, personal: { ...full.personal, mobile: ' ', email: '' } };
     const experience = ['first', 'second', 'third'].map((name) => ({
-      ...fileRef(name), publicId: 'basip/' + owner + '/' + name,
+      ...fileRef(name), key: 'basip/' + owner + '/' + name,
     }));
     const first = await service.saveDraft(owner, { values: { ...values, documents: { experience: experience.slice(0, 2) } } });
     expect(first.application?.data.personal).toMatchObject({ mobile: '03001234567', email: account.email });
     const saved = await service.saveDraft(owner, { values: { ...values, documents: { experience: experience.slice(1) } } });
     expect(saved.documents.filter(({ fieldPath }) => fieldPath === 'documents.experience')
-      .sort((a, b) => a.position - b.position).map(({ file }) => file.publicId)).toEqual(experience.slice(1).map(({ publicId }) => publicId));
-    expect(storage.deleteAsset).toHaveBeenCalledWith(expect.objectContaining({ publicId: experience[0].publicId }));
-    expect(storage.deleteAsset).not.toHaveBeenCalledWith(expect.objectContaining({ publicId: experience[1].publicId }));
+      .sort((a, b) => a.position - b.position).map(({ file }) => file.key)).toEqual(experience.slice(1).map(({ key }) => key));
+    expect(storage.deleteObject).toHaveBeenCalledWith(experience[0].key);
+    expect(storage.deleteObject).not.toHaveBeenCalledWith(experience[1].key);
     await service.submit(owner, { values: { ...values, personal: { ...values.personal, mobile: '03101234567' } } });
     const [stored] = await tx.select({ data: applications.data }).from(applications).where(eq(applications.userId, owner));
     expect(stored.data.personal).toMatchObject({ mobile: '03101234567', email: account.email });
