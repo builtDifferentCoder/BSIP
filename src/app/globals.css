@@ -237,6 +237,8 @@ table.acad th a, table.acad th a:hover { color: inherit; }
 .btn-reject { background: var(--sample-failure-border); color: var(--surface); }
 .receipt-row-actions { min-width: 220px; margin: 0; }
 .receipt-pdf { width: 100%; min-height: 60vh; border: 0; }
+.receipt-pdf-desktop { display: none; }
+@media (min-width: 1024px) { .receipt-pdf-desktop { display: block; } }
 
 .apply-progress p { margin-bottom: 6px; }
 .apply-progress ol { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 6px 12px; }

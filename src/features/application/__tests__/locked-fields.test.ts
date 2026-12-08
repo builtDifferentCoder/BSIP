@@ -5,7 +5,7 @@ import { applicationFixture, fileRef } from './fixtures';
 it('recognizes exact and nested locks, including the first academic row only', () => {
   expect(lockedFieldPaths.every(isLockedPath)).toBe(true);
   expect(isLockedPath('academics[0].obtained')).toBe(true);
-  expect(isLockedPath('personal.photo.publicId')).toBe(true);
+  expect(isLockedPath('personal.photo.key')).toBe(true);
   expect(isLockedPath('technical.pcaa.holder')).toBe(true);
   expect(isLockedPath('postLicenceStreams.tech-asst-oproom.0')).toBe(true);
   expect(isLockedPath('technical.licences[1].certificate')).toBe(false);
@@ -18,7 +18,7 @@ it('recognizes exact and nested locks, including the first academic row only', (
   for (const field of ['religion', 'disability', 'quota']) expect(isLockedPath('personal.' + field)).toBe(true);
   for (const path of [
     'academics.1.obtained', 'personal.mobile', 'personal.address', 'personal.photoBackup',
-    'voucher.receiptPublicId', 'voucher.verifiedAt', 'testCenter', 'documents.bundle', 'driving.front', 'technical.pcaa.photo',
+    'voucher.receiptKey', 'voucher.verifiedAt', 'testCenter', 'documents.bundle', 'driving.front', 'technical.pcaa.photo',
   ]) expect(isLockedPath(path)).toBe(false);
 });
 
@@ -26,10 +26,10 @@ it('finds modified leaf fields and reordered posts without flagging editable val
   const before = applicationFixture('tech-driver');
   const after = structuredClone(before);
   after.personal = { ...after.personal, cnic: '1234512345672', mobile: '03021234567',
-    photo: { ...fileRef('photo'), publicId: 'different' } };
+    photo: { ...fileRef('photo'), key: 'different' } };
   after.posts?.reverse();
   expect(diffLockedPaths(before, after)).toEqual([
-    'personal.photo.publicId', 'personal.cnic', 'posts.0', 'posts.1',
+    'personal.photo.key', 'personal.cnic', 'posts.0', 'posts.1',
   ]);
   expect(diffLockedPaths(before, structuredClone(before))).toEqual([]);
 });

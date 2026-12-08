@@ -2,7 +2,7 @@ import { licenceLabels, militarySpecialities, qualificationInstituteLabel, techn
 import type { MouseEvent, ReactNode } from 'react';
 import { TechnicalQualificationDetails } from '@/features/application/cards/post-specific/technical-qualification-details';
 import { readTechnicalQualification } from '@/features/application/schema/licence-drafts';
-import { fileRefShape } from '@/features/application/schema/file-ref';
+import { fileRefViewSchema } from '@/features/application/schema/file-ref';
 import { postKeys } from '@/features/application/data/posts';
 import { postLabel } from '@/features/application/data/post-streams';
 import { formatCnic } from '@/features/application/schema/cnic';
@@ -36,10 +36,10 @@ function summary(key: string, value: unknown): ReactNode {
   if (key === 'technical') {
     const technical = readTechnicalQualification(value);
     if (technical) {
-      const file = fileRefShape.safeParse((value as { certificate?: unknown }).certificate).data;
+      const file = fileRefViewSchema.safeParse((value as { certificate?: unknown }).certificate).data;
       return <dl>
         <TechnicalQualificationDetails technical={technical} certificate={file && {
-          filename: file.originalFilename, url: file.publicId === 'pending' ? undefined : file.secureUrl,
+          filename: file.originalFilename, url: file.viewUrl, storageLegacy: file.storageLegacy,
         }} />
         {(value as { pcaa?: unknown }).pcaa != null &&
           <div><dt><b>{licenceLabels.pcaa}</b></dt><dd>{summary('pcaa', (value as { pcaa?: unknown }).pcaa)}</dd></div>}

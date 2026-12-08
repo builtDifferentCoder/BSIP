@@ -25,7 +25,7 @@ import {
   isApplicationFilePath, isMultipleApplicationFile as multiple,
   MAX_FILES_PER_FIELD, isCurrentApplicationFile, isRetiredApplicationFilePath, type ApplicationFilePath,
 } from '@/features/application/schema/file-fields';
-import { fileRefShape, type FileRef } from '@/features/application/schema/file-ref';
+import { fileIdentity, fileRefShape, type FileRef } from '@/features/application/schema/file-ref';
 import { withoutInactivePostFields } from '@/features/application/schema/normalize';
 import { recoverApplicationDraft } from '@/features/application/schema/draft-recovery';
 import { pageSchemas } from '@/features/application/schema/pages';
@@ -525,7 +525,12 @@ export function useApplication(userId: string, config: ApplicationConfig, email:
         applyErrors(parsed.error.issues.map(({ path, message }) => ({ path: path.join('.'), message })), !inDialog);
         throw new Error('Check the highlighted fields.');
       }
-      const body = { values: submitted ? { ...submittedPatch(current), testCenter: testCentreEditable ? current.testCenter : undefined } : parsed.data, version };
+      const values = submitted ? { ...submittedPatch(current), testCenter: testCentreEditable ? current.testCenter : undefined } : parsed.data;
+      const body = { values: {
+        ...values,
+        ...(values.personal?.photo && { personal: { ...values.personal, photo: fileIdentity(values.personal.photo) } }),
+        ...(values.documents?.bundle && { documents: { ...values.documents, bundle: fileIdentity(values.documents.bundle) } }),
+      }, version };
       if (mode === 'submit') {
         await requestJson('/api/application/submit', 'POST', body, controller.signal);
         stopped.current = true;
@@ -579,8 +584,7 @@ export function useApplication(userId: string, config: ApplicationConfig, email:
     const eligibleFiles = Object.fromEntries(Object.entries(fileState.current).flatMap(([path, files]) => {
       if (!files?.length) return [];
       return [[path, files.map((file) => fileRefShape.parse({
-        publicId: 'pending', secureUrl: 'https://pending.invalid', bytes: file.size, originalFilename: file.name,
-        format: file.type === 'application/pdf' ? 'pdf' : 'jpg', resourceType: 'image',
+        key: 'pending', bytes: file.size, originalFilename: file.name, contentType: file.type,
       }))]];
     }));
     return withoutInactivePostFields(withUploads(getValues(), eligibleFiles), true);

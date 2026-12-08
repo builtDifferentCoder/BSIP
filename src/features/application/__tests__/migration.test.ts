@@ -7,11 +7,11 @@ import { isRetiredApplicationFilePath } from '../schema/file-fields';
 it('migrates old submissions without erasing archived data or inventing training evidence', () => {
   const original = {
     personal: { address: { houseNo: '12', streetNo: '4', province: 'Punjab', city: 'lahore', district: 'Lahore', tehsil: 'Model Town' },
-      cnicFront: { publicId: 'audit' } },
+      cnicFront: { key: 'audit' } },
     technical: { qualification: 'B1', trainingInstitute: 'Training Institute' },
     academics: [{ grade: '3.45', total: 4, percentage: 90 }],
     testCenter: 'Lahore',
-    documents: { degrees: [{ publicId: 'older-degree' }] },
+    documents: { degrees: [{ key: 'older-degree' }] },
   };
   const result = migrateSavedForm(original, true, 'Lahore');
   expect(result.centre).toBe('lahore');
@@ -46,11 +46,11 @@ it('clears ambiguous draft centres, preserves legacy labels and moves unknown ci
 });
 
 it('recovers single-choice draft qualifications and keeps only the first certificate slot', () => {
-  const first = { category: 'B1', institute: 'First institute', certificate: { publicId: 'first' }, supervisor: 'Old', from: '2024-01-01' };
-  const second = { category: 'B2', institute: 'Second institute', certificate: { publicId: 'second' } };
+  const first = { category: 'B1', institute: 'First institute', certificate: { key: 'first' }, supervisor: 'Old', from: '2024-01-01' };
+  const second = { category: 'B2', institute: 'Second institute', certificate: { key: 'second' } };
   const recovered = recoverDraftLicences({ technical: { licences: [first, second] } });
   expect(recovered.data.technical).toEqual({
-    trainingInstitute: 'First institute', certificate: { publicId: 'first' },
+    trainingInstitute: 'First institute', certificate: { key: 'first' },
   });
   expect(recoveredLicenceFilePath('technical.licences.0.certificate', recovered)).toBe('technical.certificate');
   expect(recoveredLicenceFilePath('technical.licences.1.certificate', recovered)).toBeUndefined();
@@ -64,7 +64,7 @@ it('recovers single-choice draft qualifications and keeps only the first certifi
 });
 
 it('recovers older draft choices and strips retired references without moving the investigation data', () => {
-  const file = { publicId: 'obsolete' };
+  const file = { key: 'obsolete' };
   const result = recoverApplicationDraft({
     technical: { qualification: 'Equivalent/Military', speciality: 'Airframe', trainingInstitute: 'School',
       certificate: file, pcaa: { holder: true, photo: file } },

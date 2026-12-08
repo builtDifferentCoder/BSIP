@@ -12,7 +12,6 @@ import { GET as staffList, POST as createStaff } from '@/app/api/admin/admins/ro
 import { GET as list } from '@/app/api/admin/applicants/route';
 import { GET as detail } from '@/app/api/admin/applicants/[userId]/route';
 import { GET as download } from '@/app/api/admin/vouchers/[voucherId]/pdf/route';
-import { GET as preview } from '@/app/api/admin/vouchers/[voucherId]/receipt-preview/route';
 import { GET as uploadedReceipt } from '@/app/api/admin/vouchers/[voucherId]/receipt/route';
 import { POST as reject } from '@/app/api/admin/vouchers/[voucherId]/reject/route';
 import { POST as verify } from '@/app/api/admin/vouchers/[voucherId]/verify/route';
@@ -23,6 +22,7 @@ import { POST as signUp } from '@/app/api/auth/signup/route';
 const jar = vi.hoisted(() => new Map<string, string>());
 let database: PgliteDatabase;
 vi.mock('server-only', () => ({}));
+vi.mock('../storage/r2', () => ({ signedUrl: async () => 'https://example.invalid/test-signed-object' }));
 vi.mock('next/headers', () => ({
   cookies: async () => ({
     get: (name: string) => ({ value: jar.get(name) }),
@@ -46,9 +46,6 @@ it('separates sessions, protects every admin route and audits successful staff a
   vi.stubEnv('JWT_SECRET', 'isolated-candidate-tests-secret-123');
   vi.stubEnv('ADMIN_JWT_SECRET', 'isolated-staff-tests-secret-456789');
   vi.stubEnv('BCRYPT_ROUNDS', '4');
-  vi.stubEnv('CLOUDINARY_CLOUD_NAME', 'basip-test-fixture');
-  vi.stubEnv('CLOUDINARY_API_KEY', 'local-test-key');
-  vi.stubEnv('CLOUDINARY_API_SECRET', 'local-test-secret');
   const pg = new PGlite();
   database = drizzle(pg);
   const candidate = { cnic: '35202-1234567-1', mobile: '03001234567', email: 'candidate@example.invalid', password: 'CandidatePass123', fullName: 'Test Candidate' };
@@ -59,7 +56,7 @@ it('separates sessions, protects every admin route and audits successful staff a
     ['/api/admin/admins', staffList], ['/api/admin/admins', createStaff, {}],
     ['/api/admin/account/password', changePassword, {}], ['/api/admin/applicants', list],
     ['/api/admin/applicants/' + voucherId, detail], [voucherPath + '/pdf', download],
-    [voucherPath + '/receipt-preview', preview], [voucherPath + '/receipt', uploadedReceipt], [voucherPath + '/reject', reject, {}], [voucherPath + '/verify', verify, {}],
+    [voucherPath + '/receipt', uploadedReceipt], [voucherPath + '/reject', reject, {}], [voucherPath + '/verify', verify, {}],
     ['/api/admin/stats', stats], ['/api/admin/stats', refreshStats, {}],
   ];
   try {
@@ -115,8 +112,8 @@ it('separates sessions, protects every admin route and audits successful staff a
     ]);
     expect((await verify(request(voucherPath + '/verify', {}))).status).toBe(409);
     expect((await reject(request(voucherPath + '/reject', {}))).status).toBe(409);
-    await pg.exec(`UPDATE vouchers SET status='unverified', receipt_public_id='fixture/receipt',
-      receipt_url='https://example.invalid/image/authenticated/receipt.jpg', receipt_format='jpg', transaction_ref='reference-1',
+    await pg.exec(`UPDATE vouchers SET status='unverified', receipt_key='fixture/receipt',
+      receipt_filename='receipt.jpg', receipt_content_type='image/jpeg', receipt_bytes=200, transaction_ref='reference-1',
       paid_amount=1500, paid_on=current_date, payment_channel='1bill', receipt_submitted_at=now()`);
     const queue = await list(request('/api/admin/applicants?status=unverified&view=tiles'));
     expect(queue.status).toBe(200);
@@ -124,14 +121,14 @@ it('separates sessions, protects every admin route and audits successful staff a
       counts: { unverified: 1 }, rows: [{ userId: user.id, voucherNo: 'VCH-0001', verification: null }],
     });
     await expect((await uploadedReceipt(request(voucherPath + '/receipt'))).json()).resolves.toMatchObject({
-      receipt: { viewUrl: expect.stringContaining('expires_at=') },
+      receipt: { viewUrl: 'https://example.invalid/test-signed-object' },
     });
     const search = await list(request('/api/admin/applicants?' + new URLSearchParams({ q: "%' OR TRUE --" })));
     await expect(search.json()).resolves.toMatchObject({ total: 0, rows: [] });
     expect((await detail(request('/api/admin/applicants/' + voucherId))).status).toBe(404);
     const record = await detail(request('/api/admin/applicants/' + user.id));
     await expect(record.json()).resolves.toMatchObject({
-      payment: { receipt: { viewUrl: expect.stringContaining('expires_at=') } },
+      payment: { receipt: { viewUrl: 'https://example.invalid/test-signed-object' } },
     });
     const approvals = await Promise.all([verify(request(voucherPath + '/verify', {})), verify(request(voucherPath + '/verify', {}))]);
     expect(approvals.map((response) => response.status).sort()).toEqual([200, 409]);
@@ -149,23 +146,12 @@ it('separates sessions, protects every admin route and audits successful staff a
     `);
     const secondPath = '/api/admin/vouchers/' + second.id;
     expect((await reject(request(secondPath + '/reject', {}))).status).toBe(409);
-    await pg.query(`UPDATE vouchers SET status='unverified', receipt_public_id='fixture/receipt-2.pdf',
-      receipt_url='https://example.invalid/raw/authenticated/receipt-2.pdf', receipt_format='pdf', transaction_ref='reference-2',
+    await pg.query(`UPDATE vouchers SET status='unverified', receipt_key='fixture/receipt-2.pdf',
+      receipt_filename='receipt.pdf', receipt_content_type='application/pdf', receipt_bytes=200, transaction_ref='reference-2',
       paid_amount=1500, paid_on=current_date, payment_channel='1bill', receipt_submitted_at=now() WHERE id=$1`, [second.id]);
     await expect((await uploadedReceipt(request(secondPath + '/receipt'))).json()).resolves.toMatchObject({
-      receipt: { format: 'pdf', previewUrl: null, pdfUrl: secondPath + '/receipt-preview?original=1' },
+      receipt: { contentType: 'application/pdf', pdfUrl: 'https://example.invalid/test-signed-object' },
     });
-    const provider = vi.fn(async () => new Response('%PDF-1.4', { headers: { 'Content-Type': 'application/pdf' } }));
-    vi.stubGlobal('fetch', provider);
-    try {
-      const streamed = await preview(request(secondPath + '/receipt-preview?original=1'));
-      expect(streamed.status).toBe(200);
-      expect(streamed.headers.get('content-disposition')).toBe('inline');
-      expect(await streamed.text()).toBe('%PDF-1.4');
-      expect(provider).toHaveBeenCalledWith(expect.stringContaining('expires_at='), expect.objectContaining({ cache: 'no-store' }));
-    } finally {
-      vi.unstubAllGlobals();
-    }
     const rejections = await Promise.all([reject(request(secondPath + '/reject', {})), reject(request(secondPath + '/reject', {}))]);
     expect(rejections.map((response) => response.status).sort()).toEqual([200, 409]);
     await expect(rejections.find((response) => response.ok)!.json()).resolves.toMatchObject({

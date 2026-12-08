@@ -9,8 +9,7 @@ export type DocumentSlot = { fieldPath: string; position: number; file: FileRef 
 
 export function toFileRef(row: ApplicationDocument): FileRef {
   return fileRefShape.parse({
-    publicId: row.cloudinaryPublicId, secureUrl: row.secureUrl, format: row.format,
-    bytes: row.bytes, originalFilename: row.originalFilename, resourceType: row.resourceType,
+    key: row.storageKey, contentType: row.contentType, bytes: row.bytes, originalFilename: row.originalFilename,
   });
 }
 

@@ -41,7 +41,8 @@ export default async function VoucherPage() {
         { label: 'Payment channel', value: receipt.paymentChannel },
         { label: 'Receipt submitted on', value: formatPortalDate(receipt.receiptSubmittedAt) },
       ]} />
-      <a href={receipt.viewUrl} target="_blank" rel="noreferrer">View receipt</a>
+      {receipt.storageLegacy ? <p className="muted">File is being moved — check back later</p> :
+        <a href={receipt.viewUrl} target="_blank" rel="noreferrer">View receipt</a>}
     </Card>}
   </>;
 }

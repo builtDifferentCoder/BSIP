@@ -10,6 +10,7 @@ import type { FileRef } from '@/features/application/schema/file-ref';
 import { paymentChannels, receiptSchema, type ReceiptConfig } from '@/features/application/schema/receipt';
 import { registerLogoutCleanup } from '@/features/auth/logout';
 import { pickedFileError, uploadDocument } from '@/features/uploads/client';
+import { fileIdentity } from '@/features/application/schema/file-ref';
 import { prepareDocument } from '@/features/uploads/compress';
 import { publicEnv } from '@/lib/env';
 
@@ -123,7 +124,7 @@ export function ReceiptForm({ userId, config }: { userId: string; config: Receip
         return;
       }
       setStatus(undefined);
-      await requestJson('/api/vouchers/me/receipt', 'POST', parsed.data, operation.signal);
+      await requestJson('/api/vouchers/me/receipt', 'POST', { ...parsed.data, receipt: fileIdentity(receipt) }, operation.signal);
       setComplete(true);
       await clearPending(pending);
       router.refresh();

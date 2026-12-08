@@ -17,7 +17,7 @@ export function voucherFixture(extra: Partial<Voucher> = {}): Voucher {
       iban: 'PK00DEMO0000000000000000', branch: 'DEMO Branch', branchCode: '0000',
     },
     issuedAt: issueDate, dueDate: '2026-12-17', createdAt: issueDate, updatedAt: issueDate,
-    receiptPublicId: null, receiptUrl: null, receiptFormat: null, transactionRef: null, paidAmount: null,
+    receiptKey: null, receiptContentType: null, receiptFilename: null, receiptBytes: null, storageLegacy: false, transactionRef: null, paidAmount: null,
     paidOn: null, paymentChannel: null, receiptSubmittedAt: null, verifiedAt: null, verifiedBy: null,
     ...extra,
   };

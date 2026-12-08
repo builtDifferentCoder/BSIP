@@ -85,7 +85,7 @@ describe('draft and submission payloads', () => {
   it('checks upload metadata, configured types and size', () => {
     expect(draft.safeParse({ personal: { photo: fileRef('photo', 'pdf') } }).success).toBe(false);
     expect(draft.safeParse({ documents: { experience: [{ ...fileRef(), bytes: config.maxUploadBytes + 1 }] } }).success).toBe(false);
-    expect(draft.safeParse({ personal: { photo: { ...fileRef(), secureUrl: 'http://example.invalid' } } }).success).toBe(false);
+    expect(draft.safeParse({ personal: { photo: { ...fileRef(), viewUrl: 'http://example.invalid' } } }).success).toBe(false);
     expect(draft.safeParse({ personal: { photo: { file: 'local-browser-file' } } }).success).toBe(false);
     expect(draftSchema({ ...config, allowedUploadTypes: ['.pdf'] })
       .safeParse({ documents: { experience: [fileRef('degree', 'png')] } }).success).toBe(false);

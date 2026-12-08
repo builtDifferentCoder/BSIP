@@ -86,9 +86,10 @@ export function FileField({ path, label, accept, hint, pick, remove, pending = [
         pick(Array.from(event.currentTarget.files ?? []));
         event.currentTarget.value = '';
       }} />}
-    {saved.map((file, index) => <div key={file.publicId} className={'muted ' + rowClass}>
+    {saved.map((file, index) => <div key={file.key} className={'muted ' + rowClass}>
       <span className="min-w-0 [overflow-wrap:anywhere]">{file.originalFilename} · {sizeLabel(file.bytes)}</span>
-      <a href={file.secureUrl} target="_blank" rel="noreferrer">View</a>
+      {file.storageLegacy ? <span>File is being moved — check back later</span> :
+        file.viewUrl && <a href={file.viewUrl} target="_blank" rel="noreferrer">View</a>}
       {actions('saved', index, file.originalFilename)}
     </div>)}
     {pending.map((file, index) => <div key={index} className={'muted ' + rowClass}>

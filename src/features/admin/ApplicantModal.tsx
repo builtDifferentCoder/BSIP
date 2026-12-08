@@ -159,12 +159,13 @@ function ApplicantSections({ detail }: { detail: ApplicantDetail }) {
 function DocumentGrid({ files }: { files: ApplicantDetail['documents'] }) {
   return <div className="admin-document-grid">{files.map((file) => <figure key={file.path + ':' + file.position}>
           <figcaption>{labelFor(file.path)}{file.position > 0 && ' (' + (file.position + 1) + ')'}</figcaption>
+          {file.storageLegacy ? <p className="muted">File is being moved — check back later</p> :
           <a href={file.url} target="_blank" rel="noreferrer"
-            aria-label={(file.format === 'pdf' ? 'View PDF: ' : 'View image: ') + labelFor(file.path) + ' ' + file.filename}>
+            aria-label={(file.contentType === 'application/pdf' ? 'View PDF: ' : 'View image: ') + labelFor(file.path) + ' ' + file.filename}>
             {/* Signed document URLs are short-lived and fetched directly. */}
             {/* eslint-disable-next-line @next/next/no-img-element */}
-            {file.format === 'pdf' ? 'View PDF' : <img src={file.url} alt={labelFor(file.path)} referrerPolicy="no-referrer" loading="lazy" />}
-          </a>
+            {file.contentType === 'application/pdf' ? 'View PDF' : <img src={file.url} alt={labelFor(file.path)} referrerPolicy="no-referrer" loading="lazy" />}
+          </a>}
           <div className="muted">{file.filename}</div>
         </figure>)}</div>;
 }

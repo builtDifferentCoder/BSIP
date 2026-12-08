@@ -8,7 +8,7 @@ These decisions are accepted for the indicated phase. Record any new dependency 
 | 002 | Tailwind CSS v4 utilities without Preflight | Preserve the approved sample’s native defaults, exact CSS and system fonts. |
 | 003 | Native form controls and Zod | Preserve native controls and share Zod form validators between browser and API. |
 | 004 | Five application pages under /apply/[step] | The December 2026 client revision restores pagination with shared page validation, draft recovery and a final review. |
-| 005 | Real Phase 1 user backend | Save and validate candidates’ applications in Neon, store their files in Cloudinary and issue vouchers after submission. |
+| 005 | Real Phase 1 user backend | Save and validate candidates’ applications in Neon, store their files in R2 and issue vouchers after submission. |
 | 006 | Drizzle ORM in Phase 1 | Define and migrate the Neon schema in TypeScript. |
 | 007 | jose for JWT in Phase 1 | Use the same token library for signing and verification. |
 | 008 | Native `<select>` controls on mobile | Preserve platform keyboard, touch and assistive-technology behaviour. |
@@ -19,7 +19,7 @@ These decisions are accepted for the indicated phase. Record any new dependency 
 | 013 | server-only | Mark the server configuration entry point as unavailable to client components. |
 | 014 | JSONB plus extracted columns | Store nested conditional form values in JSONB. Extract locked and searchable values into typed columns for constraints, review and later export. |
 | 015 | Neon Pool over WebSocket on Node.js | Use interactive transactions to save application state and issue vouchers atomically. |
-| 016 | Signed direct Cloudinary uploads | Upload with progress outside API request bodies. Verify assets before persisting references and provide short-lived viewing links. |
+| 016 | Signed direct R2 uploads | Upload with progress outside API request bodies. Verify assets before persisting references and provide short-lived viewing links. |
 | 017 | UI, API and database locks | The UI explains read-only fields, the API compares locked paths and the database protects extracted fields, document rows and voucher transitions. |
 | 018 | Voucher snapshots | Keep the original posts, fee and bank instructions on issued vouchers. Pending vouchers with a demo IBAN and an all-zero account number display the configured payment account when available. |
 | 019 | Postgres sequence for voucher numbers | Allocate unique sequential references across concurrent submissions. |
@@ -32,7 +32,7 @@ These decisions are accepted for the indicated phase. Record any new dependency 
 | 026 | jose | Issue and verify HS256 sessions with the same signer and verifier in the server and Next.js proxy. |
 | 027 | React Hook Form and its Zod resolver | Reuse the authentication schemas for browser validation and map server errors to the matching fields. |
 | 028 | Playwright | Verify protected navigation, sign-up and logout in a real browser. |
-| 029 | Cloudinary Node SDK | Sign authenticated uploads and viewing links and verify file metadata with the Cloudinary Admin API. |
+| 029 | AWS S3 client and request presigner | Use Cloudflare R2's S3 API to store files in a private bucket, verify size and signatures, and issue short-lived upload and viewing links. |
 | 030 | browser-image-compression and idb-keyval | Convert images locally in a browser worker and retain pending files across reloads using IndexedDB. |
 | 031 | @react-pdf/renderer | Render the private, print-ready A4 voucher on the Node runtime using the same voucher data as the HTML preview. |
 | 032 | Admins in a separate table | Candidate sign-up cannot create staff identities. |

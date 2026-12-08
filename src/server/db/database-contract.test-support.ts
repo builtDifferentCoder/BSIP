@@ -52,9 +52,8 @@ export function databaseContract(connect: () => Promise<SqlSession>) {
 
     async function document(id: string, path: string, position = 0) {
       const result = await query(`INSERT INTO application_documents(
-        application_id, field_path, position, cloudinary_public_id, secure_url, resource_type,
-        delivery_type, format, bytes, original_filename
-      ) VALUES ($1, $2, $3, 'basip/fixture/doc', 'https://example.invalid/doc', 'image', 'authenticated', 'jpg', 200, 'photo.jpg')
+        application_id, field_path, position, storage_key, content_type, bytes, original_filename
+      ) VALUES ($1, $2, $3, 'basip/fixture/doc', 'image/jpeg', 200, 'photo.jpg')
       RETURNING id`, [id, path, position]);
       return String(result.rows[0].id);
     }
@@ -68,8 +67,8 @@ export function databaseContract(connect: () => Promise<SqlSession>) {
       return String(result.rows[0].id);
     }
 
-    const submitReceipt = `UPDATE vouchers SET status = 'unverified', receipt_public_id = 'basip/fixture/receipt',
-      receipt_url = 'https://example.invalid/receipt', receipt_format = 'pdf', transaction_ref = $2,
+    const submitReceipt = `UPDATE vouchers SET status = 'unverified', receipt_key = 'basip/fixture/receipt',
+      receipt_filename = 'receipt.pdf', receipt_content_type = 'application/pdf', receipt_bytes = 200, transaction_ref = $2,
       paid_amount = 1500, paid_on = current_date, payment_channel = 'Bank branch', receipt_submitted_at = now()
       WHERE id = $1`;
 
@@ -116,10 +115,8 @@ export function databaseContract(connect: () => Promise<SqlSession>) {
       await fails('DELETE FROM application_documents WHERE id = $1', '23514', [locked]);
       await fails(`UPDATE application_documents SET field_path = 'technical.licences[0].certificate' WHERE id = $1`, '23514', [editable]);
       await fails(`UPDATE application_documents SET field_path = 'technical.certificate' WHERE id = $1`, '23514', [editable]);
-      await fails(`INSERT INTO application_documents(application_id, field_path, cloudinary_public_id,
-        secure_url, resource_type, delivery_type, format, bytes, original_filename)
-        VALUES ($1, 'technical.pcaa.photo', 'fixture', 'https://example.invalid/doc',
-                'image', 'authenticated', 'jpg', 200, 'photo.jpg')`, '23514', [id]);
+      await fails(`INSERT INTO application_documents(application_id, field_path, storage_key, content_type, bytes, original_filename)
+        VALUES ($1, 'technical.pcaa.photo', 'fixture', 'image/jpeg', 200, 'photo.jpg')`, '23514', [id]);
       await query('UPDATE application_documents SET bytes = 202 WHERE id = $1', [editable]);
       await query('DELETE FROM application_documents WHERE id = $1', [editable]);
       await document(id, 'academics.1.certificate');
@@ -135,7 +132,7 @@ export function databaseContract(connect: () => Promise<SqlSession>) {
       for (const assignment of [
         "voucher_no = 'other'", 'amount = 0', 'fee_per_post = 0', "posts = ARRAY['driver']",
         "bank_snapshot = '{}'", "issued_at = '2026-01-02'", "due_date = '2026-01-02'",
-        "receipt_public_id = 'early'", "status = 'unverified'", "status = 'verified'",
+        "receipt_key = 'early'", "status = 'unverified'", "status = 'verified'",
       ]) await fails(`UPDATE vouchers SET ${assignment} WHERE id = $1`, '23514', [voucherId]);
 
       await query(submitReceipt, [voucherId, 'REF-AB12']);
