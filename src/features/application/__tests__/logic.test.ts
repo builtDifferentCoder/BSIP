@@ -1,3 +1,4 @@
+import { militarySpecialities, technicalQualificationCodes } from '../data/technical-qualifications';
 import { describe, expect, it } from 'vitest';
 import { amountInWords } from '../logic/amount-in-words';
 import { ageParts, ageText } from '../logic/age';
@@ -227,4 +228,21 @@ it('fills blank application contacts from the account and preserves edits', () =
     .toEqual({ personal: account, posts: ['driver'] });
   const edits = { mobile: '03101234567', email: 'edited@example.invalid' };
   expect(withAccountContact({ personal: edits }, account)).toEqual({ personal: edits });
+});
+
+it('reports a single examination warning for None instead of qualification failures', () => {
+  const values = applicationFixture('tech-driver');
+  expect(checkEligibility({ ...values, technical: { qualifications: [{ code: 'NONE' }] } }, config)).toEqual({
+    status: 'eligible_with_warnings', incomplete: [], fails: [],
+    warnings: [{ path: 'technical.qualifications', message: 'If you select None, your application will still be accepted — but you will be automatically rejected for the examination test.' }],
+  });
+});
+
+it('lists None last and keeps military speciality codes behind their advertised labels', () => {
+  expect(technicalQualificationCodes.at(-1)).toBe('NONE');
+  expect(militarySpecialities).toEqual([
+    { value: 'B1', label: 'B1 = Airframe/Engine' },
+    { value: 'B2', label: 'B2 = Avionics Air/Electric/Airborne Radar/Airborne Radio' },
+    { value: 'ATS', label: 'ATC = Ground Radar / Ground Radio' },
+  ]);
 });

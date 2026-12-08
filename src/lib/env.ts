@@ -53,7 +53,7 @@ export const publicEnvSchema = z.object({
   NEXT_PUBLIC_PAYMENT_METHODS: z.preprocess((value) => value ?? '1bill,jazzcash', csv.pipe(z.array(z.enum(['1bill', 'jazzcash'])).min(1))),
   NEXT_PUBLIC_TEST_CENTRE_PROVINCES: text.transform((value) =>
     [...new Set(value.split(',').map((item) => item.trim()))],
-  ).pipe(z.array(z.enum(testCentreProvinces)).min(1)).prefault('Punjab,Khyber Pakhtunkhwa,Sindh,Islamabad (ICT)'),
+  ).pipe(z.array(z.enum(testCentreProvinces)).min(1)).prefault('Punjab,Khyber Pakhtunkhwa,Sindh,Balochistan,Islamabad (ICT)'),
   NEXT_PUBLIC_APPLICATIONS_OPEN: boolean.default(true),
   NEXT_PUBLIC_USE_MOCK_API: boolean.default(true),
   NEXT_PUBLIC_ENABLE_STYLEGUIDE: boolean.default(false),
@@ -190,7 +190,7 @@ export function loadVoucherEnv() {
     VOUCHER_PREFIX: text.default('BASIP-VCH-'),
     VOUCHER_VALID_DAYS: integer.positive().default(14),
     BANK_NAME: text, BANK_ACCOUNT_TITLE: text, BANK_ACCOUNT_NUMBER: text,
-    BANK_IBAN: text, BANK_BRANCH: text, BANK_BRANCH_CODE: text,
+    BANK_IBAN: text, BANK_BRANCH: z.string().trim().default(''), BANK_BRANCH_CODE: text,
   }), {
     VOUCHER_PREFIX: process.env.VOUCHER_PREFIX || undefined,
     VOUCHER_VALID_DAYS: process.env.VOUCHER_VALID_DAYS || undefined,

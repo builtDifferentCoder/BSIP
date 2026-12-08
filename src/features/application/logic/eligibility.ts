@@ -8,7 +8,7 @@ import { mobileFormat } from '../schema/common';
 import { composePermanentAddress } from './address';
 import { ageParts, ageText } from './age';
 import { otherQualificationValue, visibleBlocks } from './derive';
-import { meetsQualification, postQualificationCategories, qualificationCategoryLabel } from '../data/technical-qualifications';
+import { noQualificationWarning, qualificationInstituteRequired, meetsQualification, postQualificationCategories, qualificationCategoryLabel } from '../data/technical-qualifications';
 import { totalExperience } from './experience';
 
 export type EligibilityItem = { path: string; message: string };
@@ -90,13 +90,16 @@ function checkQualification(values: DraftValues, posts: readonly PostKey[], chec
 function checkTechnicalQualification(values: DraftValues, posts: readonly PostKey[], checks: Checks, legacy: boolean) {
   const { qualifications, pcaa } = values.technical ?? {};
   if (!legacy) checks.require(qualifications?.length, 'technical.qualifications', 'Select at least one technical qualification.');
+  const none = qualifications?.some(({ code }) => code === 'NONE');
+  if (none) checks.warn('technical.qualifications', noQualificationWarning);
   qualifications?.forEach((row, index) => {
+    if (row.code === 'NONE') return;
     const path = 'technical.qualifications.' + index;
-    checks.require(row.institute, path + '.institute', 'Enter the training organization / institute.');
+    checks.require(row.institute, path + '.institute', qualificationInstituteRequired);
     if (row.code === 'EQUIVALENT') checks.require(row.speciality, path + '.speciality', 'Please specify (speciality in aircraft maintenance)');
     if (row.code === 'MILITARY') checks.require(row.militarySpeciality, path + '.militarySpeciality', 'Select the military speciality.');
   });
-  if (qualifications?.length) for (const post of posts) {
+  if (!none && qualifications?.length) for (const post of posts) {
     const categories = postQualificationCategories(post, values.postLicenceStreams);
     if (categories.length && !categories.some((category) => qualifications.some((row) => meetsQualification(category, row)))) {
       checks.fail('technical.qualifications', 'The post ' + postFor(post).label + ' requires the ' +

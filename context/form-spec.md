@@ -4,6 +4,14 @@ The application has five or six pages under /apply/[step], depending on the post
 
 ## Client change log
 
+### Client change log — 2026-12-09
+
+- Add Quetta as the only Balochistan test centre. Place Balochistan after Sindh and before Islamabad in the 25-centre catalogue.
+- Configure the approved Askari Bank account in the environment example. Skip empty bank rows in voucher previews, PDFs and admin tiles. Existing vouchers retain their issued snapshots.
+- Use “Organization / Institute” in Technical Qualification and display the corrected B2 and ATC military speciality labels. Keep the stored codes B1, B2 and ATS.
+- Add None as the last qualification. It clears all other selections and has no institute. It satisfies the qualification selection requirement and produces one examination warning instead of a category mismatch.
+- Use “Licence”, “I am a licence holder” and “My licence is valid & certified”. Retain the licence number and the existing validation rules.
+
 ### Client change log — 2026-12-08
 
 - Require Religion, Disability and Quota. Lock these answers after submission. Use the seven approved quota choices in `data/quotas.ts`.
@@ -140,7 +148,7 @@ The hint reads “Add every qualification you hold, from Matric to your highest 
 
 Show B1, B2, ATS, Med, HF, Military, Equivalent/Others and Non-technical for every candidate. At least one checkbox is required. Each selected option requires an institute (120 characters). Equivalent/Others also requires a speciality. Military uses the B1, B2 or ATS speciality dropdown. Store the rows in `technical.qualifications` and lock them after submission.
 
-### PCAA Licence
+### Licence
 
 For technical posts, licence holders supply the number and confirm validity and PCAA certification.
 

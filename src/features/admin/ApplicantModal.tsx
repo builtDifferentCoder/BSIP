@@ -5,7 +5,7 @@ import { Card, Result } from '@/components/ui';
 import { ModalDialog } from '@/components/ui/ModalDialog';
 import { formatMoney } from '@/config/site';
 import { TechnicalQualificationDetails } from '@/features/application/cards/post-specific/technical-qualification-details';
-import { technicalQualificationLabels, militarySpecialities } from '@/features/application/data/technical-qualifications';
+import { licenceLabels, qualificationInstituteLabel, technicalQualificationLabels, militarySpecialities } from '@/features/application/data/technical-qualifications';
 import { recoverApplicationDraft } from '@/features/application/schema/draft-recovery';
 import { readTechnicalQualification } from '@/features/application/schema/licence-drafts';
 import { valueAtPath } from '@/features/application/locked-fields';
@@ -60,7 +60,7 @@ const fileLabels: Record<string, string> = {
 
 function labelFor(path: string) {
   const parts = path.split('.').filter((part) => !/^\d+$/.test(part));
-  const known = fileLabels[parts.join('.')];
+  const known = fileLabels[parts.join('.')] ?? licenceLabels[path as keyof typeof licenceLabels];
   if (known) return known;
   return (parts.at(-1) ?? '').replace(/([a-z])([A-Z])/g, '$1 $2').replace(/^./, (letter) => letter.toUpperCase());
 }
@@ -78,7 +78,7 @@ function DisplayValue({ value, legacy }: { value: unknown; legacy?: boolean }) {
     const entries = Object.entries(value);
     if (!entries.length) return '—';
     return <dl className="admin-detail-values">{entries.map(([key, child]) => <div key={key}>
-      <dt>{labelFor(key)}</dt><dd>{legacy && 'category' in value && ['supervisor', 'from', 'to'].includes(key) &&
+      <dt>{key === 'institute' && 'code' in value ? qualificationInstituteLabel : labelFor(key)}</dt><dd>{legacy && 'category' in value && ['supervisor', 'from', 'to'].includes(key) &&
         (child == null || child === '') ? '— (not collected)' : <DisplayValue value={key === 'code' && typeof child === 'string' && Object.hasOwn(technicalQualificationLabels, child)
           ? technicalQualificationLabels[child as keyof typeof technicalQualificationLabels] :
           key === 'militarySpeciality' ? militarySpecialities.find(({ value }) => value === child)?.label ?? child : child} legacy={legacy} />}</dd>
@@ -135,7 +135,7 @@ function ApplicantSections({ detail }: { detail: ApplicantDetail }) {
             key === 'technical' && technical ? <Fragment key={key}>
               <TechnicalQualificationDetails technical={technical} />
               {valueAtPath(data, 'technical.pcaa') != null &&
-                <div><dt>PCAA licence</dt><dd><DisplayValue value={valueAtPath(data, 'technical.pcaa')} /></dd></div>}
+                <div><dt>{licenceLabels.pcaa}</dt><dd><DisplayValue value={valueAtPath(data, 'technical.pcaa')} /></dd></div>}
             </Fragment> : <div key={key}><dt>{label}</dt><dd><DisplayValue value={data[key]} legacy={data.legacy === true} /></dd></div>)}
         </dl>
       </Card>

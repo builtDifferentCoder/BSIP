@@ -82,7 +82,7 @@ export function buildVoucherView(voucher: VoucherSnapshot, candidate: VoucherCan
       field('IBAN', bank.iban),
       field('Branch', bank.branch),
       field('Branch code', bank.branchCode),
-    ],
+    ].filter(({ value }) => value.length > 0),
     instructions: [
       'Pay the exact total of ' + total + '. Write the Voucher ID in the deposit slip or payment remarks.',
       'Keep the receipt and upload it on ' + new URL(site.url).host + '. The fee is non-refundable.',

@@ -3,19 +3,28 @@ import { requiresStreams, streamsFor, type PostLicenceStreams } from './post-str
 
 export const technicalQualificationLabels = {
   B1: 'B1', B2: 'B2', ATS: 'ATS', MED: 'Med', HF: 'HF', MILITARY: 'Military',
-  EQUIVALENT: 'Equivalent/Others', NONTECH: 'Non-technical (Assistant, Steno, UDC, IT, Driver)',
+  EQUIVALENT: 'Equivalent/Others', NONTECH: 'Non-technical (Assistant, Steno, UDC, IT, Driver)', NONE: 'None',
 } as const;
-export const technicalQualificationCodes = ['B1', 'B2', 'ATS', 'MED', 'HF', 'MILITARY', 'EQUIVALENT', 'NONTECH'] as const;
+export const technicalQualificationCodes = ['B1', 'B2', 'ATS', 'MED', 'HF', 'MILITARY', 'EQUIVALENT', 'NONTECH', 'NONE'] as const;
 export const militarySpecialities = [
   { value: 'B1', label: 'B1 = Airframe/Engine' },
-  { value: 'B2', label: 'B2 = Avionics Air/Electric/Airborne Radar/Airborne/Radio' },
-  { value: 'ATS', label: 'ATS = Ground Radar' },
+  { value: 'B2', label: 'B2 = Avionics Air/Electric/Airborne Radar/Airborne Radio' },
+  { value: 'ATS', label: 'ATC = Ground Radar / Ground Radio' },
 ] as const;
+export const noQualificationWarning = 'If you select None, your application will still be accepted — but you will be automatically rejected for the examination test.';
+export const qualificationInstituteLabel = 'Organization / Institute';
+export const qualificationInstituteRequired = 'Enter the organization / institute.';
+export const licenceLabels = {
+  pcaa: 'Licence',
+  holder: 'I am a licence holder',
+  valid: 'My licence is valid & certified',
+} as const;
+
 export const militaryCodes = ['B1', 'B2', 'ATS'] as const;
 export type QualificationCode = typeof technicalQualificationCodes[number];
 export type Qualification = {
   code: QualificationCode;
-  institute: string;
+  institute?: string;
   speciality?: string;
   militarySpeciality?: typeof militaryCodes[number];
 };

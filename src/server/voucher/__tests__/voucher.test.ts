@@ -1,3 +1,4 @@
+import { voucherSettings } from '@/server/application/settings';
 import { afterEach, expect, it, vi } from 'vitest';
 import { postKeys } from '@/features/application/data/posts';
 import { buildVoucherView } from '../build';
@@ -35,4 +36,23 @@ it('renders an A4 PDF with a single page for the complete post catalogue', async
   const dimensions = /\/MediaBox \[0 0 ([\d.]+) ([\d.]+)\]/.exec(pdf.toString('latin1'));
   expect(Number(dimensions?.[1])).toBeCloseTo(595.28, 1);
   expect(Number(dimensions?.[2])).toBeCloseTo(841.89, 1);
+});
+
+it('uses the real bank configuration without rendering an empty branch row or demo flag', () => {
+  vi.stubEnv('BANK_NAME', 'Askari Bank');
+  vi.stubEnv('BANK_ACCOUNT_TITLE', 'Noble Training & Assessment');
+  vi.stubEnv('BANK_ACCOUNT_NUMBER', '03110200008013');
+  vi.stubEnv('BANK_IBAN', 'PK28ASCM0003110200008013');
+  vi.stubEnv('BANK_BRANCH_CODE', '0311');
+  vi.stubEnv('BANK_BRANCH', '');
+  const voucher = voucherFixture({ bankSnapshot: voucherSettings().bank });
+  const view = buildVoucherView(voucher, voucherCandidate(voucher));
+  expect(view.demoBank).toBe(false);
+  expect(view.bank).toEqual([
+    { label: 'Bank name', value: 'Askari Bank' },
+    { label: 'Account title', value: 'Noble Training & Assessment' },
+    { label: 'Account no.', value: '03110200008013' },
+    { label: 'IBAN', value: 'PK28ASCM0003110200008013' },
+    { label: 'Branch code', value: '0311' },
+  ]);
 });
