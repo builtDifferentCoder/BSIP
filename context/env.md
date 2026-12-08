@@ -29,12 +29,13 @@ The default portal branding is Noble Training and Assessment Services (NTAS). Ex
 | `NEXT_PUBLIC_CLIENT_ORG_NAME` | Public | `Bureau of Aircraft Safety Investigation Pakistan` | Client organisation name. Set this to the revised value in .env.local and Vercel. The BPS wording comes from site configuration. |
 | `NEXT_PUBLIC_CLIENT_ORG_SHORT` | Public | `BASIP` | Client organisation abbreviation |
 | `NEXT_PUBLIC_CONTACT_PHONE` | Public | `0305-9889048` | Recruitment helpline |
-| `NEXT_PUBLIC_QUERIES_PHONE` | Public | `0305-9889048` | Phone shown in the declaration terms |
+| `NEXT_PUBLIC_QUERIES_PHONE` | Public | `+92-305-9889048` | Homepage helpline and phone shown in the declaration terms |
 | `NEXT_PUBLIC_CONTACT_WEBSITE` | Public | `https://www.ntas.org.pk` | Recruitment website and declaration advertisement link. The former ETTA host also resolves to this default in the portal. |
 | `NEXT_PUBLIC_RECRUITMENT_YEAR` | Public | `2026` | Screening year and year cap for experience fields |
 | `NEXT_PUBLIC_FEE_PER_POST` | Public | `1500` | Fee in rupees for each selected category. The variable name is retained for deployment compatibility. |
 | `NEXT_PUBLIC_CURRENCY_LABEL` | Public | `Rs.` | Currency display prefix |
-| `NEXT_PUBLIC_CLOSING_DATE` | Public | `2026-12-22` | Age calculation reference and inclusive cutoff for post-submission centre changes in Asia/Karachi. An empty value uses today for age and leaves centre changes open. |
+| `NEXT_PUBLIC_CLOSING_DATE` | Public | `2026-12-22` | Default closing date shown on the homepage and in the terms. It is also the age calculation reference and inclusive cutoff for post-submission centre changes in Asia/Karachi. An empty value uses today for age and leaves centre changes open. |
+| `NEXT_PUBLIC_USER_GUIDE_PATH` | Public | `/downloads/basip-advertisement.pdf` | User guide PDF served from the public directory |
 | `NEXT_PUBLIC_AGE_MIN` | Public | `18` | Inclusive age warning minimum |
 | `NEXT_PUBLIC_AGE_MAX` | Public | `25` | Inclusive age warning maximum |
 | `NEXT_PUBLIC_DOCUMENTS_PDF_MAX_MB` | Public | `10` | Independent limit for the single Supporting Documents PDF, enforced at selection, signing and verification. |
@@ -50,6 +51,8 @@ The default portal branding is Noble Training and Assessment Services (NTAS). Ex
 | `NEXT_PUBLIC_IMAGE_TARGET_KB` | Public | `500` | Target size in KB used to step JPEG quality down |
 
 ## Server-only configuration
+
+Set `RESOURCE_MATERIAL_TECHNICAL_URL` and `RESOURCE_MATERIAL_NONTECHNICAL_URL` to the respective HTTPS download folders. Both are optional. The candidate dashboard and voucher render the relevant links only after payment verification. Keep the folder URLs in the server environment.
 
 | Variable | Example | Controls |
 |---|---|---|

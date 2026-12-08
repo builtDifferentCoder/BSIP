@@ -261,3 +261,8 @@ export const postKeys = Object.keys(posts) as PostKey[];
 export function postFor(key: PostKey): Post {
   return posts[key];
 }
+
+export function technicalPost(key: PostKey) {
+  const { group } = postFor(key);
+  return group === 'tech' || group === 'medical' || group === 'hf';
+}

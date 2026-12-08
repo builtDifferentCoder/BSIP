@@ -26,7 +26,7 @@ export const publicEnvSchema = z.object({
   NEXT_PUBLIC_CLIENT_ORG_NAME: text.transform((name) => name.replace(/(Bureau of Aircraft Safety) and (Investigation)/gi, '$1 $2'))
     .default('Bureau of Aircraft Safety Investigation Pakistan'),
   NEXT_PUBLIC_CLIENT_ORG_SHORT: text.default('BASIP'),
-  NEXT_PUBLIC_QUERIES_PHONE: text.default('0305-9889048'),
+  NEXT_PUBLIC_QUERIES_PHONE: text.default('+92-305-9889048'),
   NEXT_PUBLIC_CONTACT_PHONE: text.default('0305-9889048'),
   NEXT_PUBLIC_CONTACT_WEBSITE: z.httpUrl().transform((url) =>
     /^(?:www\.)?ettapk\.com\.?$/i.test(new URL(url).hostname) ? contactWebsite : url,
@@ -34,7 +34,8 @@ export const publicEnvSchema = z.object({
   NEXT_PUBLIC_RECRUITMENT_YEAR: integer.min(1980).max(9999).default(2026),
   NEXT_PUBLIC_FEE_PER_POST: integer.nonnegative().default(1500),
   NEXT_PUBLIC_CURRENCY_LABEL: text.default('Rs.'),
-  NEXT_PUBLIC_CLOSING_DATE: z.union([z.iso.date(), z.literal('')]).default(''),
+  NEXT_PUBLIC_CLOSING_DATE: z.union([z.iso.date(), z.literal('')]).default('2026-12-22'),
+  NEXT_PUBLIC_USER_GUIDE_PATH: text.regex(/^\/(?:[A-Za-z0-9_-]+\/)*[A-Za-z0-9_.-]+\.pdf$/i).default('/downloads/basip-advertisement.pdf'),
   NEXT_PUBLIC_AGE_MIN: integer.nonnegative().default(18),
   NEXT_PUBLIC_AGE_MAX: integer.nonnegative().default(25),
   NEXT_PUBLIC_DOCUMENTS_PDF_MAX_MB: z.coerce.number().positive().default(10),
@@ -101,6 +102,7 @@ export const publicEnv = readEnv(publicEnvSchema, {
   NEXT_PUBLIC_FEE_PER_POST: process.env.NEXT_PUBLIC_FEE_PER_POST,
   NEXT_PUBLIC_CURRENCY_LABEL: process.env.NEXT_PUBLIC_CURRENCY_LABEL,
   NEXT_PUBLIC_CLOSING_DATE: process.env.NEXT_PUBLIC_CLOSING_DATE,
+  NEXT_PUBLIC_USER_GUIDE_PATH: process.env.NEXT_PUBLIC_USER_GUIDE_PATH,
   NEXT_PUBLIC_AGE_MIN: process.env.NEXT_PUBLIC_AGE_MIN,
   NEXT_PUBLIC_AGE_MAX: process.env.NEXT_PUBLIC_AGE_MAX,
   NEXT_PUBLIC_DOCUMENTS_PDF_MAX_MB: process.env.NEXT_PUBLIC_DOCUMENTS_PDF_MAX_MB,
@@ -118,6 +120,21 @@ export const publicEnv = readEnv(publicEnvSchema, {
   NEXT_PUBLIC_USE_MOCK_API: process.env.NEXT_PUBLIC_USE_MOCK_API,
   NEXT_PUBLIC_ENABLE_STYLEGUIDE: process.env.NEXT_PUBLIC_ENABLE_STYLEGUIDE,
 }, 'public');
+
+export function loadResourceMaterialEnv() {
+  const url = z.url({ protocol: /^https$/ }).optional();
+  return readEnv(z.object({
+    RESOURCE_MATERIAL_TECHNICAL_URL: url,
+    RESOURCE_MATERIAL_NONTECHNICAL_URL: url,
+  }), {
+    RESOURCE_MATERIAL_TECHNICAL_URL: process.env.RESOURCE_MATERIAL_TECHNICAL_URL?.trim() || undefined,
+    RESOURCE_MATERIAL_NONTECHNICAL_URL: process.env.RESOURCE_MATERIAL_NONTECHNICAL_URL?.trim() || undefined,
+  }, 'resource material');
+}
+
+export function isDevelopment() {
+  return process.env.NODE_ENV === 'development';
+}
 
 function databaseValues() {
   return {

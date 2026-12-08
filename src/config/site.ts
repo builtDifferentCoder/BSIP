@@ -1,10 +1,14 @@
 import { publicEnv } from '@/lib/env';
 
 const numbers = new Intl.NumberFormat('en-PK');
-const dates = new Intl.DateTimeFormat('en-PK', { dateStyle: 'long', timeZone: 'UTC' });
+const dates = new Intl.DateTimeFormat('en-US', { month: 'short', day: 'numeric', year: 'numeric', timeZone: 'UTC' });
 
 export function formatMoney(amount: number) {
   return `${publicEnv.NEXT_PUBLIC_CURRENCY_LABEL} ${numbers.format(amount)}`;
+}
+
+export function formatClosingDate(date: string) {
+  return date ? dates.format(new Date(date + 'T00:00:00Z')) : 'To be announced';
 }
 
 export const site = {
@@ -35,9 +39,8 @@ export const site = {
   feePerPost: publicEnv.NEXT_PUBLIC_FEE_PER_POST,
   feeLabel: formatMoney(publicEnv.NEXT_PUBLIC_FEE_PER_POST),
   closingDate: publicEnv.NEXT_PUBLIC_CLOSING_DATE,
-  closingDateLabel: publicEnv.NEXT_PUBLIC_CLOSING_DATE
-    ? dates.format(new Date(publicEnv.NEXT_PUBLIC_CLOSING_DATE))
-    : 'To be announced',
+  closingDateLabel: formatClosingDate(publicEnv.NEXT_PUBLIC_CLOSING_DATE),
+  userGuidePath: publicEnv.NEXT_PUBLIC_USER_GUIDE_PATH,
   ageRangeLabel: `${publicEnv.NEXT_PUBLIC_AGE_MIN}–${publicEnv.NEXT_PUBLIC_AGE_MAX} years`,
   documentsPdfMaxMb: publicEnv.NEXT_PUBLIC_DOCUMENTS_PDF_MAX_MB,
   maxUploadMb: publicEnv.NEXT_PUBLIC_MAX_UPLOAD_MB,
