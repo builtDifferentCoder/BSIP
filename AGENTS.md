@@ -1,6 +1,6 @@
 # BASIP application portal
 
-Noble Training and Assessment Services (NTAS) runs this recruitment portal for the Bureau of Aircraft Safety Investigation Pakistan (BASIP). The roles are `user` and `admin`. Phase 1 is the full user portal with Next.js App Router, Neon and Drizzle, JWT, Cloudinary, voucher issuance and receipt upload. Phase 2 adds NTAS's admin workflows.
+Noble Training and Assessment Services (NTAS) runs this recruitment portal for the Bureau of Aircraft Safety Investigation Pakistan (BASIP). The roles are `user` and `admin`. Phase 1 is the full user portal with Next.js App Router, Neon and Drizzle, JWT, Cloudflare R2, voucher issuance and receipt upload. Phase 2 adds NTAS's admin workflows.
 
 Before any task, read context/00-README.md and the files it points to for that task.
 

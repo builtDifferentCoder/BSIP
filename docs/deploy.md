@@ -1,6 +1,6 @@
 # Deploy the BASIP portal
 
-Configure Neon, Cloudinary and the portal origin using the [environment settings](../context/env.md). Use distinct development, preview and production data.
+Configure Neon, the [private R2 bucket](r2-setup.md) and the portal origin using the [environment settings](../context/env.md). Use distinct development, preview and production data.
 
 ## Staff configuration
 
@@ -19,4 +19,13 @@ Run the migrations against the intended environment before deploying the new bui
 
 Run `pnpm db:seed` against the migrated environment. Re-seeding preserves the account's current password. Change the default admin password before go-live. Confirm candidate and admin login use independent cookies, then verify the dashboard and applicant review on synthetic records in Preview.
 
-Cloudinary must permit authenticated PDF delivery. Receipt PDF uploads request an eager first-page JPEG. Older receipts without the derived image remain available through the original expiring PDF link.
+## Move existing Cloudinary files
+
+Apply migration `0015_r2_storage.sql` before deploying this app version. It flags existing files as legacy. The portal shows a status message for each legacy file until its R2 copy is verified. Run from the repository root using the intended environment's direct database URL.
+
+```sh
+node --conditions=react-server --import tsx scripts/migrate-cloudinary-to-r2.ts --dry-run
+node --conditions=react-server --import tsx scripts/migrate-cloudinary-to-r2.ts --apply
+```
+
+Dry run lists eligible rows without reading either storage service. For apply, set `LEGACY_CLOUDINARY_CLOUD_NAME`, `LEGACY_CLOUDINARY_API_KEY` and `LEGACY_CLOUDINARY_API_SECRET` in the script environment. Rerun apply after fixing any failed rows. A subsequent dry run should report zero eligible rows. Remove the three legacy variables afterwards. The script keeps the source copies available during verification.

@@ -23,7 +23,7 @@
 | Candidate and staff sessions are separate | [Token validation](../src/server/admin-auth/jwt.ts), [staff lookup](../src/server/admin-auth/session.ts#L24), [JWT tests](../src/server/admin-auth/jwt.test.ts) | Separate cookie names, signing keys, audiences and account tables. Password changes invalidate older staff tokens. |
 | Search is parameterized | [Applicant query](../src/server/admin/applicants.ts#L51), [query tests](../src/features/admin/applicants.test.ts) | Drizzle binds input separately from SQL and escapes the LIKE metacharacters. |
 | Account listing omits hashes | [Staff query](../src/server/admin-auth/service.ts), [response check](../tests/admin/security.spec.ts) | Staff responses select the display fields explicitly. |
-| Documents and receipts are private | [Staff delivery links](../src/server/admin/applicants.ts), [audit helper](../src/server/admin-auth/audit.ts) | Staff delivery links expire within ten minutes. Responses use no-store and the audit rows carry stable IDs without delivery URLs. New PDF receipts request a page-one preview on upload. The signed original opens when a preview is unavailable. |
+| Documents and receipts are private | [Staff delivery links](../src/server/admin/applicants.ts), [audit helper](../src/server/admin-auth/audit.ts) | Staff delivery links expire within ten minutes. Responses use no-store and the audit rows carry stable IDs without delivery URLs. PDF receipts open inline using their signed object URL. |
 | Audit events | [Authentication and account writes](../src/server/admin-auth/service.ts), [receipt review](../src/server/admin/applicants.ts) | Successful login, staff creation, password changes, applicant views, approvals and rejections write audit records. |
 
 ## Query performance
@@ -44,7 +44,7 @@ These timings use an isolated native PostgreSQL instance. The load command uses 
 
 The production build, TypeScript and ESLint passed. The isolated PostgreSQL integration suite passed all 16 tests. The [direct admin route test](../src/server/admin/admin-routes.test.ts) exercises protected routes with anonymous and candidate sessions, a candidate token in the staff cookie, a staff token in the candidate cookie, signed receipt delivery, concurrent review attempts and audit events for approval and rejection.
 
-The [Chrome admin tests](../tests/admin) cover staff login, logout, account creation, throttling, the default-password warning, chart navigation, receipt zoom and rotation, approval, rejection and the candidate's payment confirmation. Cloudinary links and PDF rendering were exercised with isolated fixtures. Live Cloudinary eager PDF transformations remain unverified.
+The [Chrome admin tests](../tests/admin) cover staff login, logout, account creation, throttling, the default-password warning, chart navigation, receipt zoom and rotation, approval, rejection and the candidate's payment confirmation. Receipt links and PDF rendering were exercised with isolated fixtures.
 
 ## Accessibility
 

@@ -29,7 +29,7 @@ Session expiry preserves the local backup and pending files. Restore them after 
 
 ## Phases
 
-1. **Phase 1.** Full user-facing portal with Next.js App Router and TypeScript, Neon Postgres with Drizzle, JWT sessions, Cloudinary, and Vercel deployment.
+1. **Phase 1.** Full user-facing portal with Next.js App Router and TypeScript, Neon Postgres with Drizzle, JWT sessions, a private R2 bucket, and Vercel deployment.
 2. **Phase 2.** NTAS admin features, including reviewing applications, verifying receipts, filtering by post and exporting records.
 
 ## Glossary

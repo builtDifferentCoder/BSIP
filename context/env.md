@@ -1,6 +1,6 @@
 # Environment variables
 
-Only `src/lib/env.ts` reads environment variables. Server consumers import `serverEnv` through the guarded server entry point. Client components receive public configuration only. Copy `.env.example` to `.env.local` for local development. Keep credentials in local or deployment secrets and out of source control. Use the Neon `dev` branch for development and a separate `test` branch for tests and test migrations. Keep the pooled and direct connection strings for each branch in the corresponding environment. Configure Cloudinary to allow delivery of application PDFs.
+Only `src/lib/env.ts` reads environment variables. Server consumers import `serverEnv` through the guarded server entry point. Client components receive public configuration only. Copy `.env.example` to `.env.local` for local development. Keep credentials in local or deployment secrets and out of source control. Use the Neon `dev` branch for development and a separate `test` branch for tests and test migrations. Keep the pooled and direct connection strings for each branch in the corresponding environment. Configure the private bucket and its browser CORS origins using the [R2 setup guide](../docs/r2-setup.md).
 
 The example's BANK_* values specify the approved Askari Bank receiving account. The branch name is optional and is hidden on vouchers when blank.
 Restart the local development server after editing bank settings. The updated details apply at issuance and when displaying a pending voucher issued with the demo IBAN and an all-zero account number. A leftover `DEMO Branch` is treated as blank when the rest of the configured account is real.
@@ -43,7 +43,6 @@ The default portal branding is Noble Training and Assessment Services (NTAS). Ex
 | `NEXT_PUBLIC_APPLICATION_PREFIX` | Public | `BASIP-2026-` | Application reference display prefix. The database application ID is a UUID. |
 | `NEXT_PUBLIC_APPLICATIONS_OPEN` | Public | `true` | Enables the application |
 | `NEXT_PUBLIC_ENABLE_STYLEGUIDE` | Public | `true` | Exposes the private development route when enabled. Set false in production. |
-| `NEXT_PUBLIC_CLOUDINARY_CLOUD_NAME` | Public | `etta-recruitment` | Cloudinary cloud used by the direct-upload client. Match the server cloud name. |
 | `NEXT_PUBLIC_LOCAL_BACKUP_DEBOUNCE_MS` | Public | `500` | Milliseconds before buffering form changes to local backup |
 | `NEXT_PUBLIC_IMAGE_MAX_PX_PHOTO` | Public | `800` | Maximum long edge of a passport photo in pixels |
 | `NEXT_PUBLIC_IMAGE_MAX_PX_DOC` | Public | `2000` | Maximum long edge of a document or CNIC image in pixels |
@@ -68,11 +67,13 @@ The default portal branding is Noble Training and Assessment Services (NTAS). Ex
 | `PASSWORD_RESET_COOKIE_NAME` | `basip_reset` | HttpOnly candidate recovery cookie scoped to `/api/auth/password` |
 | `LOGIN_MAX_ATTEMPTS` | `5` | Failed login limit for an email and IP within the login window |
 | `LOGIN_WINDOW_MINUTES` | `15` | Window used to count failed login attempts |
-| `CLOUDINARY_CLOUD_NAME` | `etta-recruitment` | Cloudinary cloud used by the server SDK |
-| `CLOUDINARY_API_KEY` | Cloudinary account key | Server SDK key for upload signing and asset verification |
-| `CLOUDINARY_API_SECRET` | Cloudinary account secret | Server-side signing secret |
-| `CLOUDINARY_UPLOAD_FOLDER` | `basip` | Base folder for user-scoped authenticated assets |
-| `CLOUDINARY_SIGNED_URL_TTL_SECONDS` | `600` | Lifetime of signed viewing links, in seconds |
+| `R2_ACCOUNT_ID` | Cloudflare account ID | Builds the private S3 endpoint |
+| `R2_ACCESS_KEY_ID` | Bucket-scoped R2 access key ID | Required by storage operations |
+| `R2_SECRET_ACCESS_KEY` | Bucket-scoped R2 secret | Required by storage operations |
+| `R2_BUCKET` | Private bucket name | Holds candidate files |
+| `R2_KEY_PREFIX` | `basip` | Base key prefix for candidate files |
+| `R2_UPLOAD_URL_TTL_SECONDS` | `300` | Presigned PUT lifetime in seconds |
+| `R2_SIGNED_URL_TTL_SECONDS` | `600` | Presigned GET lifetime in seconds |
 | `VOUCHER_PREFIX` | `BASIP-VCH-` | Prefix for issued, server-generated voucher numbers |
 | `VOUCHER_VALID_DAYS` | `14` | Days from issue to the displayed due date |
 | `BANK_NAME` | `Askari Bank` | Bank name snapshotted on voucher issuance |
