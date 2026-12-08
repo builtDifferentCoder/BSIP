@@ -58,7 +58,7 @@ export function TechnicalQualification({ app }: { app: ApplicationUI }) {
         if (!checked) setPostField(app, 'technical.pcaa', { holder: false });
       }} />
       {app.values.technical?.pcaa?.holder && <>
-        <PostInput app={app} path="technical.pcaa.number" label="PCAA licence number" placeholder="e.g. PCAA-B1-12345" required />
+        <PostInput app={app} path="technical.pcaa.number" label="Licence number" placeholder="e.g. B1-12345" required />
         <CheckLine app={app} path="technical.pcaa.valid" label={licenceLabels.valid} required />
       </>}
     </>}

@@ -107,7 +107,7 @@ function checkTechnicalQualification(values: DraftValues, posts: readonly PostKe
     }
   }
   if (pcaa?.holder) {
-    checks.require(pcaa.number, 'technical.pcaa.number', 'PCAA licence number (Step 3)');
+    checks.require(pcaa.number, 'technical.pcaa.number', 'Licence number (Step 3)');
     if (!pcaa.valid) checks.fail('technical.pcaa.valid', 'Your B1 / B2 / ATC licence must be valid and PCAA-certified.');
   }
 }

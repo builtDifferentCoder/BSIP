@@ -10,7 +10,7 @@ The application has five or six pages under /apply/[step], depending on the post
 - Configure the approved Askari Bank account in the environment example. Skip empty bank rows in voucher previews, PDFs and admin tiles. Existing vouchers retain their issued snapshots.
 - Use “Organization / Institute” in Technical Qualification and display the corrected B2 and ATC military speciality labels. Keep the stored codes B1, B2 and ATS.
 - Add None as the last qualification. It clears all other selections and has no institute. It satisfies the qualification selection requirement and produces one examination warning instead of a category mismatch.
-- Use “Licence”, “I am a licence holder” and “My licence is valid & certified”. Retain the licence number and the existing validation rules.
+- Use “Licence”, “I am a licence holder” and “My licence is valid & certified”. Label the number field “Licence number”, with “e.g. B1-12345” as the example. Retain the existing validation rules.
 
 ### Client change log — 2026-12-08
 
