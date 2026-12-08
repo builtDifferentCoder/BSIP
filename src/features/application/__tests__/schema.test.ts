@@ -231,3 +231,18 @@ it('rejects B1/B2 as a technical qualification on a new save or submission', () 
   expect(draftSchema(config).safeParse(values).error?.issues[0]?.path).toEqual(['technical', 'qualification']);
   expect(submitSchema(config).safeParse(values).error?.issues[0]?.path).toEqual(['technical', 'qualification']);
 });
+
+it('accepts None alone and rejects a mixed choice or any institute on None', () => {
+  const values = applicationFixture();
+  for (const schema of [draft, submit]) {
+    expect(schema.safeParse({ ...values, technical: { qualifications: [{ code: 'NONE' }] } }).success).toBe(true);
+    expect(schema.safeParse({ ...values, technical: { qualifications: [
+      { code: 'NONE' }, { code: 'B1', institute: 'Example' },
+    ] } }).error?.issues).toContainEqual(expect.objectContaining({ path: ['technical', 'qualifications'] }));
+    for (const institute of ['', 'Example']) {
+      expect(schema.safeParse({ ...values, technical: { qualifications: [{ code: 'NONE', institute }] } }).success).toBe(false);
+    }
+    expect(schema.safeParse({ ...values, technical: { qualifications: [{ code: 'B1' }] } }).error?.issues)
+      .toContainEqual(expect.objectContaining({ message: 'Enter the organization / institute.' }));
+  }
+});

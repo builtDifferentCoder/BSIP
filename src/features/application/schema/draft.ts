@@ -1,7 +1,7 @@
 import { z } from 'zod';
 import { documentsPdfPolicy, type ApplicationConfig } from '../config';
 import { quotas, religions, disabilityOptions } from '../data/quotas';
-import { technicalQualificationCodes, militaryCodes } from '../data/technical-qualifications';
+import { technicalQualificationCodes, militaryCodes, qualificationInstituteRequired } from '../data/technical-qualifications';
 import { cities } from '../data/cities';
 import { composePermanentAddress } from '../logic/address';
 import { courses } from '../data/courses';
@@ -86,7 +86,7 @@ export function draftSchema(config: ApplicationConfig, savedTestCentre?: string,
     })).max(100).optional(),
     technical: z.strictObject({
       qualifications: z.array(z.strictObject({
-        code: z.enum(technicalQualificationCodes), institute: z.string().trim().max(120),
+        code: z.enum(technicalQualificationCodes), institute: z.string().trim().max(120).optional(),
         speciality: company, militarySpeciality: z.enum(militaryCodes).optional(),
       })).max(technicalQualificationCodes.length).optional(),
       qualification: (options?.allowRetiredFields ?
@@ -167,12 +167,19 @@ export function draftSchema(config: ApplicationConfig, savedTestCentre?: string,
     if (rows && !rows.length && !options?.allowIncompleteTechnical) {
       issue(['technical', 'qualifications'], 'Select at least one technical qualification.');
     }
+    if (rows && rows.length > 1 && rows.some(({ code }) => code === 'NONE')) {
+      issue(['technical', 'qualifications'], 'None cannot be selected with another technical qualification.');
+    }
     const codes = new Set<string>();
     rows?.forEach((row, index) => {
       const path = ['technical', 'qualifications', index];
       if (codes.has(row.code)) issue([...path, 'code'], 'Select each technical qualification only once.');
       codes.add(row.code);
-      if (!options?.allowIncompleteTechnical && !row.institute) issue([...path, 'institute'], 'Enter the training organization / institute.');
+      if (row.code === 'NONE' && row.institute !== undefined) {
+        issue([...path, 'institute'], 'None does not have an organization / institute.');
+      } else if (row.code !== 'NONE' && !options?.allowIncompleteTechnical && !row.institute) {
+        issue([...path, 'institute'], qualificationInstituteRequired);
+      }
       if (row.code === 'EQUIVALENT' ? !row.speciality && !options?.allowIncompleteTechnical : !!row.speciality) {
         issue([...path, 'speciality'], row.code === 'EQUIVALENT' ?
           'Please specify (speciality in aircraft maintenance)' : 'Speciality only applies to Equivalent/Others.');

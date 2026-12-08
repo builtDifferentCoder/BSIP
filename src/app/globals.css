@@ -167,6 +167,7 @@ a.btn { font-family: Arial; text-align: center; text-decoration: none; }
 .post-chk-row > label { min-width: 0; font-weight: 400; cursor: pointer; }
 .acad td input[type='radio'] { width: auto; }
 .voucher-heading { text-align: center; color: var(--brand-green); border-bottom: 2px solid var(--brand-gold); padding-bottom: 6px; }
+.voucher-heading-logo { display: block; margin: 0 auto 4px; }
 .voucher-heading h3 { margin-top: 6px; }
 .voucher-details { font-size: 13px; }
 .voucher-details dt { font-weight: 600; color: var(--brand-green); }

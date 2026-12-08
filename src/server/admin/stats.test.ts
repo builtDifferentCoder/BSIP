@@ -53,10 +53,11 @@ it('aggregates 40 candidates with zero rows, multi-post submissions and contiguo
       expect.objectContaining({ label: 'Lahore', count: 20 }),
       expect.objectContaining({ label: 'Karachi', count: 10 }),
       expect.objectContaining({ label: 'Islamabad', count: 0 }),
+      expect.objectContaining({ id: 'quetta', label: 'Quetta', count: 0 }),
     ]));
     expect(result.centres.slice(0, 2).map(({ id }) => id)).toEqual(['lahore', 'karachi']);
     expect(result.centreProvinces).toEqual([
-      { label: 'Islamabad (ICT)', count: 0 }, { label: 'Khyber Pakhtunkhwa', count: 0 },
+      { label: 'Balochistan', count: 0 }, { label: 'Islamabad (ICT)', count: 0 }, { label: 'Khyber Pakhtunkhwa', count: 0 },
       { label: 'Punjab', count: 20 }, { label: 'Sindh', count: 10 },
     ]);
     expect(result.posts).toHaveLength(18);

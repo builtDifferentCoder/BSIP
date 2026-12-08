@@ -21,7 +21,7 @@ These decisions are accepted for the indicated phase. Record any new dependency 
 | 015 | Neon Pool over WebSocket on Node.js | Use interactive transactions to save application state and issue vouchers atomically. |
 | 016 | Signed direct Cloudinary uploads | Upload with progress outside API request bodies. Verify assets before persisting references and provide short-lived viewing links. |
 | 017 | UI, API and database locks | The UI explains read-only fields, the API compares locked paths and the database protects extracted fields, document rows and voucher transitions. |
-| 018 | Voucher snapshots | Keep the original posts, fee and bank instructions on issued vouchers so later configuration changes cannot affect them. |
+| 018 | Voucher snapshots | Keep the original posts, fee and bank instructions on issued vouchers. Pending vouchers with a demo IBAN and an all-zero account number display the configured payment account when available. |
 | 019 | Postgres sequence for voucher numbers | Allocate unique sequential references across concurrent submissions. |
 | 020 | Receipt review lifecycle | Issue pending vouchers, accept one receipt and let staff approve or reject it. Audit both decisions and retain the uploaded evidence. |
 | 021 | Per-user local backup | Use localStorage for values and IndexedDB for pending files. Restore after refresh or expiry and wipe on explicit logout. |

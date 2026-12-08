@@ -2,7 +2,8 @@
 
 Only `src/lib/env.ts` reads environment variables. Server consumers import `serverEnv` through the guarded server entry point. Client components receive public configuration only. Copy `.env.example` to `.env.local` for local development. Keep credentials in local or deployment secrets and out of source control. Use the Neon `dev` branch for development and a separate `test` branch for tests and test migrations. Keep the pooled and direct connection strings for each branch in the corresponding environment. Configure Cloudinary to allow delivery of application PDFs.
 
-The example’s BANK_* values are fictional DEMO details. They are for rendering and testing only. Use the approved receiving account in a deployed recruitment environment.
+The example's BANK_* values specify the approved Askari Bank receiving account. The branch name is optional and is hidden on vouchers when blank.
+Restart the local development server after editing bank settings. The updated details apply at issuance and when displaying a pending voucher issued with the demo IBAN and an all-zero account number. A leftover `DEMO Branch` is treated as blank when the rest of the configured account is real.
 
 Database commands load the local settings. `pnpm db:migrate` uses `DATABASE_URL_UNPOOLED`. `pnpm db:test:migrate` and `pnpm test:db` use `DATABASE_URL_TEST` and check that it differs from the configured dev database. Test cleanup truncates the BASIP tables inside a transaction that rolls back after each case. `pnpm db:seed` hashes the configured admin password and targets `DATABASE_URL`.
 
@@ -67,16 +68,16 @@ The default portal branding is Noble Training and Assessment Services (NTAS). Ex
 | `CLOUDINARY_SIGNED_URL_TTL_SECONDS` | `600` | Lifetime of signed viewing links, in seconds |
 | `VOUCHER_PREFIX` | `BASIP-VCH-` | Prefix for issued, server-generated voucher numbers |
 | `VOUCHER_VALID_DAYS` | `14` | Days from issue to the displayed due date |
-| `BANK_NAME` | `DEMO Bank` | Bank name snapshotted on voucher issuance |
-| `BANK_ACCOUNT_TITLE` | `DEMO BASIP Recruitment` | Account title snapshotted on issuance |
-| `BANK_ACCOUNT_NUMBER` | `0000000000` | Account number snapshotted on issuance |
-| `BANK_IBAN` | `PK00DEMO0000000000000000` | IBAN snapshotted on issuance |
-| `BANK_BRANCH` | `DEMO Branch` | Branch name snapshotted on issuance |
-| `BANK_BRANCH_CODE` | `0000` | Branch code snapshotted on issuance |
+| `BANK_NAME` | `Askari Bank` | Bank name snapshotted on voucher issuance |
+| `BANK_ACCOUNT_TITLE` | `Noble Training & Assessment` | Account title snapshotted on issuance |
+| `BANK_ACCOUNT_NUMBER` | `03110200008013` | Account number snapshotted on issuance |
+| `BANK_IBAN` | `PK28ASCM0003110200008013` | IBAN snapshotted on issuance |
+| `BANK_BRANCH` | `""` | Optional branch name snapshotted on issuance |
+| `BANK_BRANCH_CODE` | `0311` | Branch code snapshotted on issuance |
 | `ADMIN_SEED_EMAIL` | `admin@example.invalid` | Admin seed account email |
 | `ADMIN_SEED_PASSWORD` | Generated strong password | Admin seed password |
 
-`NEXT_PUBLIC_TEST_CENTRE_PROVINCES` filters the required Step 2 select by province. Use `"Punjab,Sindh,Islamabad (ICT)"` for all available centres. `ADMIN_SEED_NAME` supplies the initial staff name. The production seed requires at least 12 characters and rejects the development password.
+`NEXT_PUBLIC_TEST_CENTRE_PROVINCES` filters the required Step 2 select by province. Use `"Punjab,Khyber Pakhtunkhwa,Sindh,Balochistan,Islamabad (ICT)"` for all 25 centres. Balochistan offers Quetta only. `ADMIN_SEED_NAME` supplies the initial staff name. The production seed requires at least 12 characters and rejects the development password.
 
 Set `ADMIN_JWT_SECRET` to at least 32 characters and use a different value from `JWT_SECRET`. The admin cookie is `ADMIN_COOKIE_NAME` (default `basip_admin`) and lasts `ADMIN_JWT_EXPIRES_IN` (default `8h`). Its name must differ from the candidate cookie.
 

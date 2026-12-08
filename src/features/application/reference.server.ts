@@ -47,6 +47,8 @@ export function applicationMarkup() {
   form = replace(form, '<div class="terms">', '<div class="terms" tabindex="0">');
   form = replace(form, '<div id="resultBox"></div>', '<div id="resultBox" aria-live="polite"></div>');
   form = replace(form, '<div id="successBox"></div>', '<div id="successBox" aria-live="polite"></div>');
+  form = replace(form, 'PCAA licence number <span', 'Licence number <span');
+  form = replace(form, 'placeholder="e.g. PCAA-B1-12345"', 'placeholder="e.g. B1-12345"');
   const centerOptions = testCenters.map((center) => {
     const label = escapeHtml(center);
     return `      <option value="${label}">${testCentreLabel(center)}</option>`;
@@ -113,7 +115,7 @@ export function applicationScript() {
       }
     }
     if ($("pcaaHolder").checked) {
-      if (!v("pcaaNo")) incomplete.push("PCAA licence number (Step 3)");
+      if (!v("pcaaNo")) incomplete.push("Licence number (Step 3)");
       if (!$("pcaaValid").checked) fails.push("Your B1 / B2 / ATC licence must be valid and PCAA-certified.");
       else {
         if (!$("pcaaPhoto").files.length) incomplete.push("Licence photograph (Step 3)");

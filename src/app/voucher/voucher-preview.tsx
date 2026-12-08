@@ -1,3 +1,5 @@
+import Image from 'next/image';
+import { site } from '@/config/site';
 import { voucherCopy, voucherPostColumns } from '@/features/voucher/presentation';
 import type { VoucherField, VoucherView } from '@/server/voucher/build';
 
@@ -14,6 +16,7 @@ export function VoucherPreview({ view, compact = false }: { view: VoucherView; c
   const columns = voucherPostColumns(view.posts);
   return <div className={compact ? "paybox voucher-preview voucher-compact" : "paybox voucher-preview"}>
     <div className="voucher-heading">
+      <Image src="/logos/ntas-voucher.jpg" alt={site.logos.agency.alt} width={64} height={64} className="voucher-heading-logo" />
       <strong>{view.agency}</strong>
       <div>{view.organisation}</div>
       <div>{view.screeningTest}</div>

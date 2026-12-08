@@ -1,7 +1,7 @@
 import 'server-only';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { Document, Page, StyleSheet, Text, View, renderToBuffer } from '@react-pdf/renderer';
+import { Document, Image as PdfImage, Page, StyleSheet, Text, View, renderToBuffer } from '@react-pdf/renderer';
 import { voucherCopy, voucherPostColumns } from '@/features/voucher/presentation';
 import type { VoucherField, VoucherView } from './build';
 
@@ -14,6 +14,7 @@ function themeColor(token: string) {
 }
 const green = themeColor('brand-green');
 const paper = themeColor('surface');
+const ntasLogo = readFileSync(join(process.cwd(), 'public/logos/ntas-voucher.jpg'));
 const styles = StyleSheet.create({
   page: { fontFamily: 'Helvetica', fontSize: 8, color: themeColor('print-ink'), padding: 24, minHeight: 841.89, maxHeight: 841.89 },
   copy: { height: 385, flexShrink: 0 },
@@ -21,6 +22,8 @@ const styles = StyleSheet.create({
   copyLabelRow: { height: 10, flexShrink: 0, alignItems: 'flex-end' },
   copyLabel: { fontSize: 8, fontWeight: 700, color: green },
   heading: { textAlign: 'center', color: green, borderBottomWidth: 1, borderBottomColor: green, paddingBottom: 3 },
+  branding: { minHeight: 36, justifyContent: 'center', paddingHorizontal: 42 },
+  logo: { position: 'absolute', top: 0, left: 0, width: 36, height: 36 },
   agency: { fontWeight: 700, fontSize: 10 },
   title: { backgroundColor: green, color: paper, fontWeight: 700, fontSize: 12, marginTop: 3 },
   voucher: { fontFamily: 'Courier', fontWeight: 700, fontSize: 13, textAlign: 'center', marginTop: 3, marginBottom: 3 },
@@ -74,9 +77,12 @@ function Copy({ view, label }: { view: VoucherView; label: 'CANDIDATE COPY' | 'B
   return <View style={dense ? [styles.copy, styles.denseCopy] : styles.copy} wrap={false}>
     <View style={styles.copyLabelRow}><Text style={styles.copyLabel}>{label}</Text></View>
     <View style={styles.heading}>
-      <Text style={styles.agency}>{view.agency}</Text>
-      <Text>{view.organisation}</Text>
-      <Text>{view.screeningTest}</Text>
+      <View style={styles.branding}>
+        <PdfImage style={styles.logo} src={{ data: ntasLogo, format: 'jpg' }} />
+        <Text style={styles.agency}>{view.agency}</Text>
+        <Text>{view.organisation}</Text>
+        <Text>{view.screeningTest}</Text>
+      </View>
       <Text style={styles.title}>{voucherCopy.title}</Text>
     </View>
     <Text style={styles.voucher}>Voucher ID {view.voucherNo}</Text>

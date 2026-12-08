@@ -1,4 +1,4 @@
-import { technicalQualificationLabels } from '@/features/application/data/technical-qualifications';
+import { licenceLabels, militarySpecialities, qualificationInstituteLabel, technicalQualificationLabels } from '@/features/application/data/technical-qualifications';
 import type { MouseEvent, ReactNode } from 'react';
 import { TechnicalQualificationDetails } from '@/features/application/cards/post-specific/technical-qualification-details';
 import { readTechnicalQualification } from '@/features/application/schema/licence-drafts';
@@ -11,7 +11,7 @@ import { activeSteps, applicationStepPath, stepFields, stepTitles, type Applicat
 import { testCentreLabel } from '@/features/application/test-centers';
 
 const labels: Record<string, string> = {
-  testCenter: 'Preferred test centre', posts: 'Posts', photo: 'Passport-size photograph', pcaa: 'PCAA licence',
+  testCenter: 'Preferred test centre', posts: 'Posts', photo: 'Passport-size photograph', ...licenceLabels,
   fullName: 'Full name', fatherName: 'Father / husband name', dateOfBirth: 'Date of birth', cnic: 'CNIC number',
   mobile: 'Mobile number', tehsil: 'Tehsil / suburb', temporaryAddress: 'Temporary / current address',
   relevantQualification: 'Relevant qualification', relevantQualificationOther: 'Specified qualification',
@@ -30,6 +30,7 @@ function summary(key: string, value: unknown): ReactNode {
   if (key === 'code' && typeof value === 'string' && Object.hasOwn(technicalQualificationLabels, value)) {
     return technicalQualificationLabels[value as keyof typeof technicalQualificationLabels];
   }
+  if (key === 'militarySpeciality') return militarySpecialities.find(({ value: code }) => code === value)?.label ?? String(value);
   if (key === 'cnic' && typeof value === 'string') return formatCnic(value);
   if (key === 'testCenter' && typeof value === 'string') return testCentreLabel(value);
   if (key === 'technical') {
@@ -41,7 +42,7 @@ function summary(key: string, value: unknown): ReactNode {
           filename: file.originalFilename, url: file.publicId === 'pending' ? undefined : file.secureUrl,
         }} />
         {(value as { pcaa?: unknown }).pcaa != null &&
-          <div><dt><b>PCAA licence</b></dt><dd>{summary('pcaa', (value as { pcaa?: unknown }).pcaa)}</dd></div>}
+          <div><dt><b>{licenceLabels.pcaa}</b></dt><dd>{summary('pcaa', (value as { pcaa?: unknown }).pcaa)}</dd></div>}
       </dl>;
     }
   }
@@ -58,7 +59,7 @@ function summary(key: string, value: unknown): ReactNode {
       return content === null ? [] : [[name, content] as const];
     });
     return entries.length ? <dl>{entries.map(([name, content]) => <div key={name}>
-      <dt><b>{labelFor(name)}</b></dt><dd>{content}</dd>
+      <dt><b>{name === 'institute' && 'code' in value ? qualificationInstituteLabel : labelFor(name)}</b></dt><dd>{content}</dd>
     </div>)}</dl> : null;
   }
   return null;

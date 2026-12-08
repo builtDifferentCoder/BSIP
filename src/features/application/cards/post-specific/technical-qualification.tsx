@@ -1,6 +1,6 @@
 import { FieldMessage, Locked, Required, useField } from '@/app/apply/application-fields';
 import type { ApplicationUI } from '@/app/apply/application-form';
-import { militarySpecialities, postQualificationCategories, qualificationCategoryLabel, technicalQualificationCodes, technicalQualificationLabels } from '../../data/technical-qualifications';
+import { licenceLabels, militarySpecialities, noQualificationWarning, qualificationInstituteLabel, postQualificationCategories, qualificationCategoryLabel, technicalQualificationCodes, technicalQualificationLabels } from '../../data/technical-qualifications';
 import { visibleBlocks } from '../../logic/derive';
 import { readTechnicalQualification } from '../../schema/licence-drafts';
 import { CheckLine, PostInput, PostSelect, setPostField } from './fields';
@@ -29,16 +29,16 @@ export function TechnicalQualification({ app }: { app: ApplicationUI }) {
                 aria-invalid={!!message} aria-describedby={message ? path + '-error' : undefined}
                 onChange={(event) => {
                   const current = app.form.getValues(path) ?? [];
-                  const rows = event.currentTarget.checked ? [...current, { code, institute: '' }] :
-                    current.filter((row) => row.code !== code);
+                  const rows = !event.currentTarget.checked ? current.filter((row) => row.code !== code) :
+                    code === 'NONE' ? [{ code }] : [...current.filter((row) => row.code !== 'NONE'), { code, institute: '' }];
                   setPostField(app, path, rows.length ? rows : undefined);
                   app.invalidate();
                 }} />
               <label htmlFor={id}>{label}</label>
             </div>
-            {index >= 0 && <div className="ml-[24px]">
+            {index >= 0 && code !== 'NONE' && <div className="ml-[24px]">
               <PostInput app={app} path={`technical.qualifications.${index}.institute`}
-                label={label + ' — Training Organization / Institute'} required maxLength={120} />
+                label={label + ' — ' + qualificationInstituteLabel} required maxLength={120} />
               {code === 'EQUIVALENT' && <PostInput app={app} path={`technical.qualifications.${index}.speciality`}
                 label="Please specify (speciality in aircraft maintenance)" required
                 placeholder="e.g. Specialist trade equivalent to B1 or B2" />}
@@ -48,17 +48,18 @@ export function TechnicalQualification({ app }: { app: ApplicationUI }) {
           </div>;
         })}
       </div>
+      <p className="muted">{noQualificationWarning}</p>
     </>}
     {locked && <Locked />}
     <FieldMessage path={path} message={message} />
     {visibleBlocks(posts).technical && <>
-      <h3>PCAA Licence</h3>
-      <CheckLine app={app} path="technical.pcaa.holder" label="I am a PCAA licence holder" afterChange={(checked) => {
+      <h3>{licenceLabels.pcaa}</h3>
+      <CheckLine app={app} path="technical.pcaa.holder" label={licenceLabels.holder} afterChange={(checked) => {
         if (!checked) setPostField(app, 'technical.pcaa', { holder: false });
       }} />
       {app.values.technical?.pcaa?.holder && <>
-        <PostInput app={app} path="technical.pcaa.number" label="PCAA licence number" placeholder="e.g. PCAA-B1-12345" required />
-        <CheckLine app={app} path="technical.pcaa.valid" label="My licence is valid & PCAA certified" required />
+        <PostInput app={app} path="technical.pcaa.number" label="Licence number" placeholder="e.g. B1-12345" required />
+        <CheckLine app={app} path="technical.pcaa.valid" label={licenceLabels.valid} required />
       </>}
     </>}
   </div>;
