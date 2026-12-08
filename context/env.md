@@ -3,7 +3,7 @@
 Only `src/lib/env.ts` reads environment variables. Server consumers import `serverEnv` through the guarded server entry point. Client components receive public configuration only. Copy `.env.example` to `.env.local` for local development. Keep credentials in local or deployment secrets and out of source control. Use the Neon `dev` branch for development and a separate `test` branch for tests and test migrations. Keep the pooled and direct connection strings for each branch in the corresponding environment. Configure Cloudinary to allow delivery of application PDFs.
 
 The example's BANK_* values specify the approved Askari Bank receiving account. The branch name is optional and is hidden on vouchers when blank.
-Restart the local development server after editing bank settings. The updated details apply at issuance. Previously issued vouchers display their saved bank details.
+Restart the local development server after editing bank settings. The updated details apply at issuance and when displaying a pending voucher issued with the demo IBAN and an all-zero account number. A leftover `DEMO Branch` is treated as blank when the rest of the configured account is real.
 
 Database commands load the local settings. `pnpm db:migrate` uses `DATABASE_URL_UNPOOLED`. `pnpm db:test:migrate` and `pnpm test:db` use `DATABASE_URL_TEST` and check that it differs from the configured dev database. Test cleanup truncates the BASIP tables inside a transaction that rolls back after each case. `pnpm db:seed` hashes the configured admin password and targets `DATABASE_URL`.
 

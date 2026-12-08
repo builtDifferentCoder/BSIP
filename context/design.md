@@ -103,7 +103,7 @@ Charts and badges share grey (#C9CFCA) for Not submitted, gold (#F5BA14) for Pen
 - Upload controls use compact green buttons and align filenames, hints, links and actions in wrapping rows.
 - Save actions use the sample’s primary full-width button and a muted status line. Use the sample’s disabled controls and muted text for locked fields.
 - The signed-in header adds the user’s full name and a white “Log out” link at the top right in a 13px line. On phones this sits above the agency line, right-aligned. Use an accessible native dialog with a sample card and result box for the unsaved-changes confirmation.
-- The voucher preview and receipt use the sample card, table, button, file box and result styles. The preview and PDF use the same section order and split long post lists into two columns. The A4 PDF includes the NTAS logo on both the candidate copy and the bank copy.
+- The voucher preview and receipt use the sample card, table, button, file box and result styles. The preview and PDF use the same section order and split long post lists into two columns. The NTAS logo appears above the voucher preview heading and on both copies of the A4 PDF.
 - For Log in and Create account, center one reference card with `max-width: 420px`. Use a card `h2`, sample labels and inputs, a full-width primary action, and a muted account link. Candidate signup places CNIC and mobile number between full name and email. Candidate login uses the CNIC field and password. Show the read-only, formatted CNIC with the sample’s muted note in Personal Information.
 - The reference's `#captionBar` is permanently hidden and has no portal element.
 

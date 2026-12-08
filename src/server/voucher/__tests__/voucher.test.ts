@@ -10,8 +10,7 @@ afterEach(() => vi.unstubAllEnvs());
 
 it('formats the issued voucher using its fee, posts, bank snapshot and candidate details', () => {
   const voucher = voucherFixture({ posts: ['tech-asst-oproom', 'udc', 'driver'] });
-  vi.stubEnv('BANK_NAME', 'New receiving bank');
-  vi.stubEnv('BANK_ACCOUNT_NUMBER', '1234567');
+  vi.stubEnv('BANK_NAME', 'DEMO Bank');
   const view = buildVoucherView(voucher, {
     ...voucherCandidate(voucher), postLicenceStreams: { 'tech-asst-oproom': ['B1', 'B2'] },
   }, new Date('2026-12-03T05:00:00Z'));
@@ -39,16 +38,24 @@ it('renders an A4 PDF with a single page for the complete post catalogue', async
   expect(Number(dimensions?.[2])).toBeCloseTo(841.89, 1);
 });
 
-it('uses the real bank configuration without rendering an empty branch row or demo flag', () => {
+function configureAskariBank() {
   vi.stubEnv('BANK_NAME', 'Askari Bank');
   vi.stubEnv('BANK_ACCOUNT_TITLE', 'Noble Training & Assessment');
   vi.stubEnv('BANK_ACCOUNT_NUMBER', '03110200008013');
   vi.stubEnv('BANK_IBAN', 'PK28ASCM0003110200008013');
   vi.stubEnv('BANK_BRANCH_CODE', '0311');
-  vi.stubEnv('BANK_BRANCH', '');
-  const voucher = voucherFixture({ bankSnapshot: voucherSettings().bank });
+  vi.stubEnv('BANK_BRANCH', 'DEMO Branch');
+}
+
+it('shows the real bank on an unpaid placeholder voucher and keeps the issued fee categories', () => {
+  configureAskariBank();
+  const { bankSnapshot } = voucherFixture();
+  const voucher = voucherFixture({ bankSnapshot: { ...bankSnapshot, feeCategories: ['B1'] } });
   const view = buildVoucherView(voucher, voucherCandidate(voucher));
+  expect(voucherSettings().bank.branch).toBe('');
   expect(view.demoBank).toBe(false);
+  expect(view.posts[0]?.label).toBe('B1');
+  expect(view.voucherNo).toBe(voucher.voucherNo);
   expect(view.bank).toEqual([
     { label: 'Bank name', value: 'Askari Bank' },
     { label: 'Account title', value: 'Noble Training & Assessment' },
@@ -56,4 +63,16 @@ it('uses the real bank configuration without rendering an empty branch row or de
     { label: 'IBAN', value: 'PK28ASCM0003110200008013' },
     { label: 'Branch code', value: '0311' },
   ]);
+});
+
+it('keeps the saved bank for receipt vouchers and vouchers with a real payment account', () => {
+  configureAskariBank();
+  const withReceipt = voucherFixture({ status: 'unverified' });
+  expect(buildVoucherView(withReceipt, voucherCandidate(withReceipt)).bank)
+    .toContainEqual({ label: 'Bank name', value: 'DEMO Bank' });
+
+  const bankSnapshot = { ...voucherSettings().bank, bankName: 'Previous receiving bank' };
+  const issued = voucherFixture({ bankSnapshot });
+  expect(buildVoucherView(issued, voucherCandidate(issued)).bank)
+    .toContainEqual({ label: 'Bank name', value: 'Previous receiving bank' });
 });

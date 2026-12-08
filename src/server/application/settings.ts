@@ -24,10 +24,17 @@ export function applicationSettings(now = new Date()): ApplicationConfig {
 
 export type VoucherSettings = { prefix: string; validDays: number; bank: BankSnapshot };
 
+export function isDemoBank(bank: BankSnapshot) {
+  return [bank.bankName, bank.accountTitle, bank.branch].some((value) => /\bdemo\b/i.test(value)) ||
+    /^PK00DEMO/i.test(bank.iban) || /^0+$/.test(bank.accountNumber);
+}
+
 export function voucherSettings(): VoucherSettings {
   const env = loadVoucherEnv();
-  return { prefix: env.VOUCHER_PREFIX, validDays: env.VOUCHER_VALID_DAYS, bank: {
+  const bank = {
     bankName: env.BANK_NAME, accountTitle: env.BANK_ACCOUNT_TITLE, accountNumber: env.BANK_ACCOUNT_NUMBER,
     iban: env.BANK_IBAN, branch: env.BANK_BRANCH, branchCode: env.BANK_BRANCH_CODE,
-  } };
+  };
+  if (/^demo branch$/i.test(bank.branch) && !isDemoBank({ ...bank, branch: '' })) bank.branch = '';
+  return { prefix: env.VOUCHER_PREFIX, validDays: env.VOUCHER_VALID_DAYS, bank };
 }

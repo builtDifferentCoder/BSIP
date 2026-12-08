@@ -6,6 +6,7 @@ import { postFor, type PostKey } from '@/features/application/data/posts';
 import { legacyFeeBreakdown } from '@/features/application/logic/derive';
 import { amountInWords } from '@/features/application/logic/amount-in-words';
 import { voucherStatuses } from '@/features/voucher/presentation';
+import { isDemoBank, voucherSettings } from '../application/settings';
 import type { Voucher } from '../db/schema';
 
 export type VoucherCandidate = {
@@ -36,6 +37,19 @@ function field(label: string, value: string | null) {
 type VoucherSnapshot = Pick<Voucher, 'bankSnapshot' | 'amount' | 'voucherNo' | 'status' |
   'issuedAt' | 'dueDate' | 'posts' | 'feePerPost'>;
 
+function paymentBank({ status, bankSnapshot }: VoucherSnapshot) {
+  if (status !== 'pending' || !/^PK00DEMO/i.test(bankSnapshot.iban) || !/^0+$/.test(bankSnapshot.accountNumber)) {
+    return bankSnapshot;
+  }
+  try {
+    const { bank } = voucherSettings();
+    if (!isDemoBank(bank)) return bank;
+  } catch {
+    // A missing or invalid configuration cannot replace the issued instructions.
+  }
+  return bankSnapshot;
+}
+
 /** Fee lines grouped by licence category; vouchers issued under the old per-post rule keep per-post lines. */
 function voucherLines(voucher: VoucherSnapshot, streams: unknown) {
   const lines = legacyFeeBreakdown(voucher.posts as PostKey[], voucher.feePerPost, streams);
@@ -50,7 +64,8 @@ function voucherLines(voucher: VoucherSnapshot, streams: unknown) {
 }
 
 export function buildVoucherView(voucher: VoucherSnapshot, candidate: VoucherCandidate, generatedAt = new Date()) {
-  const bank = voucher.bankSnapshot;
+  const bank = paymentBank(voucher);
+  const { feeCategories } = voucher.bankSnapshot;
   const total = formatMoney(voucher.amount);
   return {
     agency: site.agencyName,
@@ -70,9 +85,9 @@ export function buildVoucherView(voucher: VoucherSnapshot, candidate: VoucherCan
       field('Mobile', candidate.mobile),
       field('Application reference', site.applicationPrefix + candidate.id.toUpperCase()),
     ],
-    feeByCategory: !!bank.feeCategories,
-    selectedPosts: bank.feeCategories ? voucher.posts.map((key) => postLabel(key, candidate.postLicenceStreams)) : [],
-    posts: bank.feeCategories?.map((category) => ({ key: category, label: category, fee: formatMoney(voucher.feePerPost) })) ?? voucherLines(voucher, candidate.postLicenceStreams),
+    feeByCategory: !!feeCategories,
+    selectedPosts: feeCategories ? voucher.posts.map((key) => postLabel(key, candidate.postLicenceStreams)) : [],
+    posts: feeCategories?.map((category) => ({ key: category, label: category, fee: formatMoney(voucher.feePerPost) })) ?? voucherLines(voucher, candidate.postLicenceStreams),
     total,
     amountInWords: amountInWords(voucher.amount),
     bank: [
@@ -87,8 +102,7 @@ export function buildVoucherView(voucher: VoucherSnapshot, candidate: VoucherCan
       'Pay the exact total of ' + total + '. Write the Voucher ID in the deposit slip or payment remarks.',
       'Keep the receipt and upload it on ' + new URL(site.url).host + '. The fee is non-refundable.',
     ],
-    demoBank: [bank.bankName, bank.accountTitle, bank.branch].some((value) => /\bdemo\b/i.test(value)) ||
-      /^PK00DEMO/i.test(bank.iban) || /^0+$/.test(bank.accountNumber),
+    demoBank: isDemoBank(bank),
     generatedAt: formatPortalTimestamp(generatedAt),
   };
 }

@@ -7,7 +7,7 @@ The application has five or six pages under /apply/[step], depending on the post
 ### Client change log — 2026-12-09
 
 - Add Quetta as the only Balochistan test centre. Place Balochistan after Sindh and before Islamabad in the 25-centre catalogue.
-- Configure the approved Askari Bank account in the environment example. Skip empty bank rows in voucher previews, PDFs and admin tiles. Existing vouchers retain their issued snapshots.
+- Configure the approved Askari Bank account in the environment example. Skip empty bank rows in voucher previews, PDFs and admin tiles. Show the configured payment account on pending vouchers issued with the demo IBAN and an all-zero account number. Existing vouchers retain their issued snapshots. Display the NTAS logo in the voucher preview and PDF.
 - Use “Organization / Institute” in Technical Qualification and display the corrected B2 and ATC military speciality labels. Keep the stored codes B1, B2 and ATS.
 - Add None as the last qualification. It clears all other selections and has no institute. It satisfies the qualification selection requirement and produces one examination warning instead of a category mismatch.
 - Use “Licence”, “I am a licence holder” and “My licence is valid & certified”. Label the number field “Licence number”, with “e.g. B1-12345” as the example. Retain the existing validation rules.
