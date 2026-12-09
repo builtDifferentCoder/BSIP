@@ -34,6 +34,15 @@ export default function Home() {
           </td>
         </tr>
         <tr>
+          <th scope="row">Advertisement :</th>
+          <td>
+            <div className="landing-advertisement-actions">
+              <a href={site.advertisementPath} target="_blank" rel="noopener noreferrer" className={buttonClass()} aria-label="View advertisement (opens in a new tab)">View</a>
+              <a href={site.advertisementPath} download="BASIP-Advertisement.jpeg" className={buttonClass('gold')} aria-label="Download advertisement image">Download</a>
+            </div>
+          </td>
+        </tr>
+        <tr>
           <th scope="row">User Guide :</th>
           <td><a href={site.userGuidePath} download className={buttonClass('gold')} aria-label="Download user guide PDF">Download</a></td>
         </tr>

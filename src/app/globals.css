@@ -106,6 +106,7 @@ header p { margin: 2px 0; font-size: 13px; opacity: .92; }
 .landing-disclaimer p { margin: 0 0 6px; }
 .landing-disclaimer p:last-child { margin-bottom: 0; }
 .landing-actions .btn { display: inline-block; width: auto; max-width: 100%; margin: 0; padding: 8px 13px; font-size: 14px; text-decoration: none; }
+.landing-advertisement-actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; }
 .landing-actions a:focus-visible { outline: 2px solid var(--brand-green-dark); outline-offset: 3px; }
 .landing-notes { display: grid; gap: 6px; padding: 12px 0 0; background: var(--page-bg); }
 .landing-notes p { margin: 0; padding: 6px 8px; border: 1px solid var(--tint-border); border-radius: 4px; background: var(--tint-bg); color: var(--sample-hint); font-size: 12px; }
