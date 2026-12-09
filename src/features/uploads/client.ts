@@ -10,14 +10,20 @@ const presign = z.object({
 });
 class UploadNetworkError extends Error {}
 
+export function uploadSizeError(bytes: number, maxBytes: number) {
+  const bytesPerMb = 1024 * 1024;
+  if (bytes === 0) return 'Choose a file that is not empty.';
+  if (bytes <= maxBytes) return '';
+  const fileSize = Math.ceil((bytes / bytesPerMb) * 100) / 100;
+  const limit = Number((maxBytes / bytesPerMb).toFixed(6));
+  return `This file is ${fileSize} MB. The limit is ${limit} MB.`;
+}
+
 export function pickedFileError(file: File, policy: FilePolicy, photo = false) {
   const extension = file.name.match(/\.[^.]+$/)?.[0].toLowerCase();
   if (!extension || !policy.allowedUploadTypes.includes(extension) || contentTypeForExtension(extension) !== file.type ||
       (photo && extension === '.pdf')) return 'Choose an accepted file type.';
-  if (!file.size || file.size > policy.maxUploadBytes) {
-    return 'Each file must be within ' + policy.maxUploadBytes / (1024 * 1024) + ' MB.';
-  }
-  return '';
+  return uploadSizeError(file.size, policy.maxUploadBytes);
 }
 
 function transfer({ uploadUrl, headers }: z.infer<typeof presign>, file: File, progress: (percent: number) => void, signal: AbortSignal) {
@@ -44,8 +50,10 @@ function transfer({ uploadUrl, headers }: z.infer<typeof presign>, file: File, p
 }
 
 export async function uploadDocument(
-  fieldPath: string, file: File, progress: (percent: number) => void, signal: AbortSignal,
+  fieldPath: string, file: File, maxBytes: number, progress: (percent: number) => void, signal: AbortSignal,
 ): Promise<FileRef> {
+  const sizeError = uploadSizeError(file.size, maxBytes);
+  if (sizeError) throw new Error(sizeError);
   const uploadName = file.type === 'image/jpeg' ? file.name.replace(/\.[^.]+$/, '') + '.jpg' : file.name;
   const signed = presign.parse(await requestJson('/api/uploads/sign', 'POST', {
     fieldPath, originalFilename: uploadName, contentType: file.type, bytes: file.size,

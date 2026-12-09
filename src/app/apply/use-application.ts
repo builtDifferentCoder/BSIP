@@ -32,7 +32,7 @@ import { pageSchemas } from '@/features/application/schema/pages';
 import { activeSteps, stepForField, type ApplicationStep, type EditableStep } from '@/features/application/steps';
 import { submitSchema } from '@/features/application/schema/submit';
 import { logout, registerLogoutCleanup, registerLogoutGuard } from '@/features/auth/logout';
-import { pickedFileError, uploadDocument } from '@/features/uploads/client';
+import { pickedFileError, uploadDocument, uploadSizeError } from '@/features/uploads/client';
 import { prepareDocument } from '@/features/uploads/compress';
 import { publicEnv } from '@/lib/env';
 
@@ -326,6 +326,10 @@ export function useApplication(userId: string, config: ApplicationConfig, email:
     if (focus && errors.length) setFieldAttention({ path: errors[0].path });
   }
 
+  function uploadPolicy(path: UploadPath) {
+    return path === 'documents.bundle' ? documentsPdfPolicy(config) : config;
+  }
+
   function upload(path: UploadPath, signal: AbortSignal): Promise<FileRef[]> {
     const files = fileState.current[path] ?? [];
     const prepared = uploads.current[path] ?? [];
@@ -336,7 +340,7 @@ export function useApplication(userId: string, config: ApplicationConfig, email:
     const task = (async () => {
       const refs = [...prepared];
       for (const file of files.slice(refs.length)) {
-        refs.push(await uploadDocument(path, file, (percent) => {
+        refs.push(await uploadDocument(path, file, uploadPolicy(path).maxUploadBytes, (percent) => {
           if (!signal.aborted) setFileStatus(path, { text: 'Uploading ' + percent + '%' });
         }, signal));
       }
@@ -353,7 +357,7 @@ export function useApplication(userId: string, config: ApplicationConfig, email:
 
   function pick(path: UploadPath, selection: File[]) {
     if (!isCurrentApplicationFile(path) || !selection.length || operation.current || (submitted && isLockedPath(path))) return;
-    const policy = path === 'documents.bundle' ? documentsPdfPolicy(config) : config;
+    const policy = uploadPolicy(path);
     const reason = selection.map((file) => pickedFileError(file, policy, path === 'personal.photo')).find(Boolean);
     if (reason) { setFileStatus(path, { text: reason, error: true }); return; }
     const count = (multiple(path) ? ((valueAtPath(getValues(), path) as FileRef[] | undefined)?.length ?? 0) +
@@ -380,7 +384,8 @@ export function useApplication(userId: string, config: ApplicationConfig, email:
           maxEdge: path === 'personal.photo' ? publicEnv.NEXT_PUBLIC_IMAGE_MAX_PX_PHOTO : publicEnv.NEXT_PUBLIC_IMAGE_MAX_PX_DOC,
           targetKB: publicEnv.NEXT_PUBLIC_IMAGE_TARGET_KB,
         }, signal);
-        if (compressed.size > policy.maxUploadBytes) throw new Error('The prepared file is over the upload limit.');
+        const sizeError = uploadSizeError(compressed.size, policy.maxUploadBytes);
+        if (sizeError) throw new Error(sizeError);
         prepared.push(compressed);
       }
       signal.throwIfAborted();

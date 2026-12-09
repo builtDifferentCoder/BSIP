@@ -3,6 +3,7 @@ import { termsFor } from '../data/terms';
 import { postFor, postKeys } from '../data/posts';
 import { loginSchema, signupSchema } from '../schema/auth';
 import { draftSchema } from '../schema/draft';
+import { recoverApplicationDraft } from '../schema/draft-recovery';
 import { deriveApplicationTotals, normalizeForPosts } from '../schema/normalize';
 import { receiptSchema } from '../schema/receipt';
 import { submitSchema } from '../schema/submit';
@@ -10,6 +11,15 @@ import { applicationFixture, config, fileRef, technicalFixture } from './fixture
 
 const draft = draftSchema(config);
 const submit = submitSchema(config);
+
+it('renames the legacy quota on draft recovery and accepts it unchanged on a submitted record', () => {
+  const values = applicationFixture('driver');
+  const stored = { ...values, personal: { ...values.personal, quota: 'NDC (ex-FATA)' } };
+  expect(recoverApplicationDraft(stored).personal.quota).toBe('NMD (ex-FATA)');
+  expect(submitSchema(config, { testCentre: values.testCenter }).parse(stored).personal?.quota).toBe('NDC (ex-FATA)');
+  expect(stored.personal.quota).toBe('NDC (ex-FATA)');
+  expect(draft.parse({ personal: { quota: 'AJK' } }).personal?.quota).toBe('AJK');
+});
 
 describe('draft and submission payloads', () => {
   it('supports a nearly empty draft, trims text and coerces supplied numeric fields', () => {
