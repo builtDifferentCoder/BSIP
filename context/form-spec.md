@@ -6,6 +6,10 @@ The application has five or six pages under /apply/[step], depending on the post
 
 ### Client change log — 2026-12-09
 
+- Add an Advertisement row above User Guide on the homepage, with links to view and download the JPEG.
+- Add AJK to the quota list and use NMD (ex-FATA). Recover the former NDC spelling for drafts and preserve the original value on submitted applications.
+- Explain the document PDF size limit and recommend scanning in black and white at 150 dpi. Oversize errors show the selected file size and the configured limit.
+
 - Use “Licence Holder (if done*) - Licence Photograph with validity page photograph” for item 16 of the upload checklist.
 - Default the closing date to December 22, 2026. The homepage shows “Dec 22, 2026”. The terms, age calculation and test-centre change cutoff use the configured date.
 - Show the resource material on the dashboard and voucher after payment verification. Choose the technical and non-technical folders using the Step 2 post groups and the posts on the issued voucher.
@@ -19,7 +23,7 @@ The application has five or six pages under /apply/[step], depending on the post
 
 ### Client change log — 2026-12-08
 
-- Require Religion, Disability and Quota. Lock these answers after submission. Use the seven approved quota choices in `data/quotas.ts`.
+- Require Religion, Disability and Quota. Lock these answers after submission. Use the approved quota choices in `data/quotas.ts`.
 - Show the Technical Qualification checkboxes for every candidate. Require an institute for each selected qualification and the relevant speciality for Equivalent/Others and Military. Check each selected post against its category and selected streams. Lock qualification rows after submission.
 - Keep PCAA holder, number and validity. Remove its photo uploads and every other upload from Post-Specific Requirements.
 - Start technical experience with one organisation and one aircraft row. Allow ten organisations and removable additional organisations and aircraft rows.

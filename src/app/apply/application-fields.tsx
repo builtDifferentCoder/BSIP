@@ -12,7 +12,7 @@ import { domicileGroups, isDomicile } from '@/features/application/data/domicile
 import { licenceStreams, postLabel, requiresStreams, streamsFor } from '@/features/application/data/post-streams';
 import { isMultipleApplicationFile } from '@/features/application/schema/file-fields';
 import { postFor, postKeys, technicalPost, type PostKey } from '@/features/application/data/posts';
-import { disabilityOptions, quotas, religions } from '@/features/application/data/quotas';
+import { disabilityOptions, legacyNmdQuota, nmdQuota, quotas, religions } from '@/features/application/data/quotas';
 import { documents, technicalDocuments } from '@/features/application/data/documents';
 import { testSelectionNotice } from '@/features/application/data/terms';
 import { feeBreakdown } from '@/features/application/logic/fees';
@@ -169,7 +169,10 @@ export function PersonalCard({ app, accountCnic, config }: { app: ApplicationUI;
       </div>
       <div>
         <DomicileField app={app} />
-        <SelectField app={app} path="personal.quota" label="Quota" choices={quotas} required />
+        <SelectField app={app} path="personal.quota" label="Quota" required
+          choices={app.submitted && app.values.personal?.quota === legacyNmdQuota
+            ? quotas.map((quota) => quota === nmdQuota ? { value: legacyNmdQuota, label: quota } : quota)
+            : quotas} />
       </div>
     </div>
     <label className="checkline">
@@ -265,7 +268,7 @@ export function DocumentsCard({ app, step }: { app: ApplicationUI; step: number 
     <ol>{(technical ? [...documents, ...technicalDocuments] : documents).map((item) => <li key={item}>{item}</li>)}</ol>
     <p className="muted">{testSelectionNotice}</p>
     <FileField app={app} path="documents.bundle" label="All documents (single PDF)" required
-      hint={'Scan all the documents above into ONE PDF file, up to ' + site.documentsPdfMaxMb + ' MB.'} />
+      hint={`Scan all the documents above into ONE PDF file, up to ${site.documentsPdfMaxMb} MB. Tip: scan in black & white at 150 dpi to keep the file small.`} />
   </ApplicationCard>;
 }
 

@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { documentsPdfPolicy, type ApplicationConfig } from '../config';
-import { quotas, religions, disabilityOptions } from '../data/quotas';
+import { quotas, legacyNmdQuota, religions, disabilityOptions } from '../data/quotas';
 import { technicalQualificationCodes, militaryCodes, qualificationInstituteRequired } from '../data/technical-qualifications';
 import { cities } from '../data/cities';
 import { composePermanentAddress } from '../logic/address';
@@ -58,7 +58,7 @@ export function draftSchema(config: ApplicationConfig, savedTestCentre?: string,
       cnic: optionalEntry(cnicSchema),
       passportNumber: shortText,
       gender: optionalEntry(z.enum(genders)), religion: optionalEntry(z.enum(religions)),
-      disability: optionalEntry(z.enum(disabilityOptions)), quota: optionalEntry(z.enum(quotas)),
+      disability: optionalEntry(z.enum(disabilityOptions)), quota: optionalEntry(z.enum([...quotas, legacyNmdQuota])),
       mobile: optionalEntry(z.string().regex(mobileFormat, 'Mobile number must be 11 digits starting with 03.')),
       email: optionalEntry(emailSchema),
       photo: fileRefSchema(config, ['jpg', 'jpeg', 'png']).optional(),

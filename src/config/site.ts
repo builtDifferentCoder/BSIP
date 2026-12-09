@@ -40,6 +40,7 @@ export const site = {
   feeLabel: formatMoney(publicEnv.NEXT_PUBLIC_FEE_PER_POST),
   closingDate: publicEnv.NEXT_PUBLIC_CLOSING_DATE,
   closingDateLabel: formatClosingDate(publicEnv.NEXT_PUBLIC_CLOSING_DATE),
+  advertisementPath: publicEnv.NEXT_PUBLIC_ADVERTISEMENT_PATH,
   userGuidePath: publicEnv.NEXT_PUBLIC_USER_GUIDE_PATH,
   ageRangeLabel: `${publicEnv.NEXT_PUBLIC_AGE_MIN}–${publicEnv.NEXT_PUBLIC_AGE_MAX} years`,
   documentsPdfMaxMb: publicEnv.NEXT_PUBLIC_DOCUMENTS_PDF_MAX_MB,

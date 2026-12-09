@@ -23,16 +23,22 @@ it('reduces JPEG quality until a large image meets the configured limit', async 
   expect(compressor).toHaveBeenNthCalledWith(2, original, expect.objectContaining({ initialQuality: 0.75 }));
 });
 
-it('keeps PDFs as picked and stops decreasing quality at 0.6', async () => {
+it('keeps PDFs as picked and lets the compressor resize an image if the quality passes miss the target', async () => {
   const pdf = new File(['example'], 'file.pdf', { type: 'application/pdf' });
   expect(await prepareDocument(pdf, { maxEdge: 2000, targetKB: 500 })).toBe(pdf);
   expect(imageCompression).not.toHaveBeenCalled();
 
   vi.stubGlobal('window', { location: { origin: 'https://portal.example.invalid' } });
   const image = new File(['example'], 'file.jpg', { type: 'image/jpeg' });
-  vi.mocked(imageCompression).mockResolvedValue(new File([new Uint8Array(510 * 1024)], 'converted.jpg'));
+  const compressor = vi.mocked(imageCompression);
+  for (let attempt = 0; attempt < 5; attempt++) {
+    compressor.mockResolvedValueOnce(new File([new Uint8Array(510 * 1024)], 'converted.jpg'));
+  }
+  compressor.mockResolvedValueOnce(new File([new Uint8Array(496 * 1024)], 'converted.jpg'));
   const result = await prepareDocument(image, { maxEdge: 2000, targetKB: 500 });
-  expect(result.size).toBe(510 * 1024);
-  expect(imageCompression).toHaveBeenCalledTimes(5);
-  expect(imageCompression).toHaveBeenLastCalledWith(image, expect.objectContaining({ initialQuality: 0.6, maxWidthOrHeight: 2000 }));
+  expect(result.size).toBe(496 * 1024);
+  expect(compressor).toHaveBeenCalledTimes(6);
+  expect(compressor).toHaveBeenLastCalledWith(image, expect.objectContaining({
+    initialQuality: 0.6, maxWidthOrHeight: 2000, maxSizeMB: 500 / 1024, maxIteration: 5,
+  }));
 });

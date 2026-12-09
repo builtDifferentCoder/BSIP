@@ -9,7 +9,7 @@ import { clearSavedFiles, readPickedFiles, writeFiles } from '@/features/applica
 import type { FileRef } from '@/features/application/schema/file-ref';
 import { paymentChannels, receiptSchema, type ReceiptConfig } from '@/features/application/schema/receipt';
 import { registerLogoutCleanup } from '@/features/auth/logout';
-import { pickedFileError, uploadDocument } from '@/features/uploads/client';
+import { pickedFileError, uploadDocument, uploadSizeError } from '@/features/uploads/client';
 import { fileIdentity } from '@/features/application/schema/file-ref';
 import { prepareDocument } from '@/features/uploads/compress';
 import { publicEnv } from '@/lib/env';
@@ -60,7 +60,8 @@ export function ReceiptForm({ userId, config }: { userId: string; config: Receip
         maxEdge: publicEnv.NEXT_PUBLIC_IMAGE_MAX_PX_DOC, targetKB: publicEnv.NEXT_PUBLIC_IMAGE_TARGET_KB,
       }, signal);
       signal.throwIfAborted();
-      if (file.size > config.maxUploadBytes) throw new Error('The prepared file is over the upload limit.');
+      const sizeError = uploadSizeError(file.size, config.maxUploadBytes);
+      if (sizeError) throw new Error(sizeError);
       uploaded.current = undefined;
       setPending(file);
       setStatus(undefined);
@@ -115,7 +116,7 @@ export function ReceiptForm({ userId, config }: { userId: string; config: Receip
     const operation = new AbortController();
     controller.current = operation;
     try {
-      const receipt = uploaded.current ?? await uploadDocument(receiptPath, pending,
+      const receipt = uploaded.current ?? await uploadDocument(receiptPath, pending, config.maxUploadBytes,
         (percent) => setStatus({ text: 'Uploading ' + percent + '%' }), operation.signal);
       uploaded.current = receipt;
       const parsed = schema.safeParse({ ...details.data, receipt });

@@ -1,4 +1,5 @@
 import { technicalQualificationCodes, type Qualification } from '../data/technical-qualifications';
+import { legacyNmdQuota, nmdQuota } from '../data/quotas';
 import { recoverDraftLicences } from './licence-drafts';
 
 function record(value: unknown): Record<string, unknown> {
@@ -15,6 +16,8 @@ function hasData(data: Record<string, unknown>) {
 
 export function recoverApplicationDraft<T extends Record<string, unknown>>(input: T): T {
   const data: Record<string, unknown> = { ...input };
+  const personal = record(data.personal);
+  if (personal.quota === legacyNmdQuota) data.personal = { ...personal, quota: nmdQuota };
   const technical = record(data.technical);
   if (data.technical && typeof data.technical === 'object' && !Array.isArray(data.technical)) {
     const clean = omit(technical, ['qualification', 'trainingInstitute', 'speciality', 'certificate', 'licences', 'none']);
