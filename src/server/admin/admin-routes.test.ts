@@ -14,6 +14,9 @@ import { GET as detail } from '@/app/api/admin/applicants/[userId]/route';
 import { GET as download } from '@/app/api/admin/vouchers/[voucherId]/pdf/route';
 import { GET as uploadedReceipt } from '@/app/api/admin/vouchers/[voucherId]/receipt/route';
 import { POST as reject } from '@/app/api/admin/vouchers/[voucherId]/reject/route';
+import { POST as verifyRejected } from '@/app/api/admin/vouchers/[voucherId]/verify-rejected/route';
+import { GET as exportStats } from '@/app/api/admin/stats/pdf/route';
+import { GET as candidateVoucher } from '@/app/api/vouchers/me/route';
 import { POST as verify } from '@/app/api/admin/vouchers/[voucherId]/verify/route';
 import { GET as stats, POST as refreshStats } from '@/app/api/admin/stats/route';
 import { GET as candidateMe } from '@/app/api/auth/me/route';
@@ -22,6 +25,7 @@ import { POST as signUp } from '@/app/api/auth/signup/route';
 const jar = vi.hoisted(() => new Map<string, string>());
 let database: PgliteDatabase;
 vi.mock('server-only', () => ({}));
+vi.mock('next/cache', () => ({ unstable_cache: (load: unknown) => load, revalidateTag: vi.fn() }));
 vi.mock('../storage/r2', () => ({ signedUrl: async () => 'https://example.invalid/test-signed-object' }));
 vi.mock('next/headers', () => ({
   cookies: async () => ({
@@ -50,6 +54,7 @@ it('separates sessions, protects every admin route and audits successful staff a
   database = drizzle(pg);
   const candidate = { cnic: '35202-1234567-1', mobile: '03001234567', email: 'candidate@example.invalid', password: 'CandidatePass123', fullName: 'Test Candidate' };
   const voucherId = '00000000-0000-4000-8000-000000000004';
+  const reason = { rejectionReason: 'Uploaded receipt does not match the voucher.' };
   const voucherPath = '/api/admin/vouchers/' + voucherId;
   const adminRoutes: Array<[string, (request: Request) => Promise<Response>, object?]> = [
     ['/api/admin/auth/me', adminMe], ['/api/admin/auth/logout', logout, {}],
@@ -57,6 +62,7 @@ it('separates sessions, protects every admin route and audits successful staff a
     ['/api/admin/account/password', changePassword, {}], ['/api/admin/applicants', list],
     ['/api/admin/applicants/' + voucherId, detail], [voucherPath + '/pdf', download],
     [voucherPath + '/receipt', uploadedReceipt], [voucherPath + '/reject', reject, {}], [voucherPath + '/verify', verify, {}],
+    [voucherPath + '/verify-rejected', verifyRejected, {}], ['/api/admin/stats/pdf', exportStats],
     ['/api/admin/stats', stats], ['/api/admin/stats', refreshStats, {}],
   ];
   try {
@@ -111,10 +117,12 @@ it('separates sessions, protects every admin route and audits successful staff a
       { bankName: 'Demo bank', accountTitle: 'Test', accountNumber: '1234', iban: 'DEMO', branch: 'Test', branchCode: '01' },
     ]);
     expect((await verify(request(voucherPath + '/verify', {}))).status).toBe(409);
-    expect((await reject(request(voucherPath + '/reject', {}))).status).toBe(409);
+    expect((await reject(request(voucherPath + '/reject', reason))).status).toBe(409);
+    expect((await verifyRejected(request(voucherPath + '/verify-rejected', {}))).status).toBe(409);
     await pg.exec(`UPDATE vouchers SET status='unverified', receipt_key='fixture/receipt',
       receipt_filename='receipt.jpg', receipt_content_type='image/jpeg', receipt_bytes=200, transaction_ref='reference-1',
       paid_amount=1500, paid_on=current_date, payment_channel='1bill', receipt_submitted_at=now()`);
+    expect((await verifyRejected(request(voucherPath + '/verify-rejected', {}))).status).toBe(409);
     const queue = await list(request('/api/admin/applicants?status=unverified&view=tiles'));
     expect(queue.status).toBe(200);
     await expect(queue.json()).resolves.toMatchObject({
@@ -134,37 +142,86 @@ it('separates sessions, protects every admin route and audits successful staff a
     expect(approvals.map((response) => response.status).sort()).toEqual([200, 409]);
     expect((await download(request(voucherPath + '/pdf'))).headers.get('content-disposition')).toContain('VCH-0001');
 
+    expect((await verifyRejected(request(voucherPath + '/verify-rejected', {}))).status).toBe(409);
+    const secondSignup = await signUp(request('/api/auth/signup', {
+      ...candidate, cnic: '35202-1234567-2', email: 'rejected@example.invalid',
+      fullName: 'Rejected Candidate', confirmPassword: candidate.password,
+    }));
+    expect(secondSignup.status).toBe(201);
+    const { user: rejectedUser }: { user: { id: string } } = await secondSignup.json();
     const { rows: [second] } = await pg.query<{ id: string }>(`
-      WITH new_user AS (
-        INSERT INTO users (email, cnic, full_name, password_hash) VALUES ('rejected@example.invalid', '3520212345672', 'Rejected Candidate', 'fixture') RETURNING id
-      ), new_app AS (
+      WITH new_app AS (
         INSERT INTO applications (user_id, status, posts, test_centre)
-        SELECT id, 'submitted', ARRAY['driver'], 'Lahore' FROM new_user RETURNING id, user_id
+        VALUES ($1, 'submitted', ARRAY['driver'], 'Lahore') RETURNING id, user_id
       )
       INSERT INTO vouchers (voucher_no, application_id, user_id, amount, fee_per_post, posts, bank_snapshot, due_date)
-      SELECT 'VCH-0002', id, user_id, 1500, 1500, ARRAY['driver'], '{}', current_date FROM new_app RETURNING id
-    `);
+      SELECT 'VCH-0002', id, user_id, 1500, 1500, ARRAY['driver'],
+        (SELECT bank_snapshot FROM vouchers WHERE voucher_no = 'VCH-0001'), current_date FROM new_app RETURNING id
+    `, [rejectedUser.id]);
     const secondPath = '/api/admin/vouchers/' + second.id;
-    expect((await reject(request(secondPath + '/reject', {}))).status).toBe(409);
+    expect((await reject(request(secondPath + '/reject', reason))).status).toBe(409);
     await pg.query(`UPDATE vouchers SET status='unverified', receipt_key='fixture/receipt-2.pdf',
       receipt_filename='receipt.pdf', receipt_content_type='application/pdf', receipt_bytes=200, transaction_ref='reference-2',
       paid_amount=1500, paid_on=current_date, payment_channel='1bill', receipt_submitted_at=now() WHERE id=$1`, [second.id]);
     await expect((await uploadedReceipt(request(secondPath + '/receipt'))).json()).resolves.toMatchObject({
       receipt: { contentType: 'application/pdf', pdfUrl: 'https://example.invalid/test-signed-object' },
     });
-    const rejections = await Promise.all([reject(request(secondPath + '/reject', {})), reject(request(secondPath + '/reject', {}))]);
+    expect((await reject(request(secondPath + '/reject', {}))).status).toBe(422);
+    expect((await reject(request(secondPath + '/reject', { rejectionReason: '   ' }))).status).toBe(422);
+    await expect(pg.query("UPDATE vouchers SET status='rejected' WHERE id=$1", [second.id]))
+      .rejects.toMatchObject({ code: '23514' });
+    const rejections = await Promise.all([
+      reject(request(secondPath + '/reject', { rejectionReason: '  ' + reason.rejectionReason + '  ' })),
+      reject(request(secondPath + '/reject', reason)),
+    ]);
     expect(rejections.map((response) => response.status).sort()).toEqual([200, 409]);
     await expect(rejections.find((response) => response.ok)!.json()).resolves.toMatchObject({
-      voucher: { status: 'rejected', verifiedAt: null, verifiedBy: null, transactionRef: 'reference-2' },
+      voucher: { status: 'rejected', verifiedAt: null, verifiedBy: null, transactionRef: 'reference-2', ...reason },
     });
     expect((await verify(request(secondPath + '/verify', {}))).status).toBe(409);
     await expect(pg.query("UPDATE vouchers SET status='pending' WHERE id=$1", [second.id])).rejects.toMatchObject({ code: '23514' });
     for (const filters of ['', '&centre=Lahore']) {
       const rejectedList = await list(request('/api/admin/applicants?status=rejected' + filters));
       await expect(rejectedList.json()).resolves.toMatchObject({
-        counts: { pending: 0, unverified: 0, rejected: 1 }, rows: [{ voucherStatus: 'rejected' }],
+        counts: { pending: 0, unverified: 0, rejected: 1 }, rows: [{ voucherStatus: 'rejected', ...reason }],
       });
     }
+
+    await expect((await candidateVoucher(request('/api/vouchers/me'))).json()).resolves.toMatchObject({
+      view: { status: 'rejected' }, ...reason,
+    });
+    const wrongOrigin = new Request(request(secondPath + '/verify-rejected', {}), {
+      headers: { Origin: 'https://example.invalid', 'Content-Type': 'application/json' },
+    });
+    expect((await verifyRejected(wrongOrigin)).status).toBe(403);
+    const restored = await Promise.all([
+      verifyRejected(request(secondPath + '/verify-rejected', {})),
+      verifyRejected(request(secondPath + '/verify-rejected', {})),
+    ]);
+    expect(restored.map((response) => response.status).sort()).toEqual([200, 409]);
+    await expect(restored.find((response) => response.ok)!.json()).resolves.toMatchObject({
+      voucher: { status: 'verified', verifiedAt: expect.any(String), verifiedBy: expect.any(String), ...reason },
+    });
+    await expect((await candidateVoucher(request('/api/vouchers/me'))).json()).resolves.toMatchObject({
+      view: { status: 'verified' }, rejectionReason: null,
+    });
+    await expect((await list(request('/api/admin/applicants?status=rejected'))).json()).resolves.toMatchObject({
+      counts: { rejected: 0, verified: 2 }, rows: [],
+    });
+    const report = await exportStats(request('/api/admin/stats/pdf?range=7d&granularity=week'));
+    expect(report.status).toBe(200);
+    expect(report.headers.get('cache-control')).toBe('no-store');
+    expect(report.headers.get('content-disposition')).toMatch(/BASIP-stats-\d{4}-\d{2}-\d{2}-\d{4}\.pdf/);
+    const pdf = Buffer.from(await report.arrayBuffer()).toString('latin1');
+    expect(pdf.startsWith('%PDF')).toBe(true);
+    expect(pdf).toContain('/Title (Technical post statistics)');
+    expect(pdf).toContain('/Title (Non-technical post statistics)');
+    await expect(pg.query("SELECT meta FROM admin_audit_log WHERE action = 'voucher.reject'")).resolves.toMatchObject({
+      rows: [{ meta: { voucherNo: 'VCH-0002', ...reason } }],
+    });
+    await expect(pg.query("SELECT meta FROM admin_audit_log WHERE action = 'stats.export'")).resolves.toMatchObject({
+      rows: [{ meta: { range: '7d', granularity: 'week' } }],
+    });
 
     expect((await changePassword(request('/api/admin/account/password', {
       currentPassword: 'incorrect', newPassword: 'UpdatedAdmin456', confirm: 'UpdatedAdmin456',
@@ -180,7 +237,7 @@ it('separates sessions, protects every admin route and audits successful staff a
     expect((await logout(request('/api/admin/auth/logout', {}))).status).toBe(204);
     expect((await candidateMe(request('/api/auth/me'))).status).toBe(200);
     expect((await pg.query<{ action: string }>('SELECT action FROM admin_audit_log ORDER BY action')).rows.map(({ action }) => action))
-      .toEqual(['admin.create', 'admin.password_change', 'applicant.view', 'login', 'voucher.reject', 'voucher.verify']);
+      .toEqual(['admin.create', 'admin.password_change', 'applicant.view', 'login', 'stats.export', 'voucher.reject', 'voucher.verify', 'voucher.verify_rejected']);
   } finally {
     await pg.close();
     jar.clear();

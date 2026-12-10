@@ -10,14 +10,14 @@ import { testCenters, testCentreLabel } from '@/features/application/test-center
 import type { ApplicantList } from '@/server/admin/applicants';
 import type { ApplicantQuery } from './applicants';
 import { ApplicantModal } from './ApplicantModal';
-import { ApprovalSuccess, ApprovePayment } from './ApprovePayment';
+import { ApprovalSuccess, ApprovePayment, type PaymentDecision } from './ApprovePayment';
 import { adminDate } from './format';
 import { applicantStatuses, statusColors } from './status-colors';
 import { StatusBadge } from './StatusBadge';
 import { ApplicantReceiptDialog, VoucherVerificationPanel } from './VoucherVerificationPanel';
 
 type Row = ApplicantList['rows'][number];
-type RowAction = 'receipt' | 'approve' | 'reject';
+type RowAction = 'receipt' | PaymentDecision;
 type Filters = Record<string, string | null>;
 const statuses = ['all', ...applicantStatuses] as const;
 
@@ -35,7 +35,7 @@ function SearchBox({ initial, onSearch }: { initial: string; onSearch: (value: s
 
 function ApplicantTile({ row, open, onUpdate }: { row: Row; open: () => void; onUpdate: () => void }) {
   const verification = row.verification;
-  const [confirm, setConfirm] = useState(false);
+  const [decision, setDecision] = useState<PaymentDecision>();
   const [approved, setApproved] = useState(false);
   const canApprove = verification && row.voucherStatus === 'unverified' && !approved;
 
@@ -49,25 +49,30 @@ function ApplicantTile({ row, open, onUpdate }: { row: Row; open: () => void; on
     if (event.target === event.currentTarget && event.key.toLowerCase() === 'a' && !event.altKey && !event.ctrlKey &&
         !event.metaKey && canApprove) {
       event.preventDefault();
-      setConfirm(true);
+      setDecision('approve');
     }
   }}>
     <div className="admin-dialog-header"><h2>{row.fullName}</h2><StatusBadge status={approved ? 'verified' : row.voucherStatus} /></div>
     {verification ? <VoucherVerificationPanel verification={verification} /> : <p>No voucher issued.</p>}
     {approved && <ApprovalSuccess tile />}
     <div className="admin-controls">
-      {canApprove && <button className="btn btn-approve" type="button" onClick={() => setConfirm(true)}>Approve payment</button>}
+      {canApprove && <button className="btn btn-approve" type="button" onClick={() => setDecision('approve')}>Approve payment</button>}
+      {canApprove && <button className="btn btn-reject" type="button" onClick={() => setDecision('reject')}>Reject</button>}
+      {verification && row.voucherStatus === 'rejected' && !approved &&
+        <button className="btn btn-approve" type="button" onClick={() => setDecision('verify-rejected')}>Mark as verified</button>}
       <button className="btn btn-outline" type="button" onClick={open}>Open full application</button>
     </div>
-    {confirm && verification && <ApprovePayment name={row.fullName} payment={verification} close={() => setConfirm(false)}
-      onApproved={() => setApproved(true)} onConflict={onUpdate} />}
+    {decision && verification && <ApprovePayment name={row.fullName} payment={verification} decision={decision} close={() => setDecision(undefined)}
+      onApproved={() => decision === 'approve' ? setApproved(true) : onUpdate()} onConflict={onUpdate} />}
   </Card>;
 }
 
-function ApplicantsTable({ data, showActions, onOpen, onAction }: {
-  data: ApplicantList; showActions: boolean; onOpen: (id: string) => void; onAction: (row: Row, action: RowAction) => void;
+function ApplicantsTable({ data, status, onOpen, onAction }: {
+  data: ApplicantList; status: ApplicantQuery['status']; onOpen: (id: string) => void; onAction: (row: Row, action: RowAction) => void;
 }) {
   const columns = ['#', 'Name', 'CNIC', 'Posts', 'Test centre', 'Province', 'Voucher no.', 'Amount', 'Status', 'Submitted'];
+  if (status === 'rejected') columns.push('Reason for rejection');
+  const showActions = status === 'unverified' || status === 'rejected';
   if (showActions) columns.push('Actions');
   return <div className="admin-table"><table className="acad">
     <thead><tr>{columns.map((column) => <th key={column} scope="col">{column}</th>)}</tr></thead>
@@ -80,11 +85,20 @@ function ApplicantsTable({ data, showActions, onOpen, onAction }: {
       <td>{row.testCentre ? testCentreLabel(row.testCentre) : '—'}</td><td>{row.province ?? '—'}</td><td>{row.voucherNo ?? '—'}</td>
       <td>{row.amount == null ? '—' : formatMoney(row.amount)}</td><td><StatusBadge status={row.voucherStatus} /></td>
       <td>{adminDate(row.submittedAt)}</td>
+      {status === 'rejected' && <td>
+        {row.rejectionReason && <details onClick={(event) => event.stopPropagation()}>
+          <summary title={row.rejectionReason}>{row.rejectionReason.length > 55 ? row.rejectionReason.slice(0, 55) + '…' : row.rejectionReason}</summary>
+          <p>{row.rejectionReason}</p>
+        </details>}
+      </td>}
       {showActions && <td>{row.voucherId && row.voucherStatus === 'unverified' && <div className="admin-controls receipt-row-actions">
         <button type="button" className="btn btn-outline" onClick={(event) => { event.stopPropagation(); onAction(row, 'receipt'); }}>View receipt</button>
         <button type="button" className="btn btn-approve" onClick={(event) => { event.stopPropagation(); onAction(row, 'approve'); }}>Approve</button>
         <button type="button" className="btn btn-reject" onClick={(event) => { event.stopPropagation(); onAction(row, 'reject'); }}>Reject</button>
-      </div>}</td>}
+      </div>}
+        {row.voucherId && row.voucherStatus === 'rejected' && <button type="button" className="btn btn-approve"
+          onClick={(event) => { event.stopPropagation(); onAction(row, 'verify-rejected'); }}>Mark as verified</button>}
+      </td>}
     </tr>)}</tbody>
   </table></div>;
 }
@@ -149,7 +163,7 @@ export function ApplicantsPage({ data, query, id, invalidFilter }: {
         </div>
       </div>
       {result && <Result tone="ok">{result}</Result>}
-      {query.view === 'table' && <ApplicantsTable data={data} showActions={query.status === 'unverified'} onOpen={open}
+      {query.view === 'table' && <ApplicantsTable data={data} status={query.status} onOpen={open}
         onAction={(row, action) => { setResult(''); setRowAction({ row, action }); }} />}
       {!data.rows.length && <p>No applicants found.</p>}
     </Card>

@@ -181,6 +181,7 @@ export const vouchers = pgTable('vouchers', {
   paidOn: date('paid_on'),
   paymentChannel: text('payment_channel'),
   receiptSubmittedAt: dateTime('receipt_submitted_at'),
+  rejectionReason: text('rejection_reason'),
   verifiedAt: dateTime('verified_at'),
   verifiedBy: uuid('verified_by').references(() => admins.id),
   createdAt: createdAt(),

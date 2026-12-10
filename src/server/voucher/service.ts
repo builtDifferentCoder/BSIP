@@ -1,4 +1,5 @@
 import 'server-only';
+import { candidateRejectionReason } from '@/features/voucher/presentation';
 import { and, eq } from 'drizzle-orm';
 import { valueAtPath } from '@/features/application/locked-fields';
 import { readTechnicalQualification } from '@/features/application/schema/licence-drafts';
@@ -76,7 +77,7 @@ export function createVoucherService(db: Database | Transaction, storage: Receip
         }
       }
       return {
-        view, selectedPostKeys: row.voucher.posts, technicalQualification, technicalCertificate,
+        view, rejectionReason: candidateRejectionReason(row.voucher.status, row.voucher.rejectionReason), selectedPostKeys: row.voucher.posts, technicalQualification, technicalCertificate,
         receiptConfig: voucherReceiptConfig(row.voucher, now),
         receipt: includeReceipt ? await receiptDetails(row.voucher, storage) : null,
       };
@@ -85,7 +86,7 @@ export function createVoucherService(db: Database | Transaction, storage: Receip
     async dashboard(userId: string) {
       const [row] = await db.select({
         applicationStatus: applications.status, lastSavedAt: applications.lastSavedAt, submittedAt: applications.submittedAt,
-        voucher: { number: vouchers.voucherNo, amount: vouchers.amount, status: vouchers.status, posts: vouchers.posts },
+        voucher: { number: vouchers.voucherNo, amount: vouchers.amount, status: vouchers.status, posts: vouchers.posts, rejectionReason: vouchers.rejectionReason },
       }).from(applications).leftJoin(vouchers, and(
         eq(vouchers.applicationId, applications.id), eq(vouchers.userId, applications.userId),
       )).where(eq(applications.userId, userId));

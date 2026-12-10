@@ -208,6 +208,8 @@ a.btn { font-family: Arial; text-align: center; text-decoration: none; }
 .admin-nav a[aria-current="page"] { background: var(--brand-green-dark); font-weight: 700; border-bottom: 2px solid var(--brand-gold); }
 .admin-table { overflow-x: auto; }
 
+.rejection-reason-field { text-align: left; margin-bottom: 12px; }
+.admin-table details[open] p { min-width: 15ch; white-space: pre-wrap; overflow-wrap: anywhere; }
 .admin-controls { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 12px 0; }
 .admin-controls .btn { width: auto; margin: 0; padding: 8px 12px; font-size: 13px; }
 .applicant-filters { display: grid; grid-template-columns: 2fr repeat(3, minmax(0, 1fr)); gap: 10px; }

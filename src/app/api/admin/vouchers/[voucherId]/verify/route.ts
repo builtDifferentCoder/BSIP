@@ -7,5 +7,5 @@ import { withRoute } from '@/server/auth/with-route';
 export const POST = withRoute(async ({ request, user }) => {
   const id = adminRouteId(request, 2);
   const { db } = await import('@/server/db/client');
-  return Response.json({ voucher: await reviewVoucher(db, id, user.id, clientIp(request), 'verified') });
+  return Response.json({ voucher: await reviewVoucher(db, id, user.id, clientIp(request), { action: 'voucher.verify' }) });
 }, { auth: 'admin', mutating: true, schema: z.strictObject({}) });

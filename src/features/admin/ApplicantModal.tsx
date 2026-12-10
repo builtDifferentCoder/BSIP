@@ -14,7 +14,7 @@ import { posts, type PostKey } from '@/features/application/data/posts';
 import { isRetiredApplicationFilePath } from '@/features/application/schema/file-fields';
 import { testCentreLabel } from '@/features/application/test-centers';
 import type { ApplicantDetail } from '@/server/admin/applicants';
-import { ApprovalSuccess, ApprovePayment } from './ApprovePayment';
+import { ApprovalSuccess, ApprovePayment, type PaymentDecision } from './ApprovePayment';
 import { adminDate } from './format';
 import { StatusBadge } from './StatusBadge';
 import { VoucherVerificationPanel } from './VoucherVerificationPanel';
@@ -174,7 +174,7 @@ export function ApplicantModal({ id, onClose, onUpdate }: { id: string; onClose:
   const title = useId();
   const [detail, setDetail] = useState<ApplicantDetail | null>(null);
   const [error, setError] = useState('');
-  const [approving, setApproving] = useState(false);
+  const [decision, setDecision] = useState<PaymentDecision>();
   const [approved, setApproved] = useState(false);
   const [revision, reload] = useState(0);
   const refresh = useCallback(() => reload((version) => version + 1), []);
@@ -218,7 +218,11 @@ export function ApplicantModal({ id, onClose, onUpdate }: { id: string; onClose:
         {payment ? <VoucherVerificationPanel verification={payment} /> : <p>No voucher issued.</p>}
         {status === 'pending' && <p>Waiting for the candidate to upload a receipt.</p>}
         {approved && <ApprovalSuccess />}
-        {status === 'unverified' && <button type="button" className="btn btn-approve" onClick={() => setApproving(true)}>Approve payment</button>}
+        {status === 'unverified' && <div className="admin-controls">
+          <button type="button" className="btn btn-approve" onClick={() => setDecision('approve')}>Approve payment</button>
+          <button type="button" className="btn btn-reject" onClick={() => setDecision('reject')}>Reject</button>
+        </div>}
+        {status === 'rejected' && <button type="button" className="btn btn-approve" onClick={() => setDecision('verify-rejected')}>Mark as verified</button>}
       </Card>
       <Card>
         <h2>Edit history</h2>
@@ -234,8 +238,8 @@ export function ApplicantModal({ id, onClose, onUpdate }: { id: string; onClose:
           </table></div>
         </section>)}
       </Card>
-      {approving && payment && <ApprovePayment name={detail.displayName} payment={payment} close={() => setApproving(false)}
-        onApproved={() => { setApproved(true); refresh(); onUpdate(); }} onConflict={() => { refresh(); onUpdate(); }} />}
+      {decision && payment && <ApprovePayment name={detail.displayName} payment={payment} decision={decision} close={() => setDecision(undefined)}
+        onApproved={() => { setApproved(decision !== 'reject'); refresh(); onUpdate(); }} onConflict={() => { refresh(); onUpdate(); }} />}
     </>}
   </ModalDialog>;
 }

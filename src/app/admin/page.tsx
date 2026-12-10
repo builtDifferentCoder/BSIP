@@ -4,7 +4,7 @@ import type { ReactNode } from 'react';
 import { Card } from '@/components/ui';
 import { ChartCard, CountBars, RegistrationLine } from '@/features/admin/charts/Charts';
 import { RefreshStats, RegistrationControls } from '@/features/admin/charts/DashboardControls';
-import { statsQueryParams } from '@/features/admin/stats';
+import { postStatsGroups, postStreamCounts, statsQueryParams, statsTiles } from '@/features/admin/stats';
 import { statusColors } from '@/features/admin/status-colors';
 import { getAdminSession } from '@/server/admin-auth/session';
 import { getStats } from '@/server/admin/stats-cache';
@@ -31,18 +31,15 @@ export default async function AdminPage({ searchParams }: {
   const data = await getStats(query);
   const statusData = data.statuses.map((row) => ({ ...row, color: statusColors[row.key].color, href: applicantsLink('status', row.key) }));
   const centreData = data.centres.map((row) => ({ ...row, href: applicantsLink('centre', row.id) }));
-  const postData = data.posts.map((row) => ({ ...row, href: applicantsLink('post', row.key) }));
+  const postGroups = postStatsGroups(data.posts.map((row) => ({ ...row, href: applicantsLink('post', row.key) })));
   const regionData = data.provinces.map((row) => ({ ...row, href: applicantsLink('province', row.label) }));
   const hasSubmissions = data.totals.submitted > 0;
   const hasRegistrations = data.totals.registered > 0;
 
   return <>
-    <RefreshStats updatedAt={data.generatedAt} timezone={data.timezone} />
+    <RefreshStats updatedAt={data.generatedAt} timezone={data.timezone} query={query} />
     <div className="admin-metrics">
-      {([
-        ['Registered users', data.totals.registered], ['Submitted applications', data.totals.submitted],
-        ['Waiting for verification', data.totals.unverified], ['Verified', data.totals.verified],
-      ] as const).map(([label, count]) => <Card key={label}>
+      {statsTiles(data.totals).map(([label, count]) => <Card key={label}>
         <dl><dt>{label}</dt><dd>{count.toLocaleString('en-PK')}</dd></dl>
       </Card>)}
     </div>
@@ -63,13 +60,18 @@ export default async function AdminPage({ searchParams }: {
           <Link key={row.id} href={row.href}>{row.label}</Link>, row.count,
         ])} />
       </ChartCard>
-      <ChartCard title="Applications per post" empty={!hasSubmissions}
-        chart={<CountBars data={postData} title="Applications per post" />}>
-        <ExactValues label="Applications per post" headers={['Post', 'Streams', 'BPS', 'Seats', 'Applications']} rows={postData.map((row) => [
-          <Link key={row.key} href={row.href}>{row.label}</Link>, row.streams ? `B1 (${row.streams.B1}), B2 (${row.streams.B2})` : '—', row.bps, row.seats, row.count,
-        ])} />
+      {postGroups.map(({ label, title, rows, count, seats }) => <ChartCard key={label} title={title} empty={false} stacked
+        chart={<CountBars data={rows} title={title} />}>
+        <ExactValues label={title} headers={['Post', 'BPS', 'Seats', 'Applications']} rows={[
+          ...rows.map((row) => [
+            <div key={row.key}><Link href={row.href}>{row.label}</Link>
+              {row.streams && <div className="muted">{postStreamCounts(row.streams)}</div>}</div>,
+            row.bps, row.seats, row.count,
+          ]),
+          ['Total', '—', seats, count],
+        ]} />
         <p className="muted">Each application counts once for every selected post, so the total can exceed the number of applicants.</p>
-      </ChartCard>
+      </ChartCard>)}
       <ChartCard title="Applicants by region" empty={!hasSubmissions}
         chart={<CountBars data={regionData} title="Applicants by region" />}>
         <ExactValues label="Province counts" headers={['Province', 'Applicants']} rows={regionData.map((row) => [

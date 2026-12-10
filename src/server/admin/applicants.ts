@@ -62,6 +62,7 @@ export function applicantListQuery(db: Pick<Database, '$with' | 'select' | 'with
     applicationId: sql<string | null>`${applications.id}`.as('applicant_application_id'), fatherName: applications.fatherName, mobile: mobile.as('mobile'),
     testCentre: testCentre.as('test_centre'), province: province.as('province'), submittedAt: applications.submittedAt,
     voucherId: sql<string | null>`${vouchers.id}`.as('voucher_id'), voucherNo: vouchers.voucherNo, amount: vouchers.amount,
+    rejectionReason: vouchers.rejectionReason,
     receiptSubmittedAt: vouchers.receiptSubmittedAt, voucherStatus: applicantStatus.as('voucher_status'),
   }).from(users).leftJoin(applications, eq(applications.userId, users.id))
     .leftJoin(vouchers, ownedVoucher).where(and(
@@ -102,6 +103,7 @@ export function applicantListQuery(db: Pick<Database, '$with' | 'select' | 'with
       cnic: page.cnic, posts: page.posts, postLicenceStreams: page.postLicenceStreams, applicationId: page.applicationId, fatherName: page.fatherName,
       mobile: page.mobile, testCentre: page.testCentre, province: page.province, submittedAt: page.submittedAt,
       voucherId: page.voucherId, voucherNo: page.voucherNo, amount: page.amount,
+      rejectionReason: page.rejectionReason,
       voucherStatus: page.voucherStatus, receiptSubmittedAt: page.receiptSubmittedAt,
     },
     voucher: vouchers, verifiedByName: admins.fullName,
@@ -128,6 +130,7 @@ async function verification(voucher: Voucher, candidate: VoucherCandidate, verif
   return {
     id: voucher.id, view: buildVoucherView(voucher, candidate), amount: voucher.amount,
     verifiedAt: voucher.verifiedAt?.toISOString() ?? null, verifiedByName,
+    rejectionReason: voucher.rejectionReason,
     receipt: receipt ? {
       ...receipt,
       checks: receiptChecks({
@@ -201,15 +204,30 @@ export async function applicantDetails(db: Database | Transaction, userId: strin
   });
 }
 
+type VoucherDecision =
+  | { action: 'voucher.verify' }
+  | { action: 'voucher.reject'; rejectionReason: string }
+  | { action: 'voucher.verify_rejected' };
+
 export async function reviewVoucher(
-  db: Database | Transaction, id: string, adminId: string, ip: string, status: 'verified' | 'rejected',
+  db: Database | Transaction, id: string, adminId: string, ip: string, decision: VoucherDecision,
 ) {
+  const expectedStatus = decision.action === 'voucher.verify_rejected' ? 'rejected' : 'unverified';
+  const changes = decision.action === 'voucher.reject'
+    ? { status: 'rejected' as const, rejectionReason: decision.rejectionReason }
+    : { status: 'verified' as const, verifiedBy: adminId, verifiedAt: sql`now()` };
   return db.transaction(async (tx) => {
-    const [voucher] = await tx.update(vouchers)
-      .set(status === 'verified' ? { status, verifiedBy: adminId, verifiedAt: sql`now()` } : { status })
-      .where(and(eq(vouchers.id, id), eq(vouchers.status, 'unverified'))).returning();
-    if (!voucher) throw new RouteError(409, 'NOT_AWAITING_VERIFICATION', 'This voucher is not waiting for verification');
-    await auditLog(tx, adminId, status === 'verified' ? 'voucher.verify' : 'voucher.reject', { type: 'voucher', id }, { voucherNo: voucher.voucherNo }, ip);
+    const [voucher] = await tx.update(vouchers).set(changes)
+      .where(and(eq(vouchers.id, id), eq(vouchers.status, expectedStatus))).returning();
+    if (!voucher) {
+      throw expectedStatus === 'rejected'
+        ? new RouteError(409, 'VOUCHER_STATE_CONFLICT', 'This voucher is no longer rejected.')
+        : new RouteError(409, 'NOT_AWAITING_VERIFICATION', 'This voucher is not waiting for verification');
+    }
+    const meta = decision.action === 'voucher.reject'
+      ? { voucherNo: voucher.voucherNo, rejectionReason: voucher.rejectionReason }
+      : { voucherNo: voucher.voucherNo };
+    await auditLog(tx, adminId, decision.action, { type: 'voucher', id }, meta, ip);
     const { receiptKey: _asset, ...verified } = voucher;
     void _asset;
     return verified;
