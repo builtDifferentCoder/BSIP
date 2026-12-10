@@ -4,9 +4,13 @@ The application has five or six pages under /apply/[step], depending on the post
 
 ## Client change log
 
+### Client change log — 2026-12-10
+
+- Open and download the advertisement as a PDF from the home page. The User Guide keeps its existing PDF link.
+
 ### Client change log — 2026-12-09
 
-- Add an Advertisement row above User Guide on the homepage, with links to view and download the JPEG.
+- Add an Advertisement row above User Guide on the homepage, with links to view and download the supplied advertisement.
 - Add AJK to the quota list and use NMD (ex-FATA). Recover the former NDC spelling for drafts and preserve the original value on submitted applications.
 - Explain the document PDF size limit and recommend scanning in black and white at 150 dpi. Oversize errors show the selected file size and the configured limit.
 

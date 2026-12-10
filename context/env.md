@@ -35,7 +35,7 @@ The default portal branding is Noble Training and Assessment Services (NTAS). Ex
 | `NEXT_PUBLIC_FEE_PER_POST` | Public | `1500` | Fee in rupees for each selected category. The variable name is retained for deployment compatibility. |
 | `NEXT_PUBLIC_CURRENCY_LABEL` | Public | `Rs.` | Currency display prefix |
 | `NEXT_PUBLIC_CLOSING_DATE` | Public | `2026-12-22` | Default closing date shown on the homepage and in the terms. It is also the age calculation reference and inclusive cutoff for post-submission centre changes in Asia/Karachi. An empty value uses today for age and leaves centre changes open. |
-| `NEXT_PUBLIC_ADVERTISEMENT_PATH` | Public | `/downloads/basip-advertisement.jpeg` | Advertisement JPEG served from the public directory |
+| `NEXT_PUBLIC_ADVERTISEMENT_PATH` | Public | `/downloads/basip-advertisement.pdf` | Advertisement PDF served from the public directory. Update or remove any former JPEG override before deploying. |
 | `NEXT_PUBLIC_USER_GUIDE_PATH` | Public | `/downloads/basip-advertisement.pdf` | User guide PDF served from the public directory |
 | `NEXT_PUBLIC_AGE_MIN` | Public | `18` | Inclusive age warning minimum |
 | `NEXT_PUBLIC_AGE_MAX` | Public | `25` | Inclusive age warning maximum |

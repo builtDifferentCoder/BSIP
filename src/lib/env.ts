@@ -35,7 +35,7 @@ export const publicEnvSchema = z.object({
   NEXT_PUBLIC_FEE_PER_POST: integer.nonnegative().default(1500),
   NEXT_PUBLIC_CURRENCY_LABEL: text.default('Rs.'),
   NEXT_PUBLIC_CLOSING_DATE: z.union([z.iso.date(), z.literal('')]).default('2026-12-22'),
-  NEXT_PUBLIC_ADVERTISEMENT_PATH: text.regex(/^\/(?:[A-Za-z0-9_-]+\/)*[A-Za-z0-9_.-]+\.jpe?g$/i).default('/downloads/basip-advertisement.jpeg'),
+  NEXT_PUBLIC_ADVERTISEMENT_PATH: text.regex(/^\/(?:[A-Za-z0-9_-]+\/)*[A-Za-z0-9_.-]+\.pdf$/i).default('/downloads/basip-advertisement.pdf'),
   NEXT_PUBLIC_USER_GUIDE_PATH: text.regex(/^\/(?:[A-Za-z0-9_-]+\/)*[A-Za-z0-9_.-]+\.pdf$/i).default('/downloads/basip-advertisement.pdf'),
   NEXT_PUBLIC_AGE_MIN: integer.nonnegative().default(18),
   NEXT_PUBLIC_AGE_MAX: integer.nonnegative().default(25),

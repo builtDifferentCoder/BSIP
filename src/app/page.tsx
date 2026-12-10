@@ -38,7 +38,7 @@ export default function Home() {
           <td>
             <div className="landing-advertisement-actions">
               <a href={site.advertisementPath} target="_blank" rel="noopener noreferrer" className={buttonClass()} aria-label="View advertisement (opens in a new tab)">View</a>
-              <a href={site.advertisementPath} download="BASIP-Advertisement.jpeg" className={buttonClass('gold')} aria-label="Download advertisement image">Download</a>
+              <a href={site.advertisementPath} download="BASIP-Advertisement.pdf" className={buttonClass('gold')} aria-label="Download advertisement PDF">Download</a>
             </div>
           </td>
         </tr>
