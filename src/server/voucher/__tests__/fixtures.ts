@@ -18,7 +18,7 @@ export function voucherFixture(extra: Partial<Voucher> = {}): Voucher {
     },
     issuedAt: issueDate, dueDate: '2026-12-17', createdAt: issueDate, updatedAt: issueDate,
     receiptKey: null, receiptContentType: null, receiptFilename: null, receiptBytes: null, storageLegacy: false, transactionRef: null, paidAmount: null,
-    paidOn: null, paymentChannel: null, receiptSubmittedAt: null, verifiedAt: null, verifiedBy: null,
+    paidOn: null, paymentChannel: null, receiptSubmittedAt: null, rejectionReason: null, verifiedAt: null, verifiedBy: null,
     ...extra,
   };
 }

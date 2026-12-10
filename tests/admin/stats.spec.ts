@@ -11,7 +11,7 @@ test('the dashboard shows five charts and status bars open the filtered list', a
   await page.goto('/admin');
   await expect(page).toHaveURL(/\/admin$/);
   for (const title of [
-    'Applicants by voucher status', 'Applicants by test centre', 'Applications per post',
+    'Applicants by voucher status', 'Applicants by test centre', 'Applications per post — Technical', 'Applications per post — Non-technical',
     'Applicants by region', 'Registrations over time',
   ]) await expect(page.getByRole('heading', { name: title, exact: true })).toBeVisible();
 

@@ -117,6 +117,6 @@ Reuse the sample header, cards, tables, buttons and result boxes. Admin pages ca
 
 ## Charts
 
-Use the brand green with gold hover and neutral grid lines. Each dashboard card gets its own row. At desktop widths, align each bar chart and its exact-value table side by side. Stack them on smaller screens. Keep the registration chart and its table stacked at every width. Status charts and badges share the same status colors.
+Use the brand green with gold hover and neutral grid lines. Each dashboard card gets its own row. At desktop widths, align each bar chart and its exact-value table side by side. Stack them on smaller screens. Keep the two post charts and the registration chart stacked above their tables at every width. Status charts and badges share the same status colors.
 
 The Unverified tab uses the sample table and shows View receipt, Approve and Reject on each row. View receipt opens a receipt dialog. Selecting the candidate opens the full application. Both dialogs restore focus to their opener. Other tabs retain their table and tile views.

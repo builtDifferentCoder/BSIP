@@ -1,9 +1,13 @@
 export const voucherStatuses = {
   pending: { label: 'Pending', tone: 'warn', message: 'Not paid yet. Pay the amount below and upload your receipt.' },
   unverified: { label: 'Unverified', tone: 'warn', message: 'Receipt received — waiting for verification.' },
-  rejected: { label: 'Rejected', tone: 'no', message: 'Your payment receipt was rejected.' },
+  rejected: { label: 'Rejected', tone: 'no', message: 'Your application has been rejected.' },
   verified: { label: 'Verified', tone: 'ok', message: 'Payment verified.' },
 } as const;
+
+export function candidateRejectionReason(status: keyof typeof voucherStatuses, reason: string | null) {
+  return status === 'rejected' ? reason : null;
+}
 
 export const voucherCopy = {
   title: 'FEE PAYMENT VOUCHER',

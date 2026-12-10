@@ -24,7 +24,9 @@ export default async function VoucherPage() {
   return <>
     <Card>
       <h2>Payment Voucher</h2>
-      <Result tone={status.tone}>{status.message}</Result>
+      <Result tone={status.tone}>{status.message}
+        {voucher.rejectionReason && <div>Reason: {voucher.rejectionReason}</div>}
+      </Result>
       <ResourceMaterial status={view.status} posts={voucher.selectedPostKeys} />
       <VoucherPreview view={view} />
       {voucher.technicalQualification && <dl className="voucher-details">

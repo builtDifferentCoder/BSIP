@@ -9,7 +9,7 @@ The Bureau of Aircraft Safety Investigation Pakistan (BASIP) is recruiting for 1
 
 ## Admin flow
 
-Sign in → dashboard statistics → filter applicants → inspect the receipt from the Unverified table → approve or reject it. The candidate dashboard and voucher show the decision.
+Sign in → review or download dashboard statistics → filter applicants → inspect the receipt from the Unverified table → approve payment or reject it with a reason. Staff can mark a payment verified from the Rejected tab after further review. The candidate dashboard and voucher show the rejection reason while the payment is rejected and the normal verified state after approval.
 
 ## Candidate flow
 

@@ -5,7 +5,7 @@ import { useState } from 'react';
 import { Result } from '@/components/ui';
 import type { StatsQuery } from '../stats';
 
-export function RefreshStats({ updatedAt, timezone }: { updatedAt: string; timezone: string }) {
+export function RefreshStats({ updatedAt, timezone, query }: { updatedAt: string; timezone: string; query: StatsQuery }) {
   const router = useRouter();
   const [pending, setPending] = useState(false);
   const [error, setError] = useState('');
@@ -32,6 +32,7 @@ export function RefreshStats({ updatedAt, timezone }: { updatedAt: string; timez
       <button className="btn btn-outline" type="button" disabled={pending} onClick={() => void refresh()}>
         {pending ? 'Refreshing…' : 'Refresh'}
       </button>
+      <a href={'/api/admin/stats/pdf?' + new URLSearchParams(query)} className="btn btn-outline" download>Download stats (PDF)</a>
     </div>
     {error && <Result tone="no">{error}</Result>}
   </>;

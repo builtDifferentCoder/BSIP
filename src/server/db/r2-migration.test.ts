@@ -21,7 +21,7 @@ it('keeps legacy keys and preserves locks around document and receipt storage', 
         receipt_url = 'https://example.invalid/receipt', receipt_format = 'pdf', transaction_ref = 'TEST-REF',
         paid_amount = 1500, paid_on = current_date, payment_channel = 'Bank branch', receipt_submitted_at = now();
     `);
-    await migrateTemporaryPostgres(db, 15);
+    await migrateTemporaryPostgres(db, 15, 15);
     expect((await db.query('SELECT storage_key, content_type, storage_legacy FROM application_documents')).rows).toEqual([
       { storage_key: 'legacy/photo', content_type: 'image/jpeg', storage_legacy: true },
     ]);
@@ -38,6 +38,12 @@ it('keeps legacy keys and preserves locks around document and receipt storage', 
     await expect(db.exec("UPDATE application_documents SET storage_key = 'other'")).rejects.toMatchObject({ code: '23514' });
     await expect(db.exec("UPDATE vouchers SET status = 'pending'")).rejects.toMatchObject({ code: '23514' });
     await db.exec("UPDATE vouchers SET status = 'rejected'");
+    await migrateTemporaryPostgres(db, 16);
+    expect((await db.query('SELECT status, rejection_reason FROM vouchers')).rows).toEqual([
+      { status: 'rejected', rejection_reason: 'Your application is rejected' },
+    ]);
+    await expect(db.exec("UPDATE vouchers SET status = 'verified'")).rejects.toMatchObject({ code: '23514' });
+    await expect(db.exec("UPDATE vouchers SET rejection_reason = NULL")).rejects.toMatchObject({ code: '23514' });
   } finally {
     await db.close();
   }

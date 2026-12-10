@@ -124,6 +124,7 @@ export function VoucherVerificationPanel({ verification }: { verification: Verif
       </ul>
       <p className="muted">Confirm the bank account number, amount and voucher ID against the uploaded receipt before approving.</p>
     </section>}
+    {verification.rejectionReason && <p><strong>Reason for rejection</strong><br />{verification.rejectionReason}</p>}
     {view.status === 'verified' && <p>Verified by {verification.verifiedByName ?? 'Admin'} on {adminDate(verification.verifiedAt)}</p>}
   </>;
 }

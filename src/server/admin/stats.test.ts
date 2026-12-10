@@ -1,6 +1,7 @@
 import { PGlite } from '@electric-sql/pglite';
 import { PgDialect } from 'drizzle-orm/pg-core';
 import { expect, it, vi } from 'vitest';
+import { postStatsGroups } from '@/features/admin/stats';
 import { migrateTemporaryPostgres } from '../db/temporary-postgres.test-support';
 import { formatStats, statsStatement, type StatsAggregate } from './stats';
 
@@ -39,7 +40,7 @@ it('aggregates 40 candidates with zero rows, multi-post submissions and contiguo
 
       UPDATE vouchers SET status = 'verified', verified_at = now(), verified_by = (SELECT id FROM admins)
       WHERE split_part(split_part(voucher_no, '-', 2), '@', 1)::int % 4 = 3;
-      UPDATE vouchers SET status = 'rejected' WHERE voucher_no = 'VCH-2@example.invalid';
+      UPDATE vouchers SET status = 'rejected', rejection_reason = 'Fixture rejection reason' WHERE voucher_no = 'VCH-2@example.invalid';
     `);
     const now = new Date('2030-01-07T19:30:00Z');
     const timezone = 'Asia/Karachi';
@@ -63,6 +64,13 @@ it('aggregates 40 candidates with zero rows, multi-post submissions and contiguo
     expect(result.posts).toHaveLength(18);
     expect(result.posts.slice(0, 2)).toMatchObject([{ key: 'driver', count: 30 }, { key: 'tech-asst-oproom', count: 20, streams: { B1: 10, B2: 20 } }]);
     expect(result.posts.slice(2).every((row) => row.count === 0)).toBe(true);
+    const [technical, nontechnical] = postStatsGroups(result.posts);
+    expect(technical.rows).toHaveLength(13);
+    expect(technical.rows.map(({ key }) => key)).toEqual(expect.arrayContaining(['medical-asst', 'hf-asst']));
+    expect(technical.rows[0]).toMatchObject({ key: 'tech-asst-oproom', count: 20 });
+    expect(nontechnical.rows.map(({ key }) => key)).toEqual(['driver', 'assistant', 'it-asst', 'steno', 'udc']);
+    expect([technical.count, nontechnical.count]).toEqual([20, 30]);
+    expect(technical.seats + nontechnical.seats).toBe(34);
     expect(result.provinces).toHaveLength(7);
     expect(result.districts).toEqual([
       { province: 'Punjab', district: 'Lahore', count: 20 }, { province: 'Sindh', district: 'Karachi', count: 10 },

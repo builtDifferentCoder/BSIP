@@ -11,7 +11,7 @@
 | A5 Applicant statuses and counts | [Joined list](../src/server/admin/applicants.ts#L51), [applicant page](../src/features/admin/ApplicantsPage.tsx#L83) | Implemented | Includes registered candidates without a submitted application. Status counts respect the active search and filters. |
 | A6 Application detail | [Detail service](../src/server/admin/applicants.ts#L148), [detail dialog](../src/features/admin/ApplicantModal.tsx#L139) | Implemented | Read-only account, application, documents, voucher and edit history. |
 | A6b Receipt review queue | [Tile layout](../src/features/admin/ApplicantsPage.tsx), [payment panel](../src/features/admin/VoucherVerificationPanel.tsx) | Implemented | Unverified now opens as a table with receipt preview and decision actions. Full application details open when staff select the candidate. |
-| A7 Dashboard statistics | [SQL aggregates](../src/server/admin/stats.ts#L24), [statistics fixture](../src/server/admin/stats.test.ts) | Implemented | Covers the five charts, totals and local-time registration buckets. |
+| A7 Dashboard statistics | [SQL aggregates](../src/server/admin/stats.ts#L24), [statistics fixture](../src/server/admin/stats.test.ts) | Implemented | Covers the charts, both post categories, totals and local-time registration buckets. The staff-only PDF export uses the same aggregate. |
 | A8 Shared palette | [Chart theme](../src/features/admin/charts/theme.ts), [palette test](../src/features/admin/charts/theme.test.ts) | Implemented | Status badges and the status chart share their status colors. |
 | A9 Sample design | [Admin layout](../src/app/admin/layout.tsx), [sample styles](../src/app/globals.css) | Reviewed | The admin pages reuse the candidate header, cards, tables, controls, status boxes and voucher preview. The requested 1200px wrap accommodates tables and charts. |
 
@@ -24,7 +24,7 @@
 | Search is parameterized | [Applicant query](../src/server/admin/applicants.ts#L51), [query tests](../src/features/admin/applicants.test.ts) | Drizzle binds input separately from SQL and escapes the LIKE metacharacters. |
 | Account listing omits hashes | [Staff query](../src/server/admin-auth/service.ts), [response check](../tests/admin/security.spec.ts) | Staff responses select the display fields explicitly. |
 | Documents and receipts are private | [Staff delivery links](../src/server/admin/applicants.ts), [audit helper](../src/server/admin-auth/audit.ts) | Staff delivery links expire within ten minutes. Responses use no-store and the audit rows carry stable IDs without delivery URLs. PDF receipts open inline using their signed object URL. |
-| Audit events | [Authentication and account writes](../src/server/admin-auth/service.ts), [receipt review](../src/server/admin/applicants.ts) | Successful login, staff creation, password changes, applicant views, approvals and rejections write audit records. |
+| Audit events | [Authentication and account writes](../src/server/admin-auth/service.ts), [receipt review](../src/server/admin/applicants.ts) | Successful login, staff creation, password changes, applicant views, approvals, rejections, verification of rejected payments and statistics exports write audit records. |
 
 ## Query performance
 
