@@ -98,8 +98,8 @@ export function createR2Storage(settings: Settings, client = r2Client(settings))
       return getSignedUrl(client, new GetObjectCommand({ Bucket, Key: key,
         ResponseContentDisposition: disposition(filename, inline) }), { expiresIn: settings.R2_SIGNED_URL_TTL_SECONDS });
     },
-    async deleteObject(key: string) {
-      await client.send(new DeleteObjectCommand({ Bucket, Key: key }));
+    async deleteObject(key: string, abortSignal?: AbortSignal) {
+      await client.send(new DeleteObjectCommand({ Bucket, Key: key }), { abortSignal });
     },
   };
 }

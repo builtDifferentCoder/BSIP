@@ -6,7 +6,7 @@ import { ModalDialog } from './ModalDialog';
 export function ConfirmDialog({ busy, error, close, save, discard, confirmation, children }: {
   busy: boolean; error: string; close: () => void; save: () => void; discard?: () => void;
   children?: ReactNode;
-  confirmation?: { title: string; description: ReactNode; button: string; tone?: 'approve' | 'reject' };
+  confirmation?: { title: string; description: ReactNode; button: string; tone?: 'approve' | 'reject'; disabled?: boolean; busyLabel?: string };
 }) {
   const titleId = useId();
   const descriptionId = useId();
@@ -17,8 +17,8 @@ export function ConfirmDialog({ busy, error, close, save, discard, confirmation,
     {children}
     {error && <div className="result no" role="alert">{error}</div>}
     {/* The dialog opens in response to an explicit click. */}
-    <button type="button" className={confirmation ? 'btn btn-' + (confirmation.tone ?? 'approve') : 'btn btn-primary'} autoFocus={!confirmation} disabled={busy} onClick={save}>
-      {busy ? 'Saving…' : confirmation?.button ?? 'Save and log out'}
+    <button type="button" className={confirmation ? 'btn btn-' + (confirmation.tone ?? 'approve') : 'btn btn-primary'} autoFocus={!confirmation} disabled={busy || confirmation?.disabled} onClick={save}>
+      {busy ? confirmation?.busyLabel ?? 'Saving…' : confirmation?.button ?? 'Save and log out'}
     </button>
     {discard && <button type="button" className="btn btn-outline" disabled={busy} onClick={discard}>Log out without saving</button>}
     <button type="button" className="confirm-cancel" autoFocus={Boolean(confirmation)} disabled={busy} onClick={close}>Cancel</button>

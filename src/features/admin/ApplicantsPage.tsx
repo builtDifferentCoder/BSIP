@@ -9,6 +9,8 @@ import { districts } from '@/features/application/data/districts';
 import { testCenters, testCentreLabel } from '@/features/application/test-centers';
 import type { ApplicantList } from '@/server/admin/applicants';
 import type { ApplicantQuery } from './applicants';
+import { hasPaymentRecord } from './delete-applicant';
+import { DeleteApplicantDialog, type ApplicantToDelete } from './DeleteApplicantDialog';
 import { ApplicantModal } from './ApplicantModal';
 import { ApprovalSuccess, ApprovePayment, type PaymentDecision } from './ApprovePayment';
 import { adminDate } from './format';
@@ -67,13 +69,13 @@ function ApplicantTile({ row, open, onUpdate }: { row: Row; open: () => void; on
   </Card>;
 }
 
-function ApplicantsTable({ data, status, onOpen, onAction }: {
-  data: ApplicantList; status: ApplicantQuery['status']; onOpen: (id: string) => void; onAction: (row: Row, action: RowAction) => void;
+function ApplicantsTable({ data, status, isSuper, onOpen, onAction, onDelete }: {
+  data: ApplicantList; status: ApplicantQuery['status']; isSuper: boolean;
+  onOpen: (id: string) => void; onAction: (row: Row, action: RowAction) => void; onDelete: (applicant: ApplicantToDelete) => void;
 }) {
   const columns = ['#', 'Name', 'CNIC', 'Posts', 'Test centre', 'Province', 'Voucher no.', 'Amount', 'Status', 'Submitted'];
   if (status === 'rejected') columns.push('Reason for rejection');
-  const showActions = status === 'unverified' || status === 'rejected';
-  if (showActions) columns.push('Actions');
+  columns.push('Actions');
   return <div className="admin-table"><table className="acad">
     <thead><tr>{columns.map((column) => <th key={column} scope="col">{column}</th>)}</tr></thead>
     <tbody>{data.rows.map((row, index) => <tr key={row.userId} tabIndex={0}
@@ -91,25 +93,32 @@ function ApplicantsTable({ data, status, onOpen, onAction }: {
           <p>{row.rejectionReason}</p>
         </details>}
       </td>}
-      {showActions && <td>{row.voucherId && row.voucherStatus === 'unverified' && <div className="admin-controls receipt-row-actions">
+      <td>{status === 'unverified' && row.voucherId && row.voucherStatus === 'unverified' && <div className="admin-controls receipt-row-actions">
         <button type="button" className="btn btn-outline" onClick={(event) => { event.stopPropagation(); onAction(row, 'receipt'); }}>View receipt</button>
         <button type="button" className="btn btn-approve" onClick={(event) => { event.stopPropagation(); onAction(row, 'approve'); }}>Approve</button>
         <button type="button" className="btn btn-reject" onClick={(event) => { event.stopPropagation(); onAction(row, 'reject'); }}>Reject</button>
       </div>}
-        {row.voucherId && row.voucherStatus === 'rejected' && <button type="button" className="btn btn-approve"
+        {status === 'rejected' && row.voucherId && row.voucherStatus === 'rejected' && <button type="button" className="btn btn-approve"
           onClick={(event) => { event.stopPropagation(); onAction(row, 'verify-rejected'); }}>Mark as verified</button>}
-      </td>}
+        {(isSuper || !hasPaymentRecord(row.voucherStatus)) && <button type="button" className="req border-0 bg-transparent underline"
+          aria-label={'Delete ' + row.fullName} onClick={(event) => {
+            event.stopPropagation();
+            onDelete({ id: row.userId, name: row.fullName, cnic: row.cnic, status: row.voucherStatus,
+              voucherNo: row.voucherNo, amount: row.amount });
+          }}><span aria-hidden="true">🗑 </span>Delete</button>}
+      </td>
     </tr>)}</tbody>
   </table></div>;
 }
 
-export function ApplicantsPage({ data, query, id, invalidFilter }: {
-  data: ApplicantList; query: ApplicantQuery; id: string | null; invalidFilter: boolean;
+export function ApplicantsPage({ data, query, id, invalidFilter, isSuper }: {
+  data: ApplicantList; query: ApplicantQuery; id: string | null; invalidFilter: boolean; isSuper: boolean;
 }) {
   const router = useRouter();
   const params = useSearchParams();
   const [rowAction, setRowAction] = useState<{ row: Row; action: RowAction }>();
   const [result, setResult] = useState('');
+  const [deleting, setDeleting] = useState<ApplicantToDelete>();
   function navigate(changes: Filters, replace = false) {
     const next = new URLSearchParams(params.toString());
     for (const [key, value] of Object.entries(changes)) {
@@ -163,7 +172,7 @@ export function ApplicantsPage({ data, query, id, invalidFilter }: {
         </div>
       </div>
       {result && <Result tone="ok">{result}</Result>}
-      {query.view === 'table' && <ApplicantsTable data={data} status={query.status} onOpen={open}
+      {query.view === 'table' && <ApplicantsTable data={data} status={query.status} isSuper={isSuper} onOpen={open} onDelete={setDeleting}
         onAction={(row, action) => { setResult(''); setRowAction({ row, action }); }} />}
       {!data.rows.length && <p>No applicants found.</p>}
     </Card>
@@ -184,6 +193,13 @@ export function ApplicantsPage({ data, query, id, invalidFilter }: {
             setResult(rowAction.action === 'reject' ? 'Receipt rejected.' : 'Payment verified.');
             refresh();
           }} />)}
-    {id && <ApplicantModal key={id} id={id} onClose={() => navigate({ id: null }, true)} onUpdate={refresh} />}
+    {id && <ApplicantModal key={id} id={id} isSuper={isSuper} onDelete={setDeleting}
+      onClose={() => navigate({ id: null }, true)} onUpdate={refresh} />}
+    {deleting && <DeleteApplicantDialog applicant={deleting} close={() => setDeleting(undefined)} onDeleted={(filesPending) => {
+      setDeleting(undefined);
+      setResult('Applicant deleted.' + (filesPending ? ' ' + filesPending + ' files are queued for removal.' : ''));
+      if (id === deleting.id) navigate({ id: null }, true);
+      else refresh();
+    }} />}
   </>;
 }
