@@ -27,7 +27,7 @@ export const users = pgTable('users', {
 }, (row) => [
   index('users_created_at_idx').on(row.createdAt),
   index('users_registration_page_idx').on(row.createdAt.desc(), row.id),
-  check('users_cnic_format', sql`${row.cnic} ~ '^[1-7][0-9]{12}$'`),
+  check('users_cnic_format', sql`${row.cnic} ~ '^[1-9][0-9]{12}$'`),
   check('users_email_normalized', sql`${row.email} = lower(btrim(${row.email})) AND ${row.email} <> ''`),
 ]);
 

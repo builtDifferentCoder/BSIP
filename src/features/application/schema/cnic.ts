@@ -7,7 +7,8 @@ export function compactCnic(value: string) {
 }
 
 export const cnicSchema = z.string({ error: message }).transform(compactCnic)
-  .pipe(z.string().regex(/^[1-7]\d{12}$/, message));
+  .pipe(z.string().regex(/^\d{13}$/, message))
+  .pipe(z.string().refine((value) => !value.startsWith('0'), 'A CNIC number cannot start with 0.'));
 
 export function formatCnic(value: string | null | undefined) {
   if (!value) return '';
