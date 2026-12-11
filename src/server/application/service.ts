@@ -56,12 +56,14 @@ function omitKeys(values: Record<string, unknown>, keys: readonly string[]) {
   return Object.fromEntries(Object.entries(values).filter(([key]) => !keys.includes(key)));
 }
 
-function editableLegacyInput(values: Record<string, unknown>) {
+function editableLegacyInput(values: Record<string, unknown>, savedAcademicCount: number) {
   const result = omitKeys(values, ['declarationAccepted', 'driving', 'relevantQualification', 'relevantQualificationOther', 'technical']);
   if (Object.hasOwn(result, 'personal') && result.personal && typeof result.personal === 'object' && !Array.isArray(result.personal)) {
     result.personal = omitKeys(records(result.personal), ['fullName', 'fatherName', 'dateOfBirth', 'cnic', 'gender', 'photo', 'domicile']);
   }
-  if (Array.isArray(result.academics) && result.academics.length) result.academics = [{}, ...result.academics.slice(1)];
+  if (Array.isArray(result.academics)) {
+    result.academics = [...Array.from({ length: savedAcademicCount }, () => ({})), ...result.academics.slice(savedAcademicCount)];
+  }
   return result;
 }
 
@@ -412,12 +414,28 @@ export function createApplicationService(
           });
         }
         const merged = withAccount(mergedPatch, account);
-        const parsed = draftSchema(config, savedTestCentre(row.data), {
-          allowMissingStreams: legacy, allowRetiredFields: legacy,
-        }).safeParse(legacy ? editableLegacyInput(merged) : merged);
         const locked = diffLockedPaths(comparableLocks(previous), comparableLocks(merged));
         if (locked.length) throw lockError(locked);
+        const savedAcademics = (previous as DraftValues).academics ?? [];
+        const parsed = draftSchema(config, savedTestCentre(row.data), {
+          allowMissingStreams: legacy, allowRetiredFields: legacy,
+        }).safeParse(legacy ? editableLegacyInput(merged, savedAcademics.length) : merged);
         if (!parsed.success) throw invalidFields(parsed.error.issues);
+
+        const appended = parsed.data.academics?.slice(savedAcademics.length) ?? [];
+        const issues: z.ZodIssue[] = [];
+        appended.forEach((academic, offset) => {
+          const index = savedAcademics.length + offset;
+          const requireField = (valid: boolean, field: string, message: string) => {
+            if (!valid) issues.push({ code: 'custom', path: ['academics', index, field], message });
+          };
+          requireField(!!academic.level, 'level', 'Select a qualification.');
+          requireField(!!academic.institute, 'institute', 'Enter the institute or board.');
+          requireField(academic.obtained !== undefined, 'obtained', 'Enter obtained marks / CGPA.');
+          requireField(academic.total !== undefined, 'total', 'Enter total marks / CGPA.');
+          if (academic.level === 'Other') requireField(!!academic.levelOther, 'levelOther', 'Specify the qualification level.');
+        });
+        if (issues.length) throw invalidFields(issues);
         if (Object.hasOwn(patch, 'testCenter') && !parsed.data.testCenter) {
           throw invalidFields([{ code: 'custom', path: ['testCenter'], message: 'Select a preferred test centre.' }]);
         }
@@ -425,6 +443,11 @@ export function createApplicationService(
           ...restoreEditable(previous as DraftValues, editableValues(normalizeForPosts(parsed.data))),
           testCenter: parsed.data.testCenter,
         } : parse(merged, true, row);
+        if (parsed.data.academics) {
+          // Validation and normalization must not rewrite historical locked rows.
+          values.academics = [...savedAcademics, ...appended.map(({ levelOther, ...academic }) =>
+            academic.level === 'Other' ? { ...academic, levelOther } : academic)];
+        }
         const files = await replaceFiles(tx, userId, row, values);
         const current = withDocuments(files.data, files.canonical);
         const changedPaths = diffValuePaths(previous, current);

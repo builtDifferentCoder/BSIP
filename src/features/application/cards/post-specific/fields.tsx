@@ -6,7 +6,7 @@ import { valueAtPath } from '../../locked-fields';
 import type { DraftValues } from '../../schema/draft';
 
 type Path = FieldPath<DraftValues>;
-type Field = { app: ApplicationUI; path: Path; label: string; required?: boolean; bare?: boolean; beforeChange?: () => void };
+type Field = { app: ApplicationUI; path: Path; label: string; required?: boolean; bare?: boolean; disabled?: boolean; beforeChange?: () => void };
 type Choice = { value: string | number; label: string };
 
 export function setPostField<P extends Path>(app: ApplicationUI, path: P, value: FieldPathValue<DraftValues, P>) {
@@ -25,21 +25,21 @@ export function usePostRows(app: ApplicationUI, path: FieldArrayPath<DraftValues
   const { append, remove } = useFieldArray({ control: app.form.control, name: path });
   const current = valueAtPath(app.values, path);
   const length = Array.isArray(current) ? current.length : 0;
-  // Rows only append. Keep the same key when a displayed starter row first receives data.
+  // Keep the same key when a displayed starter row first receives data.
   const rows = Array.from({ length: Math.max(minimum, length) }, (_, index) => index);
   const add = () => {
     const existing = app.form.getValues(path)?.length ?? 0;
     append(Array.from({ length: Math.max(1, minimum + 1 - existing) }, () => ({})), { shouldFocus: false });
     app.invalidate();
   };
-  return { rows, add, remove: (index: number) => {
-    if (index < minimum || app.busy || !app.ready) return;
+  return { rows, add, remove: (index: number, removeFrom = minimum) => {
+    if (index < removeFrom || app.busy || !app.ready) return;
     remove(index);
     app.invalidate();
   }, disabled: rows.length >= maximum || app.busy || !app.ready };
 }
 
-export function PostInput({ app, path, label, required, bare, beforeChange, afterChange, ...props }: Field &
+export function PostInput({ app, path, label, required, bare, disabled: disabledByRow, beforeChange, afterChange, ...props }: Field &
   Pick<InputHTMLAttributes<HTMLInputElement>, 'type' | 'placeholder' | 'maxLength' | 'inputMode' | 'min' | 'max' | 'step' | 'className' | 'style' | 'aria-describedby'> &
   { afterChange?: () => void }) {
   const { locked, message, disabled } = useField({ app, path });
@@ -48,7 +48,7 @@ export function PostInput({ app, path, label, required, bare, beforeChange, afte
     {!bare && <label htmlFor={path}>{label}{required && <Required />}</label>}
     <input {...props} id={path} aria-label={bare ? label : undefined} aria-required={required} aria-invalid={!!message}
       aria-describedby={[props['aria-describedby'], message && path + '-error'].filter(Boolean).join(' ') || undefined}
-      disabled={disabled} value={typeof value === 'string' || typeof value === 'number' ? value : ''}
+      disabled={disabled || disabledByRow} value={typeof value === 'string' || typeof value === 'number' ? value : ''}
       onChange={(event) => {
         beforeChange?.();
         const { value: text, valueAsNumber, type } = event.currentTarget;
@@ -61,7 +61,7 @@ export function PostInput({ app, path, label, required, bare, beforeChange, afte
   return bare ? control : <div>{control}</div>;
 }
 
-export function PostSelect({ app, path, label, required, bare, choices, beforeChange, className, blank = '— Select —' }: Field & {
+export function PostSelect({ app, path, label, required, bare, disabled: disabledByRow, choices, beforeChange, className, blank = '— Select —' }: Field & {
   choices: readonly (string | Choice)[]; className?: string; blank?: string | false;
 }) {
   const { locked, message, disabled } = useField({ app, path });
@@ -69,7 +69,7 @@ export function PostSelect({ app, path, label, required, bare, choices, beforeCh
   const control = <>
     {!bare && <label htmlFor={path}>{label}{required && <Required />}</label>}
     <select id={path} aria-label={bare ? label : undefined} aria-required={required} aria-invalid={!!message}
-      aria-describedby={message ? path + '-error' : undefined} disabled={disabled} className={className}
+      aria-describedby={message ? path + '-error' : undefined} disabled={disabled || disabledByRow} className={className}
       value={typeof current === 'string' || typeof current === 'number' ? current : (blank === false ? 0 : '')}
       onChange={(event) => {
         beforeChange?.();
