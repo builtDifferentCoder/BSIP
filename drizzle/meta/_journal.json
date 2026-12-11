@@ -120,6 +120,13 @@
       "when": 1796919515492,
       "tag": "0016_voucher_rejection_reason",
       "breakpoints": true
+    },
+    {
+      "idx": 17,
+      "version": "7",
+      "when": 1796994648670,
+      "tag": "0017_allow_cnic_first_digit_8_and_9",
+      "breakpoints": true
     }
   ]
 }

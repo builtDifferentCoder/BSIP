@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { termsFor } from '../data/terms';
 import { postFor, postKeys } from '../data/posts';
-import { loginSchema, signupSchema } from '../schema/auth';
+import { loginSchema, signupSchema, verifyIdentitySchema } from '../schema/auth';
 import { draftSchema } from '../schema/draft';
 import { recoverApplicationDraft } from '../schema/draft-recovery';
 import { deriveApplicationTotals, normalizeForPosts } from '../schema/normalize';
@@ -148,14 +148,16 @@ describe('normalization', () => {
 describe('authentication and receipt payloads', () => {
   it('normalizes identity while matching the original password exactly', () => {
     const payload = {
-      cnic: '35202-1234567-1', mobile: '03001234567', email: ' Candidate@EXAMPLE.invalid ', fullName: ' Candidate Name ',
+      cnic: '82303-8146000-1', mobile: '03001234567', email: ' Candidate@EXAMPLE.invalid ', fullName: ' Candidate Name ',
       password: 'Passphrase 123 ', confirmPassword: 'Passphrase 123 ',
     };
     expect(signupSchema.parse(payload)).toMatchObject({
-      fullName: 'Candidate Name', cnic: '3520212345671', mobile: '03001234567', email: 'candidate@example.invalid', password: payload.password,
+      fullName: 'Candidate Name', cnic: '8230381460001', mobile: '03001234567', email: 'candidate@example.invalid', password: payload.password,
     });
     expect(signupSchema.safeParse({ ...payload, role: 'admin' }).success).toBe(false);
     expect(signupSchema.safeParse({ ...payload, confirmPassword: payload.password.trim() }).success).toBe(false);
+    expect(loginSchema.parse({ cnic: payload.cnic, password: payload.password }).cnic).toBe('8230381460001');
+    expect(verifyIdentitySchema.parse({ cnic: payload.cnic, mobile: payload.mobile }).cnic).toBe('8230381460001');
     expect(loginSchema.safeParse({ cnic: payload.cnic, password: '' }).success).toBe(false);
     expect(loginSchema.safeParse({ cnic: payload.cnic, password: 'é'.repeat(37) }).success).toBe(false);
   });
