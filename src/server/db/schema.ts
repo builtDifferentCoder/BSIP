@@ -149,6 +149,18 @@ export const pendingAssetDeletions = pgTable('pending_asset_deletions', {
   uniqueIndex('pending_asset_deletions_asset_unique').on(row.userId, row.storageKey).where(sql`NOT ${row.storageLegacy}`),
 ]);
 
+export const pendingStorageDeletions = pgTable('pending_storage_deletions', {
+  id: uuid('id').defaultRandom().primaryKey(),
+  storageKey: text('storage_key').notNull(),
+  provider: text('provider').$type<'r2' | 'cloudinary'>().notNull(),
+  createdAt: createdAt(),
+  attempts: integer('attempts').notNull().default(0),
+  lastError: text('last_error'),
+}, (row) => [
+  check('pending_storage_deletions_provider', sql`${row.provider} IN ('r2', 'cloudinary')`),
+  index('pending_storage_deletions_retry_idx').on(row.attempts, row.createdAt, row.id),
+]);
+
 export type BankSnapshot = {
   feeCategories?: string[];
   bankName: string;

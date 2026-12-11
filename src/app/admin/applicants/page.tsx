@@ -11,12 +11,13 @@ export default async function AdminApplicants({ searchParams }: {
 }) {
   const params = await searchParams;
   const ordered = Object.fromEntries(Object.entries(params).filter((entry): entry is [string, string] => typeof entry[1] === 'string'));
-  if (!await getAdminSession()) redirect(adminLoginPath('/admin/applicants?' + new URLSearchParams(ordered)));
+  const admin = await getAdminSession();
+  if (!admin) redirect(adminLoginPath('/admin/applicants?' + new URLSearchParams(ordered)));
   const parsed = applicantQuery.safeParse(ordered);
   const query = parsed.success ? parsed.data : applicantQuery.parse({});
   const { db } = await import('@/server/db/client');
   const initial = await listApplicants(db, query);
   const data = query.page > initial.pages ? await listApplicants(db, { ...query, page: initial.pages }) : initial;
-  return <ApplicantsPage data={data} query={{ ...query, page: data.page }}
+  return <ApplicantsPage isSuper={admin.isSuper} data={data} query={{ ...query, page: data.page }}
     id={z.uuid().safeParse(ordered.id).data ?? null} invalidFilter={!parsed.success} />;
 }
