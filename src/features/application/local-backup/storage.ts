@@ -9,6 +9,7 @@ export type Backup = {
   updatedAt: number;
   serverVersion: number | null;
   submitted: boolean;
+  savedAcademicCount?: number;
 };
 
 export function readApplicationPreference(userId: string, key: 'step' | 'sync') {

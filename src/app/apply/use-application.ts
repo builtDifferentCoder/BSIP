@@ -138,6 +138,8 @@ export function useApplication(userId: string, config: ApplicationConfig, email:
   const serverLoaded = useRef(false);
   const activeVersion = useRef<number | null>(null);
   const submittedRef = useRef(false);
+  const [savedAcademicCount, setSavedAcademicCount] = useState(0);
+  const savedAcademicCountRef = useRef(0);
   const loaded = useRef(false);
   const stopped = useRef(false);
   const operation = useRef(false);
@@ -154,12 +156,12 @@ export function useApplication(userId: string, config: ApplicationConfig, email:
 
   const currentSnapshot = useCallback(() => {
     const value = getValues();
-    return submittedRef.current ? editableValues(value) : value;
+    return submittedRef.current ? editableValues(value, savedAcademicCountRef.current) : value;
   }, [getValues]);
 
   const preciseDirty = useCallback(() => {
     const saved = withAccountContact(server.current.application?.data ?? {}, contact);
-    const baseline = submittedRef.current ? editableValues(saved) : saved;
+    const baseline = submittedRef.current ? editableValues(saved, savedAcademicCountRef.current) : saved;
     return snapshotKey(currentSnapshot()) !== snapshotKey(baseline) ||
       Object.values(fileState.current).some((files) => files.length) || prepareTasks.current.size > 0;
   }, [contact, currentSnapshot]);
@@ -178,7 +180,7 @@ export function useApplication(userId: string, config: ApplicationConfig, email:
       if (!force && lastBackup.current === encoded) return;
       const updatedAt = Date.now();
       writeBackup({ userId, values: snapshot, updatedAt, serverVersion: activeVersion.current,
-        submitted: submittedRef.current });
+        submitted: submittedRef.current, savedAcademicCount: savedAcademicCountRef.current });
       lastBackup.current = encoded;
       lastWrittenAt.current = updatedAt;
     } catch {
@@ -201,6 +203,9 @@ export function useApplication(userId: string, config: ApplicationConfig, email:
     serverLoaded.current = true;
     activeVersion.current = next.application?.version ?? null;
     submittedRef.current = next.application?.status === 'submitted';
+    const count = submittedRef.current ? next.application?.data.academics?.length ?? 0 : 0;
+    savedAcademicCountRef.current = count;
+    setSavedAcademicCount(count);
     setView(next);
     const data = next.application?.data ?? {};
     reset(withAccountContact(data, contact));
@@ -233,11 +238,14 @@ export function useApplication(userId: string, config: ApplicationConfig, email:
         activeVersion.current = backup.serverVersion;
         if (backup.submitted && remote.status === 'rejected') {
           submittedRef.current = true;
+          const count = backup.savedAcademicCount ?? backup.values.academics?.length ?? 0;
+          savedAcademicCountRef.current = count;
+          setSavedAcademicCount(count);
           setView({ application: { data: {}, status: 'submitted', version: backup.serverVersion ?? 0, lastSavedAt: null } });
         }
         if (submittedRef.current) {
           reset(withAccountContact(restoreEditable(saved?.data ?? {}, { ...recoverApplicationDraft(backup.values),
-            testCenter: testCentreEditable ? backup.values.testCenter : undefined }), contact));
+            testCenter: testCentreEditable ? backup.values.testCenter : undefined }, saved ? backup.savedAcademicCount : undefined), contact));
         } else {
           reset(withAccountContact(recoverApplicationDraft(backup.values), contact));
         }
@@ -505,9 +513,15 @@ export function useApplication(userId: string, config: ApplicationConfig, email:
     if (!inDialog) clearErrors();
     try {
       let input = withAccountContact(getValues(), contact);
-      if (submitted && !serverLoaded.current) {
+      let academicCount = savedAcademicCountRef.current;
+      const latest = conflict?.application;
+      if (submitted && latest && latest.version === version) {
+        input = restoreEditable(latest.data, editableValues(input, academicCount), academicCount);
+        academicCount = latest.data.academics?.length ?? 0;
+      } else if (submitted && !serverLoaded.current) {
         const remote = await requestJson<ApplicationView>('/api/application', 'GET', undefined, controller.signal);
-        input = restoreEditable(remote.application?.data ?? {}, editableValues(input));
+        input = restoreEditable(remote.application?.data ?? {}, editableValues(input, academicCount), academicCount);
+        academicCount = remote.application?.data.academics?.length ?? 0;
       }
       const active = (path: UploadPath) => isCurrentApplicationFile(path) && (!submitted || !isLockedPath(path));
       await Promise.all([...prepareTasks.current].filter(([path]) => active(path)).map(([, task]) => task));
@@ -523,8 +537,7 @@ export function useApplication(userId: string, config: ApplicationConfig, email:
       }));
       const current = withoutInactivePostFields(withUploads(input, uploads.current), true);
       const schema = mode === 'submit' ? submit : submitted ? draftSchema(config, savedCentre, { allowMissingStreams: true, allowRetiredFields: !input.technical?.qualifications }) : draft;
-      const candidate = submitted ? { ...editableValues(current), posts: current.posts, postLicenceStreams: current.postLicenceStreams,
-        academics: current.academics?.length ? [{}, ...current.academics.slice(1)] : undefined } : current;
+      const candidate = submitted ? { ...editableValues(current, academicCount), posts: current.posts, postLicenceStreams: current.postLicenceStreams } : current;
       const parsed = schema.safeParse(candidate);
       if (!parsed.success) {
         applyErrors(parsed.error.issues.map(({ path, message }) => ({ path: path.join('.'), message })), !inDialog);
@@ -703,7 +716,7 @@ export function useApplication(userId: string, config: ApplicationConfig, email:
     }).format(new Date(savedTime)).toUpperCase() : 'Not saved yet — your changes are kept on this device';
 
   return {
-    form, values, ready, busy, submitted, submittedFee, submittedFeeRate, testCentreEditable, expired, restored, error, conflict, eligibility, pending, statuses, dialog,
+    form, values, ready, busy, submitted, submittedFee, submittedFeeRate, savedAcademicCount, testCentreEditable, expired, restored, error, conflict, eligibility, pending, statuses, dialog,
     dialogError, dialogBusy, status, invalidate, pick, removeFile, changePosts, changeStreams, check, closeDialog, logOutFromDialog,
     save: (version?: number | null) => void persist('save', version).catch((cause: Error) => setMessage(cause.message)),
     submit: () => void persist('submit').catch((cause: Error) => setMessage(cause.message)),

@@ -1,6 +1,6 @@
 import type { DraftValues } from '../schema/draft';
 
-export function editableValues(values: DraftValues): DraftValues {
+export function editableValues(values: DraftValues, savedAcademicCount = 0): DraftValues {
   const personal = values.personal;
   return {
     ...(personal && { personal: {
@@ -8,7 +8,9 @@ export function editableValues(values: DraftValues): DraftValues {
     } }),
     documents: values.documents,
     testCenter: values.testCenter,
-    academics: values.academics?.length ? [{}, ...values.academics.slice(1)] : undefined,
+    academics: values.academics && [
+      ...Array.from({ length: savedAcademicCount }, () => ({})), ...values.academics.slice(savedAcademicCount),
+    ],
     techExperience: values.techExperience,
     atc: values.atc,
     investigationExperience: values.investigationExperience,
@@ -19,7 +21,7 @@ export function editableValues(values: DraftValues): DraftValues {
   };
 }
 
-export function restoreEditable(saved: DraftValues, backup: DraftValues): DraftValues {
+export function restoreEditable(saved: DraftValues, backup: DraftValues, backupAcademicCount = saved.academics?.length ?? 0): DraftValues {
   function defined<T extends object>(value: T | undefined) {
     return Object.fromEntries(Object.entries(value ?? {}).filter(([, entry]) => entry !== undefined)) as Partial<T>;
   }
@@ -28,13 +30,11 @@ export function restoreEditable(saved: DraftValues, backup: DraftValues): DraftV
     ...saved, ...defined(backup),
     personal: { ...saved.personal, ...defined(backup.personal) },
     technical: saved.technical,
-    ...(backup.academics && { academics: [saved.academics?.[0] ?? {}, ...backup.academics.slice(1)] }),
+    ...(backup.academics && { academics: [...(saved.academics ?? []), ...backup.academics.slice(backupAcademicCount)] }),
   };
 }
 
 export function submittedPatch(values: DraftValues) {
   const patch = editableValues(values);
-  // The API replaces arrays as a whole. Send the unchanged locked first row with editable rows.
-  if (values.academics?.length) patch.academics = values.academics;
   return { ...patch, documents: values.documents && { bundle: values.documents.bundle ?? null } };
 }

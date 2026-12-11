@@ -29,17 +29,24 @@ it('preserves visible file indexes for client errors while dropping inactive off
   expect(withoutInactivePostFields(values).office).toEqual([values.office[1]]);
 });
 
-it('backs up only editable Card 3 fields and preserves the first academic row in updates', () => {
+it('backs up only editable Card 3 fields and preserves all saved academic rows in updates', () => {
   const saved = applicationFixture('tech-driver');
+  saved.academics!.push({ level: 'Matric', institute: 'Saved board', obtained: 800, total: 1100 });
   const updated = structuredClone(saved);
   updated.academics!.push({ level: 'Matric', obtained: 900, total: 1100 });
   updated.technical!.trainingInstitute = 'Updated training institute';
-  const backup = editableValues(updated);
-  expect(backup.academics?.[0]).toEqual({});
+  const backup = editableValues(updated, saved.academics!.length);
+  expect(backup.academics?.slice(0, 2)).toEqual([{}, {}]);
   expect(backup).not.toHaveProperty('technical');
   expect(backup).not.toHaveProperty('driving');
+  // Older backups could contain edits to saved rows. Always restore the server prefix.
+  backup.academics![1] = { level: 'Matric', institute: 'Stale local edit' };
   const restored = restoreEditable(saved, backup);
   expect(restored.academics).toEqual(updated.academics);
   expect(restored.technical).toEqual(saved.technical);
   expect(submittedPatch(restored).academics).toEqual(updated.academics);
+  const concurrentlySaved = { ...saved, academics: [...saved.academics!, { level: 'Intermediate' as const }] };
+  expect(restoreEditable(concurrentlySaved, backup, saved.academics!.length).academics).toEqual([
+    ...concurrentlySaved.academics, updated.academics!.at(-1),
+  ]);
 });

@@ -5,7 +5,7 @@ export const lockedFieldPaths = [
   'personal.fullName', 'personal.photo', 'personal.fatherName', 'personal.dateOfBirth',
   'personal.cnic', 'personal.gender',
   'personal.domicile', 'personal.religion', 'personal.disability', 'personal.quota',
-  'posts', 'postLicenceStreams', 'feePerPost', 'feeTotal', 'relevantQualification', 'relevantQualificationOther', 'academics.0',
+  'posts', 'postLicenceStreams', 'feePerPost', 'feeTotal', 'relevantQualification', 'relevantQualificationOther',
   'technical.qualifications', 'technical.qualification', 'technical.speciality', 'technical.trainingInstitute',
   'technical.licences', 'technical.none', 'technical.pcaa.holder', 'technical.pcaa.number', 'technical.pcaa.valid',
   'driving.licenceType',
@@ -62,6 +62,12 @@ function compare(before: unknown, after: unknown, path: string, changed: string[
 export function diffLockedPaths(before: unknown, after: unknown): string[] {
   const changed: string[] = [];
   for (const path of lockedFieldPaths) compare(valueAtPath(before, path), valueAtPath(after, path), path, changed);
+  const savedAcademics = valueAtPath(before, 'academics');
+  const nextAcademics = valueAtPath(after, 'academics');
+  if (Array.isArray(savedAcademics)) {
+    savedAcademics.forEach((row, index) => compare(row,
+      Array.isArray(nextAcademics) ? nextAcademics[index] : undefined, `academics.${index}`, changed));
+  }
   return changed;
 }
 
