@@ -1,7 +1,7 @@
 'use client';
 
 import { useRouter, useSearchParams } from 'next/navigation';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Card, Result } from '@/components/ui';
 import { formatMoney } from '@/config/site';
 import { postFor, postKeys } from '@/features/application/data/posts';
@@ -25,13 +25,18 @@ const statuses = ['all', ...applicantStatuses] as const;
 
 function SearchBox({ initial, onSearch }: { initial: string; onSearch: (value: string) => void }) {
   const [value, setValue] = useState(initial);
+  const input = useRef<HTMLInputElement>(null);
+  // Follow URL changes (tabs, back/forward) without disturbing someone who is still typing.
   useEffect(() => {
-    if (value === initial) return;
+    if (document.activeElement !== input.current) setValue(initial);
+  }, [initial]);
+  useEffect(() => {
+    if (value.trim() === initial) return;
     const timer = window.setTimeout(() => onSearch(value.trim()), 300);
     return () => window.clearTimeout(timer);
   }, [value, initial, onSearch]);
   return <div><label htmlFor="applicant-search">Search</label>
-    <input id="applicant-search" type="search" maxLength={200} value={value} onChange={(event) => setValue(event.target.value)} />
+    <input ref={input} id="applicant-search" type="search" maxLength={200} value={value} onChange={(event) => setValue(event.target.value)} />
   </div>;
 }
 
@@ -100,7 +105,7 @@ function ApplicantsTable({ data, status, isSuper, onOpen, onAction, onDelete }: 
       </div>}
         {status === 'rejected' && row.voucherId && row.voucherStatus === 'rejected' && <button type="button" className="btn btn-approve"
           onClick={(event) => { event.stopPropagation(); onAction(row, 'verify-rejected'); }}>Mark as verified</button>}
-        {(isSuper || !hasPaymentRecord(row.voucherStatus)) && <button type="button" className="req border-0 bg-transparent underline"
+        {status === 'all' && (isSuper || !hasPaymentRecord(row.voucherStatus)) && <button type="button" className="req border-0 bg-transparent underline"
           aria-label={'Delete ' + row.fullName} onClick={(event) => {
             event.stopPropagation();
             onDelete({ id: row.userId, name: row.fullName, cnic: row.cnic, status: row.voucherStatus,
@@ -150,7 +155,7 @@ export function ApplicantsPage({ data, query, id, invalidFilter, isSuper }: {
           onClick={() => choose('view', view)}>{view === 'tiles' ? 'Tiles' : 'Table'}</button>)}
       </div>}
       <div className="applicant-filters">
-        <SearchBox key={query.q ?? ''} initial={query.q ?? ''} onSearch={(q) => navigate({ q, page: null, id: null }, true)} />
+        <SearchBox initial={query.q ?? ''} onSearch={(q) => navigate({ q, page: null, id: null }, true)} />
         <div><label htmlFor="applicant-post">Post</label>
           <select id="applicant-post" value={query.post ?? ''} onChange={(event) => choose('post', event.target.value)}>
             <option value="">All posts</option>
@@ -193,7 +198,7 @@ export function ApplicantsPage({ data, query, id, invalidFilter, isSuper }: {
             setResult(rowAction.action === 'reject' ? 'Receipt rejected.' : 'Payment verified.');
             refresh();
           }} />)}
-    {id && <ApplicantModal key={id} id={id} isSuper={isSuper} onDelete={setDeleting}
+    {id && <ApplicantModal key={id} id={id} isSuper={isSuper} onDelete={query.status === 'all' ? setDeleting : undefined}
       onClose={() => navigate({ id: null }, true)} onUpdate={refresh} />}
     {deleting && <DeleteApplicantDialog applicant={deleting} close={() => setDeleting(undefined)} onDeleted={(filesPending) => {
       setDeleting(undefined);
