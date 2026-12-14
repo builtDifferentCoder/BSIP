@@ -173,7 +173,7 @@ function DocumentGrid({ files }: { files: ApplicantDetail['documents'] }) {
 }
 
 export function ApplicantModal({ id, isSuper, onClose, onUpdate, onDelete }: {
-  id: string; isSuper: boolean; onClose: () => void; onUpdate: () => void; onDelete: (applicant: ApplicantToDelete) => void;
+  id: string; isSuper: boolean; onClose: () => void; onUpdate: () => void; onDelete?: (applicant: ApplicantToDelete) => void;
 }) {
   const title = useId();
   const [detail, setDetail] = useState<ApplicantDetail | null>(null);
@@ -242,7 +242,7 @@ export function ApplicantModal({ id, isSuper, onClose, onUpdate, onDelete }: {
           </table></div>
         </section>)}
       </Card>
-      {status && (isSuper || !hasPaymentRecord(status)) && <button type="button" className="btn btn-reject"
+      {onDelete && status && (isSuper || !hasPaymentRecord(status)) && <button type="button" className="btn btn-reject"
         onClick={() => onDelete({ id, name: detail.displayName, cnic: detail.cnic, status,
           voucherNo: payment?.view.voucherNo ?? null, amount: payment?.amount ?? null })}>Delete applicant</button>}
       {decision && payment && <ApprovePayment name={detail.displayName} payment={payment} decision={decision} close={() => setDecision(undefined)}

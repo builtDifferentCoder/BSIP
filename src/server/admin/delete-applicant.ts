@@ -8,6 +8,7 @@ import { valueAtPath } from '@/features/application/locked-fields';
 import { auditLog } from '../admin-auth/audit';
 import { RouteError } from '../auth/errors';
 import type { Database } from '../db/connection';
+import { databaseErrorSummary } from '../db/errors';
 import {
   admins, applications, applicationDocuments, applicationEdits, loginAttempts,
   passwordResetAttempts, passwordResetTokens, pendingAssetDeletions, pendingStorageDeletions, users, vouchers,
@@ -89,6 +90,7 @@ export async function deleteApplicant(db: Database, id: string, adminId: string,
     return pending;
   }).catch((error: unknown) => {
     if (error instanceof RouteError) throw error;
+    console.error('applicant.delete failed and was rolled back: ' + databaseErrorSummary(error));
     throw new RouteError(500, 'APPLICANT_DELETE_FAILED', 'Could not delete the applicant. Nothing was changed.');
   });
 
