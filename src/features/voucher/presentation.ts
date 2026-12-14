@@ -20,6 +20,15 @@ export const voucherCopy = {
   instructions: 'Payment instructions',
 } as const;
 
+/** Shown after the payment instructions on every voucher copy and above the receipt upload form. */
+export const voucherImportantNote = {
+  heading: 'IMPORTANT NOTE:',
+  points: [
+    'Any attempt to submit / upload a fake or already used deposit slip / online deposit proof against the testing fee voucher shall lead to criminal / legal proceedings.',
+    'All uploaded slips shall be verified from the bank before final approval of submitted applications.',
+  ],
+} as const;
+
 export function voucherPostColumns<T>(posts: readonly T[]) {
   if (posts.length <= 9) return [posts];
   const midpoint = Math.ceil(posts.length / 2);

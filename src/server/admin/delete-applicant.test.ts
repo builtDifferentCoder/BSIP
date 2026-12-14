@@ -23,7 +23,7 @@ vi.mock('../db/client', () => ({ get db() { return database; } }));
 vi.mock('../storage/r2', () => ({ deleteObject: removeObject }));
 
 const origin = new URL(publicEnv.NEXT_PUBLIC_APP_URL).origin;
-const body = { reason: '  Candidate requested removal.  ', confirmCnic: '82303-8146000-1' };
+const body = { reasonCode: 'OTHER', reasonText: '  Candidate requested removal.  ', confirmCnic: '82303-8146000-1' };
 
 function deletion(id: string, payload: object = body, requestOrigin = origin) {
   return remove(new Request(origin + '/api/admin/applicants/' + id, {
@@ -89,7 +89,11 @@ it('authorizes deletion, rolls back on failure, serializes competing requests an
     const wrong = await deletion(id, { ...body, confirmCnic: '92303-8146000-1' });
     expect(wrong.status).toBe(422);
     expect(await wrong.json()).toMatchObject({ error: { message: 'The CNIC you typed does not match this applicant.' } });
-    expect((await deletion(id, { ...body, reason: ' short ' })).status).toBe(422);
+    expect((await deletion(id, { ...body, reasonText: ' short ' })).status).toBe(422);
+    expect((await deletion(id, { reasonCode: 'OTHER', confirmCnic: body.confirmCnic })).status).toBe(422);
+    expect((await deletion(id, { ...body, reasonCode: 'FAKE_SLIP' })).status).toBe(422);
+    expect((await deletion(id, { ...body, reasonCode: 'DUPLICATE' })).status).toBe(422);
+    expect((await deletion(id, { reason: 'Candidate requested removal.', confirmCnic: body.confirmCnic })).status).toBe(422);
 
     const count = async (table: string) => (await pg.query<{ count: number }>(`SELECT count(*)::int AS count FROM ${table}`)).rows[0].count;
     const ownedTables = ['users', 'applications', 'vouchers', 'application_documents', 'application_edits',
@@ -123,7 +127,7 @@ it('authorizes deletion, rolls back on failure, serializes competing requests an
     expect((await me()).status).toBe(401);
     expect((await pg.query("SELECT action, target_id, meta FROM admin_audit_log")).rows).toEqual([{
       action: 'applicant.delete', target_id: id, meta: {
-        reason: 'Candidate requested removal.', name: 'Applicant Example', cnicLast4: '0001', voucherNo: 'DEL-0001',
+        reasonCode: 'OTHER', reason: 'Other: Candidate requested removal.', name: 'Applicant Example', cnicLast4: '0001', voucherNo: 'DEL-0001',
         voucherStatus: 'verified', amount: 1500, posts: ['driver'], submittedAt: expect.any(String),
       },
     }]);

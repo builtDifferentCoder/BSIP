@@ -5,7 +5,7 @@ import { postLabel } from '@/features/application/data/post-streams';
 import { postFor, type PostKey } from '@/features/application/data/posts';
 import { legacyFeeBreakdown } from '@/features/application/logic/derive';
 import { amountInWords } from '@/features/application/logic/amount-in-words';
-import { voucherStatuses } from '@/features/voucher/presentation';
+import { voucherImportantNote, voucherStatuses } from '@/features/voucher/presentation';
 import { isDemoBank, voucherSettings } from '../application/settings';
 import type { Voucher } from '../db/schema';
 
@@ -102,6 +102,7 @@ export function buildVoucherView(voucher: VoucherSnapshot, candidate: VoucherCan
       'Pay the exact total of ' + total + '. Write the Voucher ID in the deposit slip or payment remarks.',
       'Keep the receipt and upload it on ' + new URL(site.url).host + '. The fee is non-refundable.',
     ],
+    importantNote: voucherImportantNote,
     demoBank: isDemoBank(bank),
     generatedAt: formatPortalTimestamp(generatedAt),
   };

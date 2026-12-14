@@ -10,7 +10,7 @@ import { requirePageUser } from '@/server/auth/session';
 import { formatPortalDate } from '@/server/voucher/build';
 import { voucherService } from '@/server/voucher/service';
 import { ReceiptForm } from './receipt-form';
-import { VoucherDetails, VoucherPreview } from './voucher-preview';
+import { VoucherDetails, VoucherImportantNote, VoucherPreview } from './voucher-preview';
 
 export const metadata: Metadata = { title: 'Payment Voucher' };
 
@@ -35,7 +35,10 @@ export default async function VoucherPage() {
       <a href="/api/vouchers/me/pdf" className={buttonClass('gold')} download>Download Voucher (PDF)</a>
       <p className="muted"><Link href="/apply">View application</Link></p>
     </Card>
-    {view.status === 'pending' && <ReceiptForm userId={user.id} config={receiptConfig} />}
+    {view.status === 'pending' && <>
+      <VoucherImportantNote note={view.importantNote} />
+      <ReceiptForm userId={user.id} config={receiptConfig} />
+    </>}
     {receipt && <Card id="payment-receipt">
       <h2>Payment Receipt</h2>
       <VoucherDetails fields={[
