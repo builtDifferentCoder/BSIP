@@ -1,6 +1,7 @@
 import { voucherSettings } from '@/server/application/settings';
 import { afterEach, expect, it, vi } from 'vitest';
 import { postKeys } from '@/features/application/data/posts';
+import { voucherImportantNote } from '@/features/voucher/presentation';
 import { buildVoucherView } from '../build';
 import { renderVoucherPdf } from '../pdf';
 import { voucherCandidate, voucherFixture } from './fixtures';
@@ -22,6 +23,14 @@ it('formats the issued voucher using its fee, posts, bank snapshot and candidate
   expect(view.posts.map(({ key }) => key)).toEqual(voucher.posts);
   expect(view.posts[0]).toMatchObject({ label: 'Technical Assistant (Operation Room) (BPS-11) — B1, B2', fee: 'Rs. 1,500' });
   expect(view.demoBank).toBe(true);
+  expect(view.importantNote).toEqual({
+    heading: 'IMPORTANT NOTE:',
+    points: [
+      expect.stringContaining('fake or already used deposit slip'),
+      'All uploaded slips shall be verified from the bank before final approval of submitted applications.',
+    ],
+  });
+  expect(view.importantNote).toBe(voucherImportantNote);
 });
 
 it('renders an A4 PDF with a single page for the complete post catalogue', async () => {
@@ -33,6 +42,7 @@ it('renders an A4 PDF with a single page for the complete post catalogue', async
   expect(pdf.length).toBeGreaterThan(5000);
   expect(pdf.toString('latin1')).toContain('/Subtype /Image');
   expect(pdf.toString('latin1')).toMatch(/\/Type \/Pages\s*\/Count 1\b/);
+  expect(pdf.toString('latin1').match(/\/Type \/Page\b/g)).toHaveLength(1);
   const dimensions = /\/MediaBox \[0 0 ([\d.]+) ([\d.]+)\]/.exec(pdf.toString('latin1'));
   expect(Number(dimensions?.[1])).toBeCloseTo(595.28, 1);
   expect(Number(dimensions?.[2])).toBeCloseTo(841.89, 1);

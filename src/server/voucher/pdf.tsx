@@ -17,7 +17,7 @@ const paper = themeColor('surface');
 const ntasLogo = readFileSync(join(process.cwd(), 'public/logos/ntas-voucher.jpg'));
 const styles = StyleSheet.create({
   page: { fontFamily: 'Helvetica', fontSize: 8, color: themeColor('print-ink'), padding: 24, minHeight: 841.89, maxHeight: 841.89 },
-  copy: { height: 385, flexShrink: 0 },
+  copy: { height: 388, flexShrink: 0 },
   denseCopy: { fontSize: 7 },
   copyLabelRow: { height: 10, flexShrink: 0, alignItems: 'flex-end' },
   copyLabel: { fontSize: 8, fontWeight: 700, color: green },
@@ -26,7 +26,7 @@ const styles = StyleSheet.create({
   logo: { position: 'absolute', top: 0, left: 0, width: 36, height: 36 },
   agency: { fontWeight: 700, fontSize: 10 },
   title: { backgroundColor: green, color: paper, fontWeight: 700, fontSize: 12, marginTop: 3 },
-  voucher: { fontFamily: 'Courier', fontWeight: 700, fontSize: 13, textAlign: 'center', marginTop: 3, marginBottom: 3 },
+  voucher: { fontFamily: 'Courier', fontWeight: 700, fontSize: 13, textAlign: 'center', marginTop: 2, marginBottom: 1.5 },
   grid: { flexDirection: 'row', flexWrap: 'wrap' },
   cell: { width: '33.333%', paddingRight: 5, paddingBottom: 1 },
   label: { fontWeight: 700, color: green },
@@ -38,6 +38,8 @@ const styles = StyleSheet.create({
   post: { width: '83%', paddingHorizontal: 3, paddingVertical: 0.8 },
   fee: { width: '17%', paddingHorizontal: 3, paddingVertical: 0.8, textAlign: 'right' },
   total: { fontWeight: 700, marginTop: 2 },
+  note: { borderWidth: 0.6, borderColor: themeColor('sample-failure-border'), paddingHorizontal: 3, paddingVertical: 1, marginTop: 1.5, fontSize: 6.5 },
+  noteHeading: { fontWeight: 700, color: themeColor('sample-failure-text') },
   cut: { borderTopWidth: 0.8, borderTopColor: themeColor('sample-file-border'), borderTopStyle: 'dashed', marginBottom: 8 },
   footer: { position: 'absolute', bottom: 18, left: 24, right: 24, borderTopWidth: 0.6, borderTopColor: green, paddingTop: 3, fontSize: 7 },
 });
@@ -106,6 +108,10 @@ function Copy({ view, label }: { view: VoucherView; label: 'CANDIDATE COPY' | 'B
     <Fields fields={view.bank} compact={dense} />
     <Text style={styles.section}>{voucherCopy.instructions}</Text>
     <Text>{view.instructions.join('\n')}</Text>
+    <View style={styles.note}>
+      <Text style={styles.noteHeading}>{view.importantNote.heading}</Text>
+      {view.importantNote.points.map((point, index) => <Text key={point}>{index + 1}. {point}</Text>)}
+    </View>
   </View>;
 }
 

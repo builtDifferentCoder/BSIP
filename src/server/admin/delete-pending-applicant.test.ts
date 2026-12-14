@@ -20,7 +20,7 @@ vi.mock('../storage/r2', () => ({ deleteObject: removeObject }));
 
 const origin = new URL(publicEnv.NEXT_PUBLIC_APP_URL).origin;
 const cnic = '8230381460003';
-const body = { reason: 'Test account created for verification.', confirmCnic: '82303-8146000-3' };
+const body = { reasonCode: 'FEE_NOT_PAID', confirmCnic: '82303-8146000-3' };
 const ownedTables = ['users', 'applications', 'vouchers', 'application_documents', 'application_edits',
   'password_reset_tokens', 'pending_asset_deletions', 'login_attempts', 'password_reset_attempts'];
 
@@ -105,7 +105,8 @@ it('returns 500 and changes nothing while migration 0018 is missing, then delete
     expect(await Promise.all(ownedTables.map(count))).toEqual(ownedTables.map(() => 0));
     expect(await count('pending_storage_deletions')).toBe(0);
     expect(removeObject.mock.calls.map(([key]) => key).sort()).toEqual(['r2/pending-cnic', 'r2/pending-old', 'r2/pending-photo']);
-    expect((await pg.query('SELECT action, target_id FROM admin_audit_log')).rows).toEqual([{ action: 'applicant.delete', target_id: id }]);
+    expect((await pg.query(`SELECT action, target_id, meta->>'reasonCode' AS code, meta->>'reason' AS reason FROM admin_audit_log`)).rows)
+      .toEqual([{ action: 'applicant.delete', target_id: id, code: 'FEE_NOT_PAID', reason: 'Testing fee not paid' }]);
   } finally {
     await pg.close();
   }

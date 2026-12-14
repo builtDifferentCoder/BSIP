@@ -6,6 +6,7 @@ import { Result } from '@/components/ui';
 import { formatMoney } from '@/config/site';
 import { cnicSchema } from '@/features/application/schema/cnic';
 import { deleteApplicantSchema, hasPaymentRecord } from './delete-applicant';
+import { deleteReasons, otherReasonMaxLength, type DeleteReasonCode } from './delete-reasons';
 import { statusColors, type ApplicantStatus } from './status-colors';
 
 export type ApplicantToDelete = {
@@ -17,12 +18,14 @@ export function DeleteApplicantDialog({ applicant, close, onDeleted }: {
   applicant: ApplicantToDelete; close: () => void; onDeleted: (filesPending: number) => void;
 }) {
   const field = useId();
-  const [reason, setReason] = useState('');
+  const [reasonCode, setReasonCode] = useState<DeleteReasonCode | ''>('');
+  const [reasonText, setReasonText] = useState('');
   const [confirmCnic, setConfirmCnic] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const expected = cnicSchema.safeParse(applicant.cnic);
-  const input = deleteApplicantSchema.safeParse({ reason, confirmCnic });
+  const other = reasonCode === 'OTHER';
+  const input = deleteApplicantSchema.safeParse({ reasonCode, reasonText: other ? reasonText : undefined, confirmCnic });
   const valid = expected.success && input.success && expected.data === input.data.confirmCnic;
 
   async function remove() {
@@ -56,8 +59,21 @@ export function DeleteApplicantDialog({ applicant, close, onDeleted }: {
     </Result>}
     <div className="rejection-reason-field">
       <label htmlFor={field + '-reason'}>Reason for deletion</label>
-      <textarea id={field + '-reason'} rows={4} required minLength={10} maxLength={500} disabled={busy}
-        value={reason} onChange={(event) => setReason(event.currentTarget.value)} />
+      <select id={field + '-reason'} required disabled={busy} value={reasonCode} onChange={(event) => {
+        const code = event.currentTarget.value as DeleteReasonCode | '';
+        setReasonCode(code);
+        if (code !== 'OTHER') setReasonText('');
+      }}>
+        <option value="">Select a reason</option>
+        {(Object.entries(deleteReasons) as [DeleteReasonCode, string][]).map(([code, label]) =>
+          <option key={code} value={code}>{label}</option>)}
+      </select>
+      {other && <>
+        <label htmlFor={field + '-other'}>Please specify the reason</label>
+        <textarea id={field + '-other'} rows={4} required minLength={10} maxLength={otherReasonMaxLength} disabled={busy}
+          aria-describedby={field + '-other-length'} value={reasonText} onChange={(event) => setReasonText(event.currentTarget.value)} />
+        <div id={field + '-other-length'} className="muted">{reasonText.trim().length} / {otherReasonMaxLength} characters</div>
+      </>}
       <label htmlFor={field + '-cnic'}>Type the applicant&apos;s CNIC to confirm</label>
       <input id={field + '-cnic'} required inputMode="numeric" autoComplete="off" disabled={busy}
         value={confirmCnic} onChange={(event) => setConfirmCnic(event.currentTarget.value)} />

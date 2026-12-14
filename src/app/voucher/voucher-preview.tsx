@@ -12,6 +12,13 @@ export function VoucherDetails({ fields }: { fields: VoucherField[] }) {
   </dl>;
 }
 
+export function VoucherImportantNote({ note }: { note: VoucherView['importantNote'] }) {
+  return <section className="voucher-note" aria-label="Important note">
+    <strong className="voucher-note-heading">{note.heading}</strong>
+    <ol>{note.points.map((point) => <li key={point}>{point}</li>)}</ol>
+  </section>;
+}
+
 export function VoucherPreview({ view, compact = false }: { view: VoucherView; compact?: boolean }) {
   const columns = voucherPostColumns(view.posts);
   return <div className={compact ? "paybox voucher-preview voucher-compact" : "paybox voucher-preview"}>
@@ -40,5 +47,6 @@ export function VoucherPreview({ view, compact = false }: { view: VoucherView; c
       <h3>{voucherCopy.instructions}</h3>
       {view.instructions.map((line) => <p key={line} className="hint">{line}</p>)}
     </>}
+    <VoucherImportantNote note={view.importantNote} />
   </div>;
 }

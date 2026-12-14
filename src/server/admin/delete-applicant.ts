@@ -2,6 +2,7 @@ import 'server-only';
 import { eq, or, sql } from 'drizzle-orm';
 import type { z } from 'zod';
 import { cnicMismatch, deleteApplicantSchema, hasPaymentRecord } from '@/features/admin/delete-applicant';
+import { deleteReasonLabel } from '@/features/admin/delete-reasons';
 import { postKeys } from '@/features/application/data/posts';
 import { cnicSchema } from '@/features/application/schema/cnic';
 import { valueAtPath } from '@/features/application/locked-fields';
@@ -59,7 +60,7 @@ export async function deleteApplicant(db: Database, id: string, adminId: string,
 
     const storedName = valueAtPath(application?.data, 'personal.fullName');
     // Redact identifiers if staff included the candidate's contact details in the explanation.
-    let reason = input.reason.replace(/\d(?:[\s-]*\d){12}/g, (value) =>
+    let reason = deleteReasonLabel(input.reasonCode, input.reasonText).replace(/\d(?:[\s-]*\d){12}/g, (value) =>
       cnicSchema.safeParse(value).data === cnic.data ? '[CNIC redacted]' : value);
     for (const value of [account.email, account.mobile]) {
       if (value) reason = reason.replaceAll(value, '[contact redacted]');
@@ -67,7 +68,7 @@ export async function deleteApplicant(db: Database, id: string, adminId: string,
     const selectedPosts = voucher?.posts ?? application?.posts ?? application?.data.posts;
     const posts = Array.isArray(selectedPosts) ? postKeys.filter((key) => selectedPosts.includes(key)) : [];
     await auditLog(tx, adminId, 'applicant.delete', { type: 'applicant', id }, {
-      reason, name: application?.fullName ?? (typeof storedName === 'string' && storedName.trim() ? storedName : account.fullName),
+      reasonCode: input.reasonCode, reason, name: application?.fullName ?? (typeof storedName === 'string' && storedName.trim() ? storedName : account.fullName),
       cnicLast4: cnic.data.slice(-4), voucherNo: voucher?.voucherNo ?? null, voucherStatus: status,
       amount: voucher?.amount ?? null, posts,
       submittedAt: application?.submittedAt?.toISOString() ?? null,

@@ -201,6 +201,9 @@ a.btn { font-family: Arial; text-align: center; text-decoration: none; }
 .voucher-details dt { font-weight: 600; color: var(--brand-green); }
 .voucher-details dd { margin: 0; overflow-wrap: anywhere; }
 .voucher-preview .acad td:last-child, .voucher-preview .acad thead th:last-child { text-align: right; }
+.voucher-note { border: 1px solid var(--sample-failure-border); border-radius: 4px; background: var(--surface); padding: 8px 12px; margin: 12px 0; font-size: 13px; }
+.voucher-note-heading { color: var(--sample-failure-text); }
+.voucher-note ol { margin: 4px 0 0; padding-left: 20px; }
 
 .admin-wrap { max-width: 1200px; }
 .admin-nav { background: var(--brand-green); display: flex; flex-wrap: wrap; gap: 16px; margin: 16px 0; }
