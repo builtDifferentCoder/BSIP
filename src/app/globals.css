@@ -107,6 +107,8 @@ header p { margin: 2px 0; font-size: 13px; opacity: .92; }
 .landing-disclaimer p:last-child { margin-bottom: 0; }
 .landing-actions .btn { display: inline-block; width: auto; max-width: 100%; margin: 0; padding: 8px 13px; font-size: 14px; text-decoration: none; }
 .landing-advertisement-actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; }
+.landing-new { display: inline-block; padding: 1px 6px; border-radius: 4px; background: var(--sample-failure-border); color: var(--surface); font-size: 11px; font-weight: 700; vertical-align: middle; }
+.landing-subtitle { display: block; margin-top: 2px; font-weight: 400; }
 .landing-actions a:focus-visible { outline: 2px solid var(--brand-green-dark); outline-offset: 3px; }
 .landing-notes { display: grid; gap: 6px; padding: 12px 0 0; background: var(--page-bg); }
 .landing-notes p { margin: 0; padding: 6px 8px; border: 1px solid var(--tint-border); border-radius: 4px; background: var(--tint-bg); color: var(--sample-hint); font-size: 12px; }
@@ -117,7 +119,8 @@ header p { margin: 2px 0; font-size: 13px; opacity: .92; }
   .landing-brand .landing-organisation { font-size: 12px; }
   .landing-title { font-size: 16px; }
   .landing-actions th, .landing-actions td { padding: 8px 6px; font-size: 14px; }
-  .landing-actions .btn { padding: 8px; }
+  .landing-actions th { overflow-wrap: break-word; }
+  .landing-actions .btn { display: inline-flex; align-items: center; justify-content: center; min-width: 44px; min-height: 44px; padding: 8px; }
 }
 .samplebar { background: var(--sample-notice); color: var(--sample-notice-text); text-align: center; font-size: 13px; padding: 8px 10px; border-bottom: 1px solid var(--sample-note-border); }
 .card { background: var(--surface); border-radius: 10px; padding: 16px; margin-top: 14px; box-shadow: 0 1px 4px rgba(0,0,0,.08); }

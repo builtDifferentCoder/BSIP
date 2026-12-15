@@ -11,11 +11,12 @@ The application has five or six pages under /apply/[step], depending on the post
 ### Client change log — 2026-12-09
 
 - Add an Advertisement row above User Guide on the homepage, with links to view and download the supplied advertisement.
+- Between Advertisement and User Guide, link to the advertisement on the BASIP website, then list the newspaper advertisements and corrigendum from `src/config/newspapers.ts` with View and Download buttons. The corrigendum has a NEW badge and the extended last date.
 - Add AJK to the quota list and use NMD (ex-FATA). Recover the former NDC spelling for drafts and preserve the original value on submitted applications.
 - Explain the document PDF size limit and recommend scanning in black and white at 150 dpi. Oversize errors show the selected file size and the configured limit.
 
 - Use “Licence Holder (if done*) - Licence Photograph with validity page photograph” for item 16 of the upload checklist.
-- Default the closing date to December 22, 2026. The homepage shows “Dec 22, 2026”. The terms, age calculation and test-centre change cutoff use the configured date.
+- Default the closing date to December 24, 2026. The homepage shows “Dec 24, 2026”. The terms, age calculation and test-centre change cutoff use the configured date.
 - Show the resource material on the dashboard and voucher after payment verification. Choose the technical and non-technical folders using the Step 2 post groups and the posts on the issued voucher.
 - Use a green and gold career-opportunities homepage with BASIP and NTAS branding, a linked queries helpline, the supplied advertisement PDF, and a link to the candidate login. Keep the mandatory-fields and age-relaxation notices below the application table.
 

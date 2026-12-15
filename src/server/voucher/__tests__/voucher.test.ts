@@ -26,8 +26,8 @@ it('formats the issued voucher using its fee, posts, bank snapshot and candidate
   expect(view.importantNote).toEqual({
     heading: 'IMPORTANT NOTE:',
     points: [
-      expect.stringContaining('fake or already used deposit slip'),
-      'All uploaded slips shall be verified from the bank before final approval of submitted applications.',
+      'Any attempt to submit or upload a fake, forged, altered, or previously used bank deposit slip / online payment receipt against the testing fee voucher shall result in rejection of the application and may lead to criminal and legal proceedings under applicable laws.',
+      'All uploaded deposit slips / online payment receipts shall be subject to verification and confirmation directly from the concerned bank before final approval of the submitted applications.',
     ],
   });
   expect(view.importantNote).toBe(voucherImportantNote);
