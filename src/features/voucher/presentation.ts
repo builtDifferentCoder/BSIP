@@ -24,8 +24,8 @@ export const voucherCopy = {
 export const voucherImportantNote = {
   heading: 'IMPORTANT NOTE:',
   points: [
-    'Any attempt to submit / upload a fake or already used deposit slip / online deposit proof against the testing fee voucher shall lead to criminal / legal proceedings.',
-    'All uploaded slips shall be verified from the bank before final approval of submitted applications.',
+    'Any attempt to submit or upload a fake, forged, altered, or previously used bank deposit slip / online payment receipt against the testing fee voucher shall result in rejection of the application and may lead to criminal and legal proceedings under applicable laws.',
+    'All uploaded deposit slips / online payment receipts shall be subject to verification and confirmation directly from the concerned bank before final approval of the submitted applications.',
   ],
 } as const;
 

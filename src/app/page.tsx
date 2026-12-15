@@ -3,6 +3,7 @@ import { join } from 'node:path';
 import Image from 'next/image';
 import Link from 'next/link';
 import { buttonClass } from '@/components/ui';
+import { newspaperNotices } from '@/config/newspapers';
 import { site } from '@/config/site';
 import { isDevelopment } from '@/lib/env';
 
@@ -42,6 +43,25 @@ export default function Home() {
             </div>
           </td>
         </tr>
+        <tr>
+          <th scope="row">To see the advertisement at {organisation} website :</th>
+          <td><a href={site.basipAdvertisementUrl} target="_blank" rel="noopener noreferrer" className={buttonClass()} aria-label={`Click here for the advertisement on the ${site.organisationShort} website (opens in a new tab)`}>Click Here</a></td>
+        </tr>
+        {newspaperNotices.map(({ label, date, path, downloadName, isNew, subtitle }) => {
+          const name = `${label} (${date})`;
+          return <tr key={path}>
+            <th scope="row">
+              {name} :{isNew && <> <span className="landing-new">NEW</span></>}
+              {subtitle && <span className="muted landing-subtitle">{subtitle}</span>}
+            </th>
+            <td>
+              <div className="landing-advertisement-actions">
+                <a href={path} target="_blank" rel="noopener noreferrer" className={buttonClass()} aria-label={`View ${name} (opens in a new tab)`}>View</a>
+                <a href={path} download={downloadName} className={buttonClass('gold')} aria-label={`Download ${name}`}>Download</a>
+              </div>
+            </td>
+          </tr>;
+        })}
         <tr>
           <th scope="row">User Guide :</th>
           <td><a href={site.userGuidePath} download className={buttonClass('gold')} aria-label="Download user guide PDF">Download</a></td>

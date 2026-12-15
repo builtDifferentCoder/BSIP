@@ -3,7 +3,7 @@ import { expect, it } from 'vitest';
 import { formatClosingDate } from './site';
 
 it('formats the home-page closing date in a fixed calendar time zone', () => {
-  expect(formatClosingDate('2026-12-22')).toBe('Dec 22, 2026');
+  expect(formatClosingDate('2026-12-24')).toBe('Dec 24, 2026');
   expect(formatClosingDate('')).toBe('To be announced');
 });
 
@@ -15,9 +15,9 @@ it.each(['UTC', 'Asia/Karachi'])('shows the same closing date on the homepage an
       date: site.closingDateLabel,
       terms: termsFor().sections.find(({ heading }) => heading === 'Last date').paragraphs[0],
     }));
-  `], { encoding: 'utf8', env: { ...process.env, TZ: timezone, NEXT_PUBLIC_CLOSING_DATE: '2026-12-22' } });
+  `], { encoding: 'utf8', env: { ...process.env, TZ: timezone, NEXT_PUBLIC_CLOSING_DATE: '2026-12-24' } });
   expect(JSON.parse(output)).toEqual({
-    date: 'Dec 22, 2026',
-    terms: 'The last date for submission of applications is (Tuesday) 22nd December, 2026.',
+    date: 'Dec 24, 2026',
+    terms: 'The last date for submission of applications is (Thursday) 24th December, 2026.',
   });
 });
