@@ -110,6 +110,7 @@ header p { margin: 2px 0; font-size: 13px; opacity: .92; }
 .landing-new { display: inline-block; padding: 1px 6px; border-radius: 4px; background: var(--sample-failure-border); color: var(--surface); font-size: 11px; font-weight: 700; vertical-align: middle; }
 .landing-subtitle { display: block; margin-top: 2px; font-weight: 400; }
 .landing-actions a:focus-visible { outline: 2px solid var(--brand-green-dark); outline-offset: 3px; }
+.landing-visits { margin: 0; padding: 8px 12px 0; color: var(--brand-green); font-size: 14px; font-weight: 700; text-align: right; }
 .landing-notes { display: grid; gap: 6px; padding: 12px 0 0; background: var(--page-bg); }
 .landing-notes p { margin: 0; padding: 6px 8px; border: 1px solid var(--tint-border); border-radius: 4px; background: var(--tint-bg); color: var(--sample-hint); font-size: 12px; }
 .landing-notes p:last-child { text-align: justify; }

@@ -25,6 +25,7 @@ Database names use snake_case. TypeScript uses camelCase. Times use timestamp wi
 | `pending_storage_deletions` | Holds provider keys independently of candidate accounts until removal succeeds. Stores the provider, creation time, attempts and a generic last error. |
 | `pending_asset_deletions` | Stores the owner, storage key, legacy flag and creation time for files removed by a committed application write. Only R2 keys are sent to the bucket for deletion. |
 | `login_attempts` | `id` primary key. `cnic`, `ip`, `succeeded` bool, `created_at`. Count failed attempts using the normalized CNIC and incoming IP. |
+| `site_counters` | `key` text primary key, `count` bigint default 0 and `updated_at`. Migration 0019 adds the `home_visits` row. No personal data is stored. |
 
 Use the Postgres `voucher_no_seq` sequence, formatting the prefix, issue year and padded sequence as `{VOUCHER_PREFIX}{YYYY}-{6-digit zero-padded sequence}`. Example `BASIP-VCH-2026-000042`. Compute and snapshot the posts, fee and bank details from trusted server data at issuance. Issue the voucher in the same transaction that submits the application. Check the version when saving a draft. Lock submission so concurrent submissions cannot issue multiple vouchers. After submission, compare locked paths and put any submitted edit and its audit row in the same transaction.
 
@@ -79,6 +80,7 @@ Use shared Zod schemas for JSON inputs. Errors have the shape `{ error: { code, 
 | `GET /api/vouchers/me` | Return the current user's voucher. |
 | `GET /api/vouchers/me/pdf` | Stream the owned voucher PDF as a private download from the Node runtime. |
 | `POST /api/vouchers/me/receipt` | Verify the owned pending voucher and receipt, then transition to `unverified`. |
+| `POST /api/visits/home` | Public. Add one homepage visit in a single atomic statement and return `{ count }`. Obvious bots and requests without a matching Origin or Referer get the current count without adding to it. A database failure returns 200 with a null count, which hides the line. The count appears only on the homepage. |
 
 Application write requests send `{ values, version }`. Draft saves require `version`, with `null` for the first save. Submit and post-submit edits accept an optional version. GET, draft saves and post-submit edits return `{ application, documents, voucher }`. A stale write includes the latest view in the error's `current` property. Submitted applications hold file references in the documents table, and read responses place freshly signed references back into the form values.
 
