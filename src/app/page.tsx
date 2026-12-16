@@ -35,6 +35,10 @@ export default function Home() {
           </td>
         </tr>
         <tr>
+          <th scope="row">For Online Application Form :</th>
+          <td><Link href="/login" className={buttonClass()} aria-label="Click here for the online application form">Click Here</Link></td>
+        </tr>
+        <tr>
           <th scope="row">Advertisement :</th>
           <td>
             <div className="landing-advertisement-actions">
@@ -65,10 +69,6 @@ export default function Home() {
         <tr>
           <th scope="row">User Guide :</th>
           <td><a href={site.userGuidePath} download className={buttonClass('gold')} aria-label="Download user guide PDF">Download</a></td>
-        </tr>
-        <tr>
-          <th scope="row">For Online Application Form :</th>
-          <td><Link href="/login" className={buttonClass()} aria-label="Click here for the online application form">Click Here</Link></td>
         </tr>
         <tr>
           <th scope="row">Last Date for Application Submission :</th>
