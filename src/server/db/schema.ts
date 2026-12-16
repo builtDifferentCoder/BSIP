@@ -1,6 +1,6 @@
 import { sql } from 'drizzle-orm';
 import {
-  boolean, char, check, date, index, integer, jsonb, pgEnum, pgSequence, pgTable,
+  bigint, boolean, char, check, date, index, integer, jsonb, pgEnum, pgSequence, pgTable,
   text, timestamp, unique, uniqueIndex, uuid, type AnyPgColumn,
 } from 'drizzle-orm/pg-core';
 import type { PostKey } from '@/features/application/data/posts';
@@ -228,6 +228,12 @@ export const loginAttempts = pgTable('login_attempts', {
 }, (row) => [
   index('login_attempts_throttle_idx').on(row.cnic, row.ip, row.createdAt).where(sql`NOT ${row.succeeded}`),
 ]);
+
+export const siteCounters = pgTable('site_counters', {
+  key: text('key').primaryKey(),
+  count: bigint('count', { mode: 'number' }).notNull().default(0),
+  updatedAt: updatedAt(),
+});
 
 export type User = typeof users.$inferSelect;
 export type NewUser = typeof users.$inferInsert;

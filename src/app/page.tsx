@@ -6,6 +6,7 @@ import { buttonClass } from '@/components/ui';
 import { newspaperNotices } from '@/config/newspapers';
 import { site } from '@/config/site';
 import { isDevelopment } from '@/lib/env';
+import { VisitCounter } from './visit-counter';
 
 const organisation = `${site.organisation} (${site.organisationShort})`;
 const phoneLink = 'tel:' + site.queriesPhone.replace(/[^\d+]/g, '');
@@ -16,6 +17,7 @@ if (isDevelopment() && !existsSync(join(process.cwd(), 'public', site.userGuideP
 
 export default function Home() {
   return <div className="landing">
+    <VisitCounter />
     <header className="landing-brand">
       <Image {...site.logos.basip} alt={site.logos.basip.alt} sizes="(max-width: 640px) 66px, 108px" priority />
       <div>
