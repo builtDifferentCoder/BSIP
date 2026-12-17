@@ -1,8 +1,4 @@
 import { z } from 'zod';
+import { checkReasonText, reasonFields } from './reasons';
 
-export const rejectionReasonMaxLength = 500;
-export const rejectVoucherSchema = z.strictObject({
-  rejectionReason: z.string().trim()
-    .min(10, 'Enter a reason for rejection with at least 10 characters.')
-    .max(rejectionReasonMaxLength, 'Use at most 500 characters.'),
-});
+export const rejectVoucherSchema = z.strictObject(reasonFields).superRefine(checkReasonText);

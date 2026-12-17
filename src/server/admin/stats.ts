@@ -16,6 +16,7 @@ export type StatsAggregate = {
   submitted: number;
   centres: Record<string, number>;
   posts: Record<string, number>;
+  postReceipts: Record<string, number>;
   postStreams?: Record<string, { B1: number; B2: number }>;
   provinces: Record<string, number>;
   districts: Array<{ province: string; district: string; count: number }>;
@@ -33,12 +34,16 @@ export function statsStatement(query: StatsQuery, timezone: string, now: Date) {
     WITH status_summary AS (
       ${overallApplicantStatus}
     ), submitted AS (
-      SELECT test_centre, province, district, posts, data->'postLicenceStreams' AS streams FROM applications WHERE status = 'submitted'
+      SELECT applications.test_centre, applications.province, applications.district, applications.posts,
+        applications.data->'postLicenceStreams' AS streams, vouchers.status AS voucher_status
+      FROM applications LEFT JOIN vouchers ON vouchers.application_id = applications.id
+      WHERE applications.status = 'submitted'
     ), location_counts AS (
       SELECT province, district, test_centre, grouping(province, district, test_centre) AS grouping_id, count(*)::int AS count
       FROM submitted GROUP BY GROUPING SETS ((province), (province, district), (test_centre))
     ), post_counts AS (
       SELECT selections.post AS label, count(*)::int AS count,
+        count(*) FILTER (WHERE submitted.voucher_status IN ('unverified', 'verified'))::int AS receipts,
         count(*) FILTER (WHERE (submitted.streams->selections.post) ? 'B1')::int AS b1,
         count(*) FILTER (WHERE (submitted.streams->selections.post) ? 'B2')::int AS b2
       FROM submitted
@@ -73,6 +78,7 @@ export function statsStatement(query: StatsQuery, timezone: string, now: Date) {
       coalesce((SELECT jsonb_object_agg(test_centre, count) FROM location_counts
         WHERE grouping_id = 6 AND test_centre IS NOT NULL), '{}'::jsonb) AS centres,
       coalesce((SELECT jsonb_object_agg(label, count) FROM post_counts), '{}'::jsonb) AS posts,
+      coalesce((SELECT jsonb_object_agg(label, receipts) FROM post_counts), '{}'::jsonb) AS "postReceipts",
       coalesce((SELECT jsonb_object_agg(label, jsonb_build_object('B1', b1, 'B2', b2)) FROM post_counts), '{}'::jsonb) AS "postStreams",
       coalesce((SELECT jsonb_object_agg(province, count) FROM location_counts
         WHERE grouping_id = 3 AND province IS NOT NULL), '{}'::jsonb) AS provinces,
@@ -106,7 +112,7 @@ export function formatStats(data: StatsAggregate, now: Date, timezone: string) {
     centres, centreProvinces,
     posts: postKeys.map((key) => {
       const { label, bps, seats } = postFor(key);
-      return { key, label, bps, seats, count: data.posts[key] ?? 0,
+      return { key, label, bps, seats, count: data.posts[key] ?? 0, receipts: data.postReceipts[key] ?? 0,
         streams: requiresStreams(key) ? data.postStreams?.[key] ?? { B1: 0, B2: 0 } : undefined };
     }).sort((a, b) => b.count - a.count || a.label.localeCompare(b.label)),
     provinces: Object.keys(districts).map((label) => ({ label, count: data.provinces[label] ?? 0 })),

@@ -10,7 +10,7 @@ export const statsQueryParams = z.object({
 
 export type StatsQuery = z.output<typeof statsQueryParams>;
 
-export function postStatsGroups<T extends { key: PostKey; count: number; seats: number }>(posts: readonly T[]) {
+export function postStatsGroups<T extends { key: PostKey; count: number; receipts: number; seats: number }>(posts: readonly T[]) {
   return ([
     { technical: true, label: 'Technical' },
     { technical: false, label: 'Non-technical' },
@@ -19,9 +19,16 @@ export function postStatsGroups<T extends { key: PostKey; count: number; seats: 
     return {
       label, title: 'Applications per post — ' + label, rows,
       count: rows.reduce((total, row) => total + row.count, 0),
+      receipts: rows.reduce((total, row) => total + row.receipts, 0),
       seats: rows.reduce((total, row) => total + row.seats, 0),
     };
   });
+}
+
+export const postReceiptLegend = '15 (9) = 15 applications, 9 with a payment receipt uploaded (rejected receipts not counted).';
+
+export function postCountLabel({ count, receipts }: { count: number; receipts: number }) {
+  return `${count} (${receipts})`;
 }
 
 export function postStreamCounts(streams?: { B1: number; B2: number }) {

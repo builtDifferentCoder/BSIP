@@ -1,9 +1,10 @@
 'use client';
 
-import { useId, useState } from 'react';
+import { useState } from 'react';
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
 import { Result } from '@/components/ui';
-import { rejectionReasonMaxLength, rejectVoucherSchema } from './rejection';
+import { ReasonFields, useReason } from './ReasonFields';
+import { rejectVoucherSchema } from './rejection';
 import type { VerificationView } from '@/server/admin/applicants';
 
 export type PaymentDecision = 'approve' | 'reject' | 'verify-rejected';
@@ -15,24 +16,19 @@ export function ApprovePayment({ name, payment, close, onApproved, onConflict, d
 }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
-  const reasonId = useId();
-  const [reason, setReason] = useState('');
+  const reason = useReason();
+  const rejection = rejectVoucherSchema.safeParse(reason.input);
   const rejecting = decision === 'reject';
   const verifyingRejected = decision === 'verify-rejected';
   const verb = rejecting ? 'Reject' : verifyingRejected ? 'Mark as verified' : 'Approve';
   const failure = rejecting ? 'Could not reject payment.' : verifyingRejected ? 'Could not verify payment.' : 'Could not approve payment.';
   async function review() {
-    if (busy) return;
-    const parsed = rejectVoucherSchema.safeParse({ rejectionReason: reason });
-    if (rejecting && !parsed.success) {
-      setError(parsed.error.issues[0].message);
-      return;
-    }
+    if (busy || (rejecting && !rejection.success)) return;
     setBusy(true);
     setError('');
     try {
       const response = await fetch('/api/admin/vouchers/' + payment.id + (rejecting ? '/reject' : verifyingRejected ? '/verify-rejected' : '/verify'), {
-        method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(rejecting && parsed.success ? parsed.data : {}),
+        method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(rejecting ? rejection.data : {}),
       });
       if (response.ok) {
         onApproved();
@@ -53,13 +49,10 @@ export function ApprovePayment({ name, payment, close, onApproved, onConflict, d
       title: verifyingRejected ? `Mark ${name}'s payment as verified?` : verb + ' payment for ' + name + '?',
       description: 'Voucher ' + payment.view.voucherNo + ' · ' + payment.view.total + '.' +
         (rejecting ? ' The receipt will be marked rejected.' : verifyingRejected ? '' : ' The application will be marked verified.'),
-      button: verb, tone: rejecting ? 'reject' : 'approve',
+      button: verb, tone: rejecting ? 'reject' : 'approve', disabled: rejecting && !rejection.success,
     }}>
     {rejecting && <div className="rejection-reason-field">
-      <label htmlFor={reasonId}>Reason for rejection <span className="req" aria-hidden="true">*</span></label>
-      <textarea id={reasonId} value={reason} rows={4} required maxLength={rejectionReasonMaxLength}
-        aria-describedby={reasonId + '-length'} disabled={busy} onChange={(event) => setReason(event.target.value)} />
-      <div id={reasonId + '-length'} className="muted">{reason.trim().length} / {rejectionReasonMaxLength} characters</div>
+      <ReasonFields label="Reason for rejection" reason={reason} disabled={busy} />
     </div>}
   </ConfirmDialog>;
 }

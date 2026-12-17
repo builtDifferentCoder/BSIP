@@ -2,6 +2,7 @@ import { compactCnic } from '@/features/application/schema/cnic';
 import 'server-only';
 import { and, asc, desc, eq, ilike, isNull, or, sql, type SQL } from 'drizzle-orm';
 import { escapeSearch, receiptChecks, type ApplicantQuery } from '@/features/admin/applicants';
+import type { ReasonCode } from '@/features/admin/reasons';
 import { postLabel } from '@/features/application/data/post-streams';
 import { postKeys, type PostKey } from '@/features/application/data/posts';
 import { valueAtPath } from '@/features/application/locked-fields';
@@ -206,7 +207,7 @@ export async function applicantDetails(db: Database | Transaction, userId: strin
 
 type VoucherDecision =
   | { action: 'voucher.verify' }
-  | { action: 'voucher.reject'; rejectionReason: string }
+  | { action: 'voucher.reject'; reasonCode: ReasonCode; rejectionReason: string }
   | { action: 'voucher.verify_rejected' };
 
 export async function reviewVoucher(
@@ -225,7 +226,7 @@ export async function reviewVoucher(
         : new RouteError(409, 'NOT_AWAITING_VERIFICATION', 'This voucher is not waiting for verification');
     }
     const meta = decision.action === 'voucher.reject'
-      ? { voucherNo: voucher.voucherNo, rejectionReason: voucher.rejectionReason }
+      ? { voucherNo: voucher.voucherNo, reasonCode: decision.reasonCode, rejectionReason: voucher.rejectionReason }
       : { voucherNo: voucher.voucherNo };
     await auditLog(tx, adminId, decision.action, { type: 'voucher', id }, meta, ip);
     const { receiptKey: _asset, ...verified } = voucher;

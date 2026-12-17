@@ -9,15 +9,16 @@ import {
 import { Card } from '@/components/ui';
 import { chartTheme } from './theme';
 
-export type Datum = { label: string; count: number; href?: string; color?: string };
+export type Datum = { label: string; count: number; countLabel?: string; href?: string; color?: string };
 const tick = { fill: chartTheme.tick, fontSize: chartTheme.tickSize };
 const axisLine = { stroke: chartTheme.grid };
 
-export function ChartCard({ title, chart, children, empty, stacked }: {
-  title: string; chart: ReactNode; children: ReactNode; empty: boolean; stacked?: boolean;
+export function ChartCard({ title, note, chart, children, empty, stacked }: {
+  title: string; note?: string; chart: ReactNode; children: ReactNode; empty: boolean; stacked?: boolean;
 }) {
   return <Card>
     <h2>{title}</h2>
+    {note && <p className="muted">{note}</p>}
     <div className={!empty && !stacked ? 'admin-chart-pair' : undefined}>
       {empty ? <p className="muted">No data yet</p> : chart}
       <div className="admin-chart-values">{children}</div>
@@ -27,6 +28,7 @@ export function ChartCard({ title, chart, children, empty, stacked }: {
 
 export function CountBars({ data, title }: { data: Datum[]; title: string }) {
   const router = useRouter();
+  const hasLabels = data.some(({ countLabel }) => countLabel);
   function draw(props: BarShapeProps) {
     const row = data[props.originalDataIndex];
     return <Rectangle x={props.x} y={props.y} width={props.width} height={props.height}
@@ -35,7 +37,7 @@ export function CountBars({ data, title }: { data: Datum[]; title: string }) {
   }
   return <div className="admin-chart" style={{ height: Math.max(180, data.length * 27 + 36) }}>
     <ResponsiveContainer width="100%" height="100%" minWidth={0}>
-      <BarChart data={data} layout="vertical" title={title} accessibilityLayer margin={{ top: 4, right: 32, bottom: 0, left: 4 }}>
+      <BarChart data={data} layout="vertical" title={title} accessibilityLayer margin={{ top: 4, right: hasLabels ? 80 : 32, bottom: 0, left: 4 }}>
         <CartesianGrid horizontal={false} stroke={chartTheme.grid} />
         <XAxis type="number" allowDecimals={false} tick={tick} tickLine={axisLine} axisLine={axisLine} />
         <YAxis type="category" dataKey="label" tick={tick} tickLine={false} axisLine={axisLine} width={128} interval={0}
@@ -47,7 +49,8 @@ export function CountBars({ data, title }: { data: Datum[]; title: string }) {
             const href = data[item.originalDataIndex]?.href;
             if (href) router.push(href);
           }}>
-          <LabelList dataKey="count" position="right" fill={chartTheme.tick} fontSize={chartTheme.tickSize} />
+          {/* Recharts wraps at ordinary spaces when little room is left beside a bar. */}
+          <LabelList dataKey={(row: Datum) => row.countLabel?.replaceAll(' ', '\u00a0') ?? row.count} position="right" fill={chartTheme.tick} fontSize={chartTheme.tickSize} />
         </Bar>
       </BarChart>
     </ResponsiveContainer>

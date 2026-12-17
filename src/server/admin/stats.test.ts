@@ -1,7 +1,7 @@
 import { PGlite } from '@electric-sql/pglite';
 import { PgDialect } from 'drizzle-orm/pg-core';
 import { expect, it, vi } from 'vitest';
-import { postStatsGroups } from '@/features/admin/stats';
+import { postCountLabel, postStatsGroups } from '@/features/admin/stats';
 import { migrateTemporaryPostgres } from '../db/temporary-postgres.test-support';
 import { formatStats, statsStatement, type StatsAggregate } from './stats';
 
@@ -62,14 +62,19 @@ it('aggregates 40 candidates with zero rows, multi-post submissions and contiguo
       { label: 'Punjab', count: 20 }, { label: 'Sindh', count: 10 },
     ]);
     expect(result.posts).toHaveLength(18);
-    expect(result.posts.slice(0, 2)).toMatchObject([{ key: 'driver', count: 30 }, { key: 'tech-asst-oproom', count: 20, streams: { B1: 10, B2: 20 } }]);
-    expect(result.posts.slice(2).every((row) => row.count === 0)).toBe(true);
+    expect(result.posts.slice(0, 2)).toMatchObject([
+      { key: 'driver', count: 30, receipts: 19 }, { key: 'tech-asst-oproom', count: 20, receipts: 10, streams: { B1: 10, B2: 20 } },
+    ]);
+    expect(result.posts.slice(2).every((row) => row.count === 0 && row.receipts === 0)).toBe(true);
     const [technical, nontechnical] = postStatsGroups(result.posts);
     expect(technical.rows).toHaveLength(13);
     expect(technical.rows.map(({ key }) => key)).toEqual(expect.arrayContaining(['medical-asst', 'hf-asst']));
     expect(technical.rows[0]).toMatchObject({ key: 'tech-asst-oproom', count: 20 });
     expect(nontechnical.rows.map(({ key }) => key)).toEqual(['driver', 'assistant', 'it-asst', 'steno', 'udc']);
     expect([technical.count, nontechnical.count]).toEqual([20, 30]);
+    // Ten pending vouchers and one rejected voucher are left out; multi-post candidates count under each post.
+    expect([technical.receipts, nontechnical.receipts]).toEqual([10, 19]);
+    expect(nontechnical.rows.map(postCountLabel)).toEqual(['30 (19)', '0 (0)', '0 (0)', '0 (0)', '0 (0)']);
     expect(technical.seats + nontechnical.seats).toBe(34);
     expect(result.provinces).toHaveLength(7);
     expect(result.districts).toEqual([
