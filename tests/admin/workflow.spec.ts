@@ -75,7 +75,9 @@ test.describe('isolated seeded workflow', () => {
       expect(verifyAgain.status()).toBe(409);
       await underpaid.getByRole('button', { name: 'Reject', exact: true }).click();
       const rejection = page.getByRole('dialog', { name: 'Reject payment for Underpaid Candidate?' });
-      await rejection.getByRole('textbox', { name: 'Reason for rejection' }).fill('The receipt amount is below the voucher total.');
+      await expect(rejection.getByRole('button', { name: 'Reject', exact: true })).toBeDisabled();
+      await rejection.getByRole('combobox', { name: 'Reason for rejection' }).selectOption('OTHER');
+      await rejection.getByRole('textbox', { name: 'Please specify the reason' }).fill('The receipt amount is below the voucher total.');
       await rejection.getByRole('button', { name: 'Reject', exact: true }).click();
       await expect(underpaid).toHaveCount(0);
       await page.getByRole('button', { name: /^Rejected \(1\)$/ }).click();

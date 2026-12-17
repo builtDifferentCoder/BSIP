@@ -4,7 +4,7 @@ import type { ReactNode } from 'react';
 import { Card } from '@/components/ui';
 import { ChartCard, CountBars, RegistrationLine } from '@/features/admin/charts/Charts';
 import { RefreshStats, RegistrationControls } from '@/features/admin/charts/DashboardControls';
-import { postStatsGroups, postStreamCounts, statsQueryParams, statsTiles } from '@/features/admin/stats';
+import { postCountLabel, postReceiptLegend, postStatsGroups, postStreamCounts, statsQueryParams, statsTiles } from '@/features/admin/stats';
 import { statusColors } from '@/features/admin/status-colors';
 import { getAdminSession } from '@/server/admin-auth/session';
 import { getStats } from '@/server/admin/stats-cache';
@@ -31,7 +31,7 @@ export default async function AdminPage({ searchParams }: {
   const data = await getStats(query);
   const statusData = data.statuses.map((row) => ({ ...row, color: statusColors[row.key].color, href: applicantsLink('status', row.key) }));
   const centreData = data.centres.map((row) => ({ ...row, href: applicantsLink('centre', row.id) }));
-  const postGroups = postStatsGroups(data.posts.map((row) => ({ ...row, href: applicantsLink('post', row.key) })));
+  const postGroups = postStatsGroups(data.posts.map((row) => ({ ...row, countLabel: postCountLabel(row), href: applicantsLink('post', row.key) })));
   const regionData = data.provinces.map((row) => ({ ...row, href: applicantsLink('province', row.label) }));
   const hasSubmissions = data.totals.submitted > 0;
   const hasRegistrations = data.totals.registered > 0;
@@ -60,15 +60,15 @@ export default async function AdminPage({ searchParams }: {
           <Link key={row.id} href={row.href}>{row.label}</Link>, row.count,
         ])} />
       </ChartCard>
-      {postGroups.map(({ label, title, rows, count, seats }) => <ChartCard key={label} title={title} empty={false} stacked
+      {postGroups.map(({ label, title, rows, count, receipts, seats }) => <ChartCard key={label} title={title} note={postReceiptLegend} empty={false} stacked
         chart={<CountBars data={rows} title={title} />}>
-        <ExactValues label={title} headers={['Post', 'BPS', 'Seats', 'Applications']} rows={[
+        <ExactValues label={title} headers={['Post', 'BPS', 'Seats', 'Applications', 'Receipt uploaded']} rows={[
           ...rows.map((row) => [
             <div key={row.key}><Link href={row.href}>{row.label}</Link>
               {row.streams && <div className="muted">{postStreamCounts(row.streams)}</div>}</div>,
-            row.bps, row.seats, row.count,
+            row.bps, row.seats, row.count, row.receipts,
           ]),
-          ['Total', '—', seats, count],
+          ['Total', '—', seats, count, receipts],
         ]} />
         <p className="muted">Each application counts once for every selected post, so the total can exceed the number of applicants.</p>
       </ChartCard>)}

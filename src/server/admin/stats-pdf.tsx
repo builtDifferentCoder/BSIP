@@ -1,7 +1,7 @@
 import 'server-only';
 import { Document, Page, StyleSheet, Text, View, renderToBuffer } from '@react-pdf/renderer';
 import { site } from '@/config/site';
-import { postStatsGroups, postStreamCounts, statsTiles, type StatsQuery } from '@/features/admin/stats';
+import { postCountLabel, postReceiptLegend, postStatsGroups, postStreamCounts, statsTiles, type StatsQuery } from '@/features/admin/stats';
 import type { ApplicantStatus } from '@/features/admin/status-colors';
 import type { AdminStats } from './stats';
 
@@ -24,35 +24,40 @@ const styles = StyleSheet.create({
   label: { flexGrow: 1, flexBasis: 0, paddingHorizontal: 4 },
   value: { width: 58, paddingHorizontal: 3, textAlign: 'right' },
   scale: { width: 90, paddingHorizontal: 5 },
+  labelledScale: { width: 150, paddingHorizontal: 5, flexDirection: 'row', alignItems: 'center', gap: 4 },
+  note: { color: '#555555', marginBottom: 5 },
   bar: { height: 5, borderRadius: 1 },
   footer: { position: 'absolute', bottom: 22, right: 32, color: '#555555' },
 });
 
-type Row = { label: string; count: number; cells?: (number | string)[]; color?: string };
+type Row = { label: string; count: number; cells?: (number | string)[]; receipts?: number; color?: string };
 type TableProps = {
   title: string; rows: Row[]; labelHeader: string; countHeader: string;
-  extraHeaders?: string[]; total?: Row; bookmark?: string;
+  extraHeaders?: string[]; receiptHeader?: string; note?: string; total?: Row; bookmark?: string;
 };
 
-function StatsTable({ title, rows, labelHeader, countHeader, extraHeaders = [], total, bookmark }: TableProps) {
+function StatsTable({ title, rows, labelHeader, countHeader, extraHeaders = [], receiptHeader, note, total, bookmark }: TableProps) {
   const largest = rows.reduce((max, row) => Math.max(max, row.count), 1);
+  const scale = receiptHeader ? styles.labelledScale : styles.scale;
   // React PDF renders Text bookmarks, but its TextProps declaration omits the property.
   const headingProps = { style: styles.section, minPresenceAhead: 35, bookmark };
   return <View>
     <Text {...headingProps}>{title}</Text>
+    {note && <Text style={styles.note} minPresenceAhead={35}>{note}</Text>}
     <View style={[styles.row, styles.columnHeader]} wrap={false} minPresenceAhead={22}>
       <Text style={styles.label}>{labelHeader}</Text>
-      {[...extraHeaders, countHeader].map((label) => <Text key={label} style={styles.value}>{label}</Text>)}
-      <Text style={styles.scale}>Relative count</Text>
+      {[...extraHeaders, countHeader, ...(receiptHeader ? [receiptHeader] : [])].map((label) => <Text key={label} style={styles.value}>{label}</Text>)}
+      <Text style={scale}>Relative count</Text>
     </View>
     {!rows.length && <Text>No data yet</Text>}
     {[...rows, ...(total ? [total] : [])].map((row) => {
       const isTotal = row === total;
       return <View key={row.label} style={isTotal ? [styles.row, styles.columnHeader] : styles.row} wrap={false}>
         <Text style={styles.label}>{row.label}</Text>
-        {[...(row.cells ?? []), row.count].map((value, index) => <Text key={index} style={styles.value}>{value}</Text>)}
-        <View style={styles.scale}>
+        {[...(row.cells ?? []), row.count, ...(row.receipts === undefined ? [] : [row.receipts])].map((value, index) => <Text key={index} style={styles.value}>{value}</Text>)}
+        <View style={scale}>
           {!isTotal && row.count > 0 && <View style={[styles.bar, { width: 80 * row.count / largest, backgroundColor: row.color ?? green }]} />}
+          {row.receipts !== undefined && <Text>{postCountLabel({ count: row.count, receipts: row.receipts })}</Text>}
         </View>
       </View>;
     })}
@@ -92,13 +97,14 @@ export function renderStatsPdf(data: AdminStats, query: StatsQuery, now: Date) {
         }))} />
       <StatsTable title="Test centres by province" labelHeader="Province" countHeader="Applicants" rows={data.centreProvinces} />
       <StatsTable title="Applicants by test centre" labelHeader="Test centre" countHeader="Applicants" rows={data.centres} />
-      {postStatsGroups(data.posts).map(({ label, title, rows, count, seats }) => <StatsTable key={label} title={title}
+      {postStatsGroups(data.posts).map(({ label, title, rows, count, receipts, seats }) => <StatsTable key={label} title={title}
         bookmark={label + ' post statistics'} labelHeader="Post" countHeader="Applications" extraHeaders={['BPS', 'Seats']}
+        receiptHeader={'Receipt\nuploaded'} note={postReceiptLegend}
         rows={rows.map((row) => ({
           label: row.streams ? row.label + '\n' + postStreamCounts(row.streams) : row.label,
-          count: row.count, cells: [row.bps, row.seats],
+          count: row.count, receipts: row.receipts, cells: [row.bps, row.seats],
         }))}
-        total={{ label: 'Total', count, cells: ['—', seats] }} />)}
+        total={{ label: 'Total', count, receipts, cells: ['—', seats] }} />)}
       <StatsTable title="Applicants by region" labelHeader="Province" countHeader="Applicants" rows={data.provinces} />
       <StatsTable title="Top 10 districts" labelHeader="District and province" countHeader="Applicants"
         rows={data.districts.map((row) => ({ label: row.district + ' (' + row.province + ')', count: row.count }))} />

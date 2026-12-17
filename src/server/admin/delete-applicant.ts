@@ -2,7 +2,7 @@ import 'server-only';
 import { eq, or, sql } from 'drizzle-orm';
 import type { z } from 'zod';
 import { cnicMismatch, deleteApplicantSchema, hasPaymentRecord } from '@/features/admin/delete-applicant';
-import { deleteReasonLabel } from '@/features/admin/delete-reasons';
+import { deleteReasonLabel } from '@/features/admin/reasons';
 import { postKeys } from '@/features/application/data/posts';
 import { cnicSchema } from '@/features/application/schema/cnic';
 import { valueAtPath } from '@/features/application/locked-fields';
@@ -60,7 +60,7 @@ export async function deleteApplicant(db: Database, id: string, adminId: string,
 
     const storedName = valueAtPath(application?.data, 'personal.fullName');
     // Redact identifiers if staff included the candidate's contact details in the explanation.
-    let reason = deleteReasonLabel(input.reasonCode, input.reasonText).replace(/\d(?:[\s-]*\d){12}/g, (value) =>
+    let reason = deleteReasonLabel(input).replace(/\d(?:[\s-]*\d){12}/g, (value) =>
       cnicSchema.safeParse(value).data === cnic.data ? '[CNIC redacted]' : value);
     for (const value of [account.email, account.mobile]) {
       if (value) reason = reason.replaceAll(value, '[contact redacted]');

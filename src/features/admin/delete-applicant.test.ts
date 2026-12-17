@@ -1,11 +1,11 @@
 import { expect, it } from 'vitest';
 import { deleteApplicantSchema } from './delete-applicant';
-import { deleteReasonLabel, deleteReasons } from './delete-reasons';
+import { deleteReasonLabel, staffReasons } from './reasons';
 
 const confirmCnic = '82303-8146000-1';
 
 it('lists exactly the approved reasons in order', () => {
-  expect(Object.values(deleteReasons)).toEqual([
+  expect(Object.values(staffReasons)).toEqual([
     'Testing fee not paid', 'Testing fee not verified from bank', 'Fake banking slip', 'Other',
   ]);
 });
@@ -18,7 +18,7 @@ it.each([
 ] as const)('accepts %s and records "%s"', (reasonCode, reasonText, label) => {
   const result = deleteApplicantSchema.safeParse({ reasonCode, reasonText, confirmCnic });
   expect(result.success).toBe(true);
-  expect(deleteReasonLabel(result.data!.reasonCode, result.data!.reasonText)).toBe(label);
+  expect(deleteReasonLabel(result.data!)).toBe(label);
 });
 
 it.each([
