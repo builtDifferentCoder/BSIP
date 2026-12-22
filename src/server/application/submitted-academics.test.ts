@@ -9,6 +9,8 @@ import type { Database } from '../db/connection';
 import { applicationEdits, users } from '../db/schema';
 import { migrateTemporaryPostgres } from '../db/temporary-postgres.test-support';
 import type { AssetStorage } from '../storage/r2';
+import { buildVoucherView } from '../voucher/build';
+import { voucherCandidate } from '../voucher/__tests__/fixtures';
 import { createApplicationService } from './service';
 
 vi.mock('server-only', () => ({}));
@@ -30,8 +32,8 @@ it('edits and removes draft academics, then audits appends and locks every saved
       deleteObject: async () => {},
       createUploadUrl: async () => { throw new Error('This test uses existing uploads.'); },
     };
-    const service = createApplicationService(db as unknown as Database, storage, config, () => ({
-      prefix: 'TEST-', validDays: 14,
+    const service = createApplicationService(db as unknown as Database, storage, { ...config, closingDate: '2026-12-24' }, () => ({
+      prefix: 'TEST-',
       bank: { bankName: 'Bank', accountTitle: 'Test', accountNumber: '1234', iban: 'PK00TEST', branch: '', branchCode: '' },
     }));
     const complete = applicationFixture('driver');
@@ -51,6 +53,9 @@ it('edits and removes draft academics, then audits appends and locks every saved
     }
 
     const voucher = await service.submit(owner, { values: complete });
+    expect(voucher).toMatchObject({ status: 'pending', dueDate: '2026-12-24' });
+    const view = buildVoucherView(voucher, voucherCandidate(voucher));
+    expect(view.details).toContainEqual({ label: 'Due date', value: '24-Dec-2026' });
     const saved = (await service.getMine(owner)).application!;
     const appended = await service.updateSubmitted(owner, {
       version: saved.version, values: submittedPatch({ ...(saved.data as DraftValues), academics: [first, second, third] }),

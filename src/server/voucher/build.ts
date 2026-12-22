@@ -18,11 +18,14 @@ export type VoucherCandidate = {
   postLicenceStreams?: unknown;
 };
 
-const dateLabel = new Intl.DateTimeFormat('en-PK', { dateStyle: 'medium', timeZone: 'Asia/Karachi' });
+const calendarDate = new Intl.DateTimeFormat('en-US', { day: '2-digit', month: 'short', year: 'numeric', timeZone: 'Asia/Karachi' });
 const timestamp = new Intl.DateTimeFormat('en-PK', { dateStyle: 'medium', timeStyle: 'short', timeZone: 'Asia/Karachi' });
 
+/** Formats a stored calendar date or a timestamp as its Asia/Karachi date, for example 24-Dec-2026. */
 export function formatPortalDate(date: string | Date) {
-  return dateLabel.format(typeof date === 'string' ? new Date(date + 'T00:00:00Z') : date);
+  const parts = calendarDate.formatToParts(typeof date === 'string' ? new Date(date + 'T00:00:00+05:00') : date);
+  const part = (type: Intl.DateTimeFormatPartTypes) => parts.find((entry) => entry.type === type)?.value;
+  return [part('day'), part('month'), part('year')].join('-');
 }
 
 export function formatPortalTimestamp(date: Date) {

@@ -24,7 +24,7 @@
 | Can the user replace an `unverified` receipt? | Keep the submitted receipt immutable. A replacement workflow after rejection still needs a client decision. |
 | How much must the receipt show? | The paid amount must be at least the voucher amount. |
 | Are the post-submission locks complete? | Use the [locked-field list](backend.md#d-fields-locked-after-submission) until the client confirms any changes. The whole revised technical licence evidence block is locked. |
-| Does the voucher expire after `VOUCHER_VALID_DAYS`? | Display the due date. Accept receipts after it when all receipt checks pass. |
+| Does the voucher expire after its due date? | Display the due date. Accept receipts after it when all receipt checks pass. |
 
 | Which test centres should be offered? | Use district headquarters for configured provinces. Confirm headquarters and labels with NTAS. |
 | Which fields determine region? | Group by postal province and district. Domicile is free text. |

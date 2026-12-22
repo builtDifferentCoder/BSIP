@@ -20,7 +20,7 @@ import type { Database, Transaction } from '../db/connection';
 import { applications, applicationDocuments, applicationEdits, pendingAssetDeletions, vouchers, users, type Application } from '../db/schema';
 import { documentSlot, splitDocuments, toFileRef, withDocuments, type DocumentSlot } from './documents';
 import { fileField, uploadFormat } from './file-fields';
-import { applicationSettings, voucherSettings, type VoucherSettings } from './settings';
+import { applicationSettings, voucherDueDate, voucherSettings, type VoucherSettings } from './settings';
 
 type Executor = Database | Transaction;
 export type ApplicationWrite = { values: Record<string, unknown>; version?: number | null };
@@ -368,8 +368,7 @@ export function createApplicationService(
           if (!personal || !posts) throw new Error('Submission validation did not produce a complete application.');
           const { feeTotal } = deriveApplicationTotals(authoritative, config);
           const now = new Date();
-          const dueDate = new Date(config.today + 'T00:00:00Z');
-          dueDate.setUTCDate(dueDate.getUTCDate() + payment.validDays);
+          const dueDate = voucherDueDate(config);
           await tx.update(applications).set({
             status: 'submitted', version: row.version + 1, data: files.data, ...extractedLocation(authoritative),
             fullName: personal.fullName, fatherName: personal.fatherName, dateOfBirth: personal.dateOfBirth,
@@ -380,7 +379,7 @@ export function createApplicationService(
           const voucherNo = payment.prefix + config.today.slice(0, 4) + '-' + sequence.rows[0].value.padStart(6, '0');
           const [voucher] = await tx.insert(vouchers).values({
             voucherNo, applicationId: row.id, userId, amount: feeTotal, feePerPost: config.feePerPost,
-            posts, bankSnapshot: { ...payment.bank, feeCategories: feeBreakdown(posts, config.feePerPost, authoritative.postLicenceStreams).map(({ category }) => category) }, issuedAt: now, dueDate: dueDate.toISOString().slice(0, 10),
+            posts, bankSnapshot: { ...payment.bank, feeCategories: feeBreakdown(posts, config.feePerPost, authoritative.postLicenceStreams).map(({ category }) => category) }, issuedAt: now, dueDate,
           }).returning();
           return voucher;
         });

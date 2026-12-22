@@ -2,7 +2,7 @@ import { randomInt, randomUUID } from 'node:crypto';
 import { eq } from 'drizzle-orm';
 import { afterAll, expect, it, vi } from 'vitest';
 import { requireDatabaseUrl } from '@/lib/env';
-import { applicationFixture, config, fileRef, technicalFixture } from '@/features/application/__tests__/fixtures';
+import { applicationFixture, config as formConfig, fileRef, technicalFixture } from '@/features/application/__tests__/fixtures';
 import { submittedPatch } from '@/features/application/local-backup/editable';
 import type { DraftValues } from '@/features/application/schema/draft';
 import { createDatabase, type Transaction } from '../db/connection';
@@ -18,8 +18,9 @@ vi.mock('server-only', () => ({}));
 const dbConnection = createDatabase(requireDatabaseUrl('DATABASE_URL_TEST'));
 afterAll(async () => { await dbConnection.pool.end(); });
 
+const config = { ...formConfig, closingDate: '2026-12-24' };
 const settings = {
-  prefix: 'TEST-', validDays: 14, bank: {
+  prefix: 'TEST-', bank: {
     bankName: 'DEMO Bank', accountTitle: 'Test', accountNumber: '0000', iban: 'DEMO',
     branch: 'Demo branch', branchCode: '0000',
   },
@@ -141,7 +142,7 @@ it('rejects invalid eligibility and files, trusts server fees, issues one vouche
     } })).rejects.toMatchObject({ status: 422 });
 
     const voucher = await service.submit(owner, { values: { ...values, feeTotal: 1, feePerPost: 1 } });
-    expect(voucher).toMatchObject({ amount: 3000, status: 'pending', feePerPost: config.feePerPost, dueDate: '2026-05-15' });
+    expect(voucher).toMatchObject({ amount: 3000, status: 'pending', feePerPost: config.feePerPost, dueDate: '2026-12-24' });
     expect(voucher.voucherNo).toMatch(/^TEST-2026-\d{6,}$/);
     await expect(service.submit(owner, { values })).rejects.toMatchObject({ status: 409, code: 'ALREADY_SUBMITTED' });
     await expect(service.saveDraft(owner, { version: 2, values })).rejects.toMatchObject({ status: 409, code: 'SUBMITTED' });

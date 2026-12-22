@@ -3,6 +3,7 @@ import { Document, Page, StyleSheet, Text, View, renderToBuffer } from '@react-p
 import { site } from '@/config/site';
 import { postCountLabel, postReceiptLegend, postStatsGroups, postStreamCounts, statsTiles, type StatsQuery } from '@/features/admin/stats';
 import type { ApplicantStatus } from '@/features/admin/status-colors';
+import { exportFilename } from './export-filename';
 import type { AdminStats } from './stats';
 
 const green = '#006017';
@@ -68,11 +69,7 @@ const rangeLabels = { '7d': 'Last 7 days', '30d': 'Last 30 days', all: 'All time
 const timeZone = 'Asia/Karachi';
 
 export function statsPdfFilename(now: Date) {
-  const parts = new Intl.DateTimeFormat('en-CA', {
-    timeZone, year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23',
-  }).formatToParts(now);
-  const values = Object.fromEntries(parts.map(({ type, value }) => [type, value]));
-  return `BASIP-stats-${values.year}-${values.month}-${values.day}-${values.hour}${values.minute}.pdf`;
+  return exportFilename('stats', 'pdf', now);
 }
 
 export function renderStatsPdf(data: AdminStats, query: StatsQuery, now: Date) {

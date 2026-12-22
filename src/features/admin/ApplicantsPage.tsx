@@ -140,6 +140,9 @@ export function ApplicantsPage({ data, query, id, invalidFilter, isSuper }: {
   return <>
     <Card>
       <h2>Applicants</h2>
+      <div className="admin-controls">
+        <a href="/api/admin/exports/unpaid-applicants.xlsx" className="btn btn-outline" download>Export unpaid applicants (Excel)</a>
+      </div>
       {invalidFilter && <p className="result warn">Some applicant filters were invalid. Showing the default list.</p>}
       <div className="admin-controls applicant-tabs" aria-label="Applicant status" role="group">
         {statuses.map((status) => <button type="button" key={status}
