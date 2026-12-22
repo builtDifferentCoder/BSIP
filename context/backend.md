@@ -27,7 +27,7 @@ Database names use snake_case. TypeScript uses camelCase. Times use timestamp wi
 | `login_attempts` | `id` primary key. `cnic`, `ip`, `succeeded` bool, `created_at`. Count failed attempts using the normalized CNIC and incoming IP. |
 | `site_counters` | `key` text primary key, `count` bigint default 0 and `updated_at`. Migration 0019 adds the `home_visits` row. No personal data is stored. |
 
-Use the Postgres `voucher_no_seq` sequence, formatting the prefix, issue year and padded sequence as `{VOUCHER_PREFIX}{YYYY}-{6-digit zero-padded sequence}`. Example `BASIP-VCH-2026-000042`. Compute and snapshot the posts, fee and bank details from trusted server data at issuance. Issue the voucher in the same transaction that submits the application. Check the version when saving a draft. Lock submission so concurrent submissions cannot issue multiple vouchers. After submission, compare locked paths and put any submitted edit and its audit row in the same transaction.
+Use the Postgres `voucher_no_seq` sequence, formatting the prefix, issue year and padded sequence as `{VOUCHER_PREFIX}{YYYY}-{6-digit zero-padded sequence}`. Example `BASIP-VCH-2026-000042`. Compute and snapshot the posts, fee and bank details from trusted server data at issuance. Set `due_date` to `NEXT_PUBLIC_CLOSING_DATE`, a calendar date payable until the end of that day in Asia/Karachi. Migration `0020_voucher_closing_due_date` sets it to 2026-12-24 on vouchers issued earlier. Issue the voucher in the same transaction that submits the application. Check the version when saving a draft. Lock submission so concurrent submissions cannot issue multiple vouchers. After submission, compare locked paths and put any submitted edit and its audit row in the same transaction.
 
 ## C. Voucher lifecycle
 
@@ -129,7 +129,7 @@ Compress JPG, JPEG and PNG in the browser before uploading or backing up a picke
 
 ## Admin contract
 
-Staff use a separate cookie, signing secret and JWT audience. The admin APIs cover authentication, staff management, applicants, voucher verification and statistics. Audit successful logins, staff creation, password changes, applicant views, receipt review and statistics export. Never store passwords, tokens or signed links in the audit log.
+Staff use a separate cookie, signing secret and JWT audience. The admin APIs cover authentication, staff management, applicants, voucher verification and statistics. Audit successful logins, staff creation, password changes, applicant views, receipt review, the statistics export and the unpaid applicants export. Never store passwords, tokens or signed links in the audit log.
 
 Copy existing staff identities from users before moving the verifier foreign key. On submit and submitted edits, index the test centre and postal province and district. Store specified district text for Other. Verification requires both the verifier and timestamp in the transition update.
 
@@ -146,6 +146,8 @@ Only admin login is public. The cookie is HTTP-only, SameSite=Strict, Secure in 
 ### Applicant review
 
 The applicant API uses parameterized joined pagination with matching status counts in one statement. The filters narrow both the rows and tab counts. The Unverified tab shows a table ordered by oldest receipt. Selecting a candidate opens the read-only application and audits the view. Staff can use View receipt on a row to open a separate dialog. The protected GET `/api/admin/vouchers/[voucherId]/receipt` issues a short-lived receipt link on demand.
+
+GET `/api/admin/exports/unpaid-applicants.xlsx` requires a staff session and downloads submitted applications whose voucher is `pending`, one row per applicant, oldest submission first. One query loads the rows. Mobile (the application's number, or the account's when it is empty) and CNIC are text cells, the amount is a number and the submission time is an Asia/Karachi date cell. The response uses `Cache-Control: no-store` and audits `export.unpaid` with the row count.
 
 ### Applicant deletion
 

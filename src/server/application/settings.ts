@@ -22,7 +22,13 @@ export function applicationSettings(now = new Date()): ApplicationConfig {
   };
 }
 
-export type VoucherSettings = { prefix: string; validDays: number; bank: BankSnapshot };
+export type VoucherSettings = { prefix: string; bank: BankSnapshot };
+
+/** Every voucher is payable until the end of the closing date in Asia/Karachi. The column holds that calendar date. */
+export function voucherDueDate({ closingDate }: Pick<ApplicationConfig, 'closingDate'>) {
+  if (!closingDate) throw new Error('Set NEXT_PUBLIC_CLOSING_DATE before issuing vouchers.');
+  return closingDate;
+}
 
 export function isDemoBank(bank: BankSnapshot) {
   return [bank.bankName, bank.accountTitle, bank.branch].some((value) => /\bdemo\b/i.test(value)) ||
@@ -36,5 +42,5 @@ export function voucherSettings(): VoucherSettings {
     iban: env.BANK_IBAN, branch: env.BANK_BRANCH, branchCode: env.BANK_BRANCH_CODE,
   };
   if (/^demo branch$/i.test(bank.branch) && !isDemoBank({ ...bank, branch: '' })) bank.branch = '';
-  return { prefix: env.VOUCHER_PREFIX, validDays: env.VOUCHER_VALID_DAYS, bank };
+  return { prefix: env.VOUCHER_PREFIX, bank };
 }

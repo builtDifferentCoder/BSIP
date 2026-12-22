@@ -15,6 +15,7 @@ import { GET as download } from '@/app/api/admin/vouchers/[voucherId]/pdf/route'
 import { GET as uploadedReceipt } from '@/app/api/admin/vouchers/[voucherId]/receipt/route';
 import { POST as reject } from '@/app/api/admin/vouchers/[voucherId]/reject/route';
 import { POST as verifyRejected } from '@/app/api/admin/vouchers/[voucherId]/verify-rejected/route';
+import { GET as exportUnpaid } from '@/app/api/admin/exports/unpaid-applicants.xlsx/route';
 import { GET as exportStats } from '@/app/api/admin/stats/pdf/route';
 import { GET as candidateVoucher } from '@/app/api/vouchers/me/route';
 import { POST as verify } from '@/app/api/admin/vouchers/[voucherId]/verify/route';
@@ -64,6 +65,7 @@ it('separates sessions, protects every admin route and audits successful staff a
     ['/api/admin/applicants/' + voucherId, detail], [voucherPath + '/pdf', download],
     [voucherPath + '/receipt', uploadedReceipt], [voucherPath + '/reject', reject, {}], [voucherPath + '/verify', verify, {}],
     [voucherPath + '/verify-rejected', verifyRejected, {}], ['/api/admin/stats/pdf', exportStats],
+    ['/api/admin/exports/unpaid-applicants.xlsx', exportUnpaid],
     ['/api/admin/stats', stats], ['/api/admin/stats', refreshStats, {}],
   ];
   try {

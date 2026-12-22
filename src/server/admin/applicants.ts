@@ -17,18 +17,18 @@ import { buildVoucherView, type VoucherCandidate } from '../voucher/build';
 import { receiptDetails } from '../voucher/service';
 import { applicantStatus, overallApplicantStatus } from './applicant-status';
 
-const ownedVoucher = and(eq(vouchers.applicationId, applications.id), eq(vouchers.userId, users.id));
-const fullName = sql<string>`coalesce(${applications.fullName}, nullif(${applications.data}#>>'{personal,fullName}', ''), ${users.fullName})`;
-const cnic = sql<string | null>`coalesce(${users.cnic}::text, ${applications.cnic}::text, ${applications.data}#>>'{personal,cnic}')`;
+export const ownedVoucher = and(eq(vouchers.applicationId, applications.id), eq(vouchers.userId, users.id));
+export const fullName = sql<string>`coalesce(${applications.fullName}, nullif(${applications.data}#>>'{personal,fullName}', ''), ${users.fullName})`;
+export const cnic = sql<string | null>`coalesce(${users.cnic}::text, ${applications.cnic}::text, ${applications.data}#>>'{personal,cnic}')`;
 const testCentre = sql<string | null>`coalesce(${applications.testCentre}, ${applications.data}->>'testCenter')`;
 const province = sql<string | null>`coalesce(${applications.province}, ${applications.data}#>>'{personal,address,province}')`;
-const posts = sql`coalesce(${applications.posts}, ARRAY(
+export const posts = sql`coalesce(${applications.posts}, ARRAY(
   SELECT jsonb_array_elements_text(${applications.data}->'posts')
 ))`.mapWith(applications.posts);
-const mobile = sql<string | null>`${applications.data}#>>'{personal,mobile}'`;
+export const mobile = sql<string | null>`${applications.data}#>>'{personal,mobile}'`;
 const validPosts = new Set<string>(postKeys);
 
-function labelledPosts(keys: PostKey[] | null, streams: unknown) {
+export function labelledPosts(keys: PostKey[] | null, streams: unknown) {
   return (keys ?? []).filter((key) => validPosts.has(key)).map((key) => ({ key, label: postLabel(key, streams) }));
 }
 

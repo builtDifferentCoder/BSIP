@@ -200,12 +200,10 @@ export function loadR2Env() {
 export function loadVoucherEnv() {
   return readEnv(z.object({
     VOUCHER_PREFIX: text.default('BASIP-VCH-'),
-    VOUCHER_VALID_DAYS: integer.positive().default(14),
     BANK_NAME: text, BANK_ACCOUNT_TITLE: text, BANK_ACCOUNT_NUMBER: text,
     BANK_IBAN: text, BANK_BRANCH: z.string().trim().default(''), BANK_BRANCH_CODE: text,
   }), {
     VOUCHER_PREFIX: process.env.VOUCHER_PREFIX || undefined,
-    VOUCHER_VALID_DAYS: process.env.VOUCHER_VALID_DAYS || undefined,
     BANK_NAME: process.env.BANK_NAME || undefined,
     BANK_ACCOUNT_TITLE: process.env.BANK_ACCOUNT_TITLE || undefined,
     BANK_ACCOUNT_NUMBER: process.env.BANK_ACCOUNT_NUMBER || undefined,

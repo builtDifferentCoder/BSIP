@@ -115,6 +115,8 @@ Keep the reference gold 2px focus outline visible on every interactive element. 
 
 Reuse the sample header, cards, tables, buttons and result boxes. Admin pages can use a wrap up to 1200px for tables and charts.
 
+The Applicants card has an outline “Export unpaid applicants (Excel)” button under its heading. It ignores the list filters.
+
 ## Charts
 
 Use the brand green with gold hover and neutral grid lines. Each dashboard card gets its own row. At desktop widths, align each bar chart and its exact-value table side by side. Stack them on smaller screens. Keep the two post charts and the registration chart stacked above their tables at every width. Status charts and badges share the same status colors. Post chart labels read `15 (9)` for applications and receipts uploaded, with a muted legend under the chart title.

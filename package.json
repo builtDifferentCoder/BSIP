@@ -34,6 +34,7 @@
     "bcryptjs": "^3.0.3",
     "browser-image-compression": "^2.0.2",
     "drizzle-orm": "^0.45.4",
+    "exceljs": "^4.4.0",
     "idb-keyval": "^6.3.0",
     "jose": "^6.2.19",
     "next": "16.5.0",

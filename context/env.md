@@ -34,7 +34,7 @@ The default portal branding is Noble Training and Assessment Services (NTAS). Ex
 | `NEXT_PUBLIC_RECRUITMENT_YEAR` | Public | `2026` | Screening year and year cap for experience fields |
 | `NEXT_PUBLIC_FEE_PER_POST` | Public | `1500` | Fee in rupees for each selected category. The variable name is retained for deployment compatibility. |
 | `NEXT_PUBLIC_CURRENCY_LABEL` | Public | `Rs.` | Currency display prefix |
-| `NEXT_PUBLIC_CLOSING_DATE` | Public | `2026-12-24` | Default closing date shown on the homepage and in the terms. It is also the age calculation reference and inclusive cutoff for post-submission centre changes in Asia/Karachi. An empty value uses today for age and leaves centre changes open. |
+| `NEXT_PUBLIC_CLOSING_DATE` | Public | `2026-12-24` | Default closing date shown on the homepage and in the terms. It is also the age calculation reference and inclusive cutoff for post-submission centre changes in Asia/Karachi. It is the due date of every new voucher, payable until the end of that day in Asia/Karachi. An empty value uses today for age, leaves centre changes open and blocks submission because no voucher can be issued. |
 | `NEXT_PUBLIC_BASIP_ADVERTISEMENT_URL` | Public | `https://basip.gov.pk/page/basip-non-gazetted-advertisement` | Advertisement page on the BASIP website, linked from the homepage in a new tab |
 | `NEXT_PUBLIC_ADVERTISEMENT_PATH` | Public | `/downloads/basip-advertisement.pdf` | Advertisement PDF served from the public directory. Update or remove any former JPEG override before deploying. |
 | `NEXT_PUBLIC_USER_GUIDE_PATH` | Public | `/downloads/basip-advertisement.pdf` | User guide PDF served from the public directory |
@@ -80,7 +80,6 @@ Set `RESOURCE_MATERIAL_TECHNICAL_URL` and `RESOURCE_MATERIAL_NONTECHNICAL_URL` t
 | `R2_UPLOAD_URL_TTL_SECONDS` | `300` | Presigned PUT lifetime in seconds |
 | `R2_SIGNED_URL_TTL_SECONDS` | `600` | Presigned GET lifetime in seconds |
 | `VOUCHER_PREFIX` | `BASIP-VCH-` | Prefix for issued, server-generated voucher numbers |
-| `VOUCHER_VALID_DAYS` | `14` | Days from issue to the displayed due date |
 | `BANK_NAME` | `Askari Bank` | Bank name snapshotted on voucher issuance |
 | `BANK_ACCOUNT_TITLE` | `Noble Training & Assessment` | Account title snapshotted on issuance |
 | `BANK_ACCOUNT_NUMBER` | `03110200008013` | Account number snapshotted on issuance |
