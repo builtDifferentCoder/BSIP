@@ -23,11 +23,12 @@ it('moves every existing voucher to the closing date, changes nothing else and r
     `);
     const others = () => db.query("SELECT to_jsonb(v) - 'due_date' AS voucher FROM vouchers v ORDER BY voucher_no");
     const before = (await others()).rows;
-    await migrateTemporaryPostgres(db, 20, 20);
-
-    expect((await db.query('SELECT status, due_date::text FROM vouchers ORDER BY voucher_no')).rows).toEqual(
-      ['pending', 'unverified', 'verified', 'rejected'].map((status) => ({ status, due_date: '2026-12-24' })));
-    expect((await others()).rows).toEqual(before);
+    for (const [migration, closingDate] of [[20, '2026-12-24'], [21, '2026-12-31']] as const) {
+      await migrateTemporaryPostgres(db, migration, migration);
+      expect((await db.query('SELECT status, due_date::text FROM vouchers ORDER BY voucher_no')).rows).toEqual(
+        ['pending', 'unverified', 'verified', 'rejected'].map((status) => ({ status, due_date: closingDate })));
+      expect((await others()).rows).toEqual(before);
+    }
     await expect(db.exec("UPDATE vouchers SET due_date = '2027-01-01'")).rejects.toMatchObject({ code: '23514' });
     expect((await db.query("SELECT tgname FROM pg_trigger WHERE tgrelid = 'vouchers'::regclass AND tgenabled <> 'O'")).rows).toEqual([]);
   } finally {

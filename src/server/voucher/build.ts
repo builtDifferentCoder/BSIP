@@ -21,7 +21,7 @@ export type VoucherCandidate = {
 const calendarDate = new Intl.DateTimeFormat('en-US', { day: '2-digit', month: 'short', year: 'numeric', timeZone: 'Asia/Karachi' });
 const timestamp = new Intl.DateTimeFormat('en-PK', { dateStyle: 'medium', timeStyle: 'short', timeZone: 'Asia/Karachi' });
 
-/** Formats a stored calendar date or a timestamp as its Asia/Karachi date, for example 24-Dec-2026. */
+/** Formats a stored calendar date or a timestamp as its Asia/Karachi date, for example 31-Dec-2026. */
 export function formatPortalDate(date: string | Date) {
   const parts = calendarDate.formatToParts(typeof date === 'string' ? new Date(date + 'T00:00:00+05:00') : date);
   const part = (type: Intl.DateTimeFormatPartTypes) => parts.find((entry) => entry.type === type)?.value;

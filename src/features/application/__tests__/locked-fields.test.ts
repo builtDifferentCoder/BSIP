@@ -67,8 +67,8 @@ it('reports editable value changes for the submitted audit log', () => {
 });
 
 it('allows test centre changes through the closing date inclusive', () => {
-  expect(canChangeTestCentre('2026-12-21', '2026-12-22')).toBe(true);
-  expect(canChangeTestCentre('2026-12-22', '2026-12-22')).toBe(true);
-  expect(canChangeTestCentre('2026-12-23', '2026-12-22')).toBe(false);
+  expect(canChangeTestCentre('2026-12-30', '2026-12-31')).toBe(true);
+  expect(canChangeTestCentre('2026-12-31', '2026-12-31')).toBe(true);
+  expect(canChangeTestCentre('2027-01-01', '2026-12-31')).toBe(false);
   expect(canChangeTestCentre('2026-12-23')).toBe(true);
 });
