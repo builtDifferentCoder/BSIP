@@ -32,7 +32,7 @@ it('saves trusted file metadata, cleans up replacements and preserves submission
     };
     const database = db as unknown as Database;
     const bank = { prefix: 'TEST-', bank: voucherFixture().bankSnapshot };
-    const service = createApplicationService(database, storage, { ...config, closingDate: '2026-12-24' }, () => bank);
+    const service = createApplicationService(database, storage, { ...config, closingDate: '2026-12-31' }, () => bank);
     const photo = { key: 'basip/' + id + '/personal-photo-old.jpg', originalFilename: 'old.jpg' };
     const newer = { key: 'basip/' + id + '/personal-photo-new.jpg', originalFilename: 'new.jpg' };
     const bundle = { key: 'basip/' + id + '/documents-bundle-1.pdf', originalFilename: 'bundle.pdf' };

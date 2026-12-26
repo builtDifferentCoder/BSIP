@@ -35,16 +35,16 @@ it('formats the issued voucher using its fee, posts, bank snapshot and candidate
 });
 
 it('uses the closing date as the due date and refuses to guess one', () => {
-  expect(voucherDueDate({ closingDate: '2026-12-24' })).toBe('2026-12-24');
+  expect(voucherDueDate({ closingDate: '2026-12-31' })).toBe('2026-12-31');
   expect(() => voucherDueDate({ closingDate: '' })).toThrow(/NEXT_PUBLIC_CLOSING_DATE/);
 });
 
 it.each(['UTC', 'Asia/Karachi'])('formats portal dates as Asia/Karachi calendar dates in a %s process', (timezone) => {
   const output = execFileSync(process.execPath, ['--conditions=react-server', '--import', 'tsx', '-e', `
     const { formatPortalDate } = require('./src/server/voucher/build.ts');
-    console.log(JSON.stringify(['2026-12-24', new Date('2026-12-24T23:59:59+05:00'), new Date('2026-12-24T00:00:00+05:00')].map(formatPortalDate)));
+    console.log(JSON.stringify(['2026-12-31', new Date('2026-12-31T23:59:59+05:00'), new Date('2026-12-31T00:00:00+05:00')].map(formatPortalDate)));
   `], { encoding: 'utf8', env: { ...process.env, TZ: timezone } });
-  expect(JSON.parse(output)).toEqual(['24-Dec-2026', '24-Dec-2026', '24-Dec-2026']);
+  expect(JSON.parse(output)).toEqual(['31-Dec-2026', '31-Dec-2026', '31-Dec-2026']);
 }, 30_000);
 
 it('renders an A4 PDF with a single page for the complete post catalogue', async () => {

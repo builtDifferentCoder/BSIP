@@ -45,7 +45,7 @@ it('exports only submitted applicants with a pending voucher to staff', async ()
       [user.id, status === 'draft' ? 'draft' : 'submitted', status === 'draft' ? null : submittedAt, { personal: { mobile } }]);
       if (status === 'draft') return user;
       await pg.query(`INSERT INTO vouchers (voucher_no, application_id, user_id, amount, fee_per_post, posts, bank_snapshot, due_date)
-        SELECT $2, id, user_id, 3000, 1500, posts, '{}', '2026-12-24' FROM applications WHERE user_id = $1`, [user.id, 'VCH-' + n]);
+        SELECT $2, id, user_id, 3000, 1500, posts, '{}', '2026-12-31' FROM applications WHERE user_id = $1`, [user.id, 'VCH-' + n]);
       if (status === 'pending') return user;
       await pg.query(`UPDATE vouchers SET status = 'unverified', receipt_key = voucher_no, receipt_content_type = 'image/jpeg',
         receipt_filename = 'receipt.jpg', receipt_bytes = 400, transaction_ref = voucher_no, paid_amount = 3000,

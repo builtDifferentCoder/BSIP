@@ -18,7 +18,7 @@ vi.mock('server-only', () => ({}));
 const dbConnection = createDatabase(requireDatabaseUrl('DATABASE_URL_TEST'));
 afterAll(async () => { await dbConnection.pool.end(); });
 
-const config = { ...formConfig, closingDate: '2026-12-24' };
+const config = { ...formConfig, closingDate: '2026-12-31' };
 const settings = {
   prefix: 'TEST-', bank: {
     bankName: 'DEMO Bank', accountTitle: 'Test', accountNumber: '0000', iban: 'DEMO',
@@ -142,7 +142,7 @@ it('rejects invalid eligibility and files, trusts server fees, issues one vouche
     } })).rejects.toMatchObject({ status: 422 });
 
     const voucher = await service.submit(owner, { values: { ...values, feeTotal: 1, feePerPost: 1 } });
-    expect(voucher).toMatchObject({ amount: 3000, status: 'pending', feePerPost: config.feePerPost, dueDate: '2026-12-24' });
+    expect(voucher).toMatchObject({ amount: 3000, status: 'pending', feePerPost: config.feePerPost, dueDate: '2026-12-31' });
     expect(voucher.voucherNo).toMatch(/^TEST-2026-\d{6,}$/);
     await expect(service.submit(owner, { values })).rejects.toMatchObject({ status: 409, code: 'ALREADY_SUBMITTED' });
     await expect(service.saveDraft(owner, { version: 2, values })).rejects.toMatchObject({ status: 409, code: 'SUBMITTED' });

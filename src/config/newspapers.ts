@@ -35,6 +35,6 @@ export const newspaperNotices: readonly NewspaperNotice[] = [
     path: '/downloads/newspapers/dawn-corrigendum-2026-12-12.jpg',
     downloadName: 'BASIP-Corrigendum-Dawn-12-12-2026.jpg',
     isNew: true,
-    subtitle: 'Last date extended to 24 December 2026',
+    subtitle: 'Last date extended to 31 December 2026',
   },
 ];
