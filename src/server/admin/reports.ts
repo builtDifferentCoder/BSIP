@@ -13,7 +13,7 @@ export function reportConditions(scope: ReturnType<typeof reportScope>) {
     scope.paid ? eq(vouchers.status, 'verified') : undefined,
     scope.unpaid ? sql`${vouchers.status} is distinct from ${'verified'}` : undefined,
     scope.rejected ? eq(vouchers.status, 'rejected') : undefined,
-    scope.keys.length ? sql`${posts} && ARRAY[${sql.join(scope.keys.map(key => sql`${key}`), sql`, `)}]::text[]` : sql`false`,
+    scope.matchingKeys.length ? sql`${posts} && ARRAY[${sql.join(scope.matchingKeys.map(key => sql`${key}`), sql`, `)}]::text[]` : sql`false`,
     scope.minimumPosts === 2 ? sql`cardinality(${posts}) >= 2` : undefined,
   );
 }

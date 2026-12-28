@@ -37,7 +37,8 @@ export default async function ReportsPage({ searchParams }: {
     </Card>
     <Card>
       {download('multiple-posts', 'Candidates with multiple posts')}
-      <p className="muted">At least two distinct matching posts are required. The CSV contains full CNICs.</p>
+      <p className="muted">Matching candidates are shown with all their posts and fees within the selected post type.
+        At least two distinct posts are required. The CSV contains full CNICs.</p>
       {candidates.length ? <div className="admin-table"><table className="acad" aria-label="Candidates with multiple posts">
         <thead><tr>{candidateHeaders.map(label => <th key={label} scope="col">{label}</th>)}</tr></thead>
         <tbody>{candidates.map((row, index) => <tr key={index}>

@@ -1,28 +1,38 @@
 import { z } from 'zod';
 import { postFor, postKeys, technicalPost, type PostKey } from '@/features/application/data/posts';
 import type { PostLicenceStreams } from '@/features/application/data/post-streams';
-import { feeBreakdown } from '@/features/application/logic/fees';
+import { feeBreakdown, feeCategories } from '@/features/application/logic/fees';
 import { totalFee } from '@/features/application/logic/derive';
 import { testCentreLabel } from '@/features/application/test-centers';
 import type { Voucher } from '@/server/db/schema';
 
 const checked = z.literal('1').optional();
+function selections(allowed: readonly string[]) {
+  return z.string().max(allowed.join(',').length).refine(value => {
+    const items = value.split(',');
+    return items.length === new Set(items).size && items.every(item => allowed.includes(item));
+  }).optional();
+}
 export const reportFilters = z.strictObject({
   multiple: checked, submitted: checked, paid: checked, unpaid: checked,
   rejected: checked, technical: checked, nontechnical: checked,
+  category: selections(feeCategories), post: selections(postKeys),
 });
 export type Filters = z.infer<typeof reportFilters>;
 export const downloadQuery = reportFilters.extend({ report: z.enum(['categories', 'multiple-posts']) });
 
 export function reportScope(filters: Filters) {
+  const categories = filters.category?.split(',');
+  const posts = filters.post?.split(',');
+  const keys = postKeys.filter(key => (!filters.technical || technicalPost(key)) &&
+    (!filters.nontechnical || !technicalPost(key)));
   return {
     submitted: Boolean(filters.submitted),
     paid: Boolean(filters.paid),
     unpaid: Boolean(filters.unpaid),
     rejected: Boolean(filters.rejected),
     minimumPosts: filters.multiple ? 2 : 1,
-    keys: postKeys.filter(key => (!filters.technical || technicalPost(key)) &&
-      (!filters.nontechnical || !technicalPost(key))),
+    categories, keys, matchingKeys: keys.filter(key => !posts || posts.includes(key)),
   };
 }
 
@@ -56,12 +66,17 @@ export function buildReports(rows: ApplicationRow[], scope: ReturnType<typeof re
   const total = { category: 'Total', centre: '', ...counts() };
   const candidates = [];
   for (const row of rows) {
-    const selected = scope.keys.filter(key => row.posts?.includes(key));
-    if (selected.length < scope.minimumPosts) continue;
+    const applied = scope.keys.filter(key => row.posts?.includes(key));
+    if (applied.length < scope.minimumPosts) continue;
     const streams = row.streams ?? undefined;
+    const allLines = feeBreakdown(applied, row.fee, streams);
+    const selected = applied.filter(key => scope.matchingKeys.includes(key) &&
+      (!scope.categories || allLines.some(line => scope.categories?.includes(line.category) && line.posts.includes(key))));
+    if (!selected.length) continue;
     const centre = testCentreLabel(row.centre || 'Not selected');
-    const lines = feeBreakdown(selected, row.fee, streams);
-    const fee = totalFee(selected, row.fee, streams);
+    const lines = allLines.filter(line => (!scope.categories || scope.categories.includes(line.category)) &&
+      line.posts.some(key => selected.includes(key)));
+    const fee = lines.reduce((sum, line) => sum + line.fee, 0);
     // A single application may contribute to several categories, but only once to the total.
     count(total, row, fee);
     const missingStream = selected.some(key => !lines.some(line => line.posts.includes(key)));
@@ -72,16 +87,16 @@ export function buildReports(rows: ApplicationRow[], scope: ReturnType<typeof re
       count(group, row, line.fee);
       groups.set(key, group);
     }
-    if (selected.length < 2) continue;
-    const labels = selected.map(key => {
-      const categories = lines.filter(line => line.posts.includes(key)).map(line => line.category);
+    if (applied.length < 2) continue;
+    const labels = applied.map(key => {
+      const categories = allLines.filter(line => line.posts.includes(key)).map(line => line.category);
       const post = postFor(key);
       return post.label + (post.licCat ? ' — ' + (categories.join(', ') || 'Stream not selected') : '');
     });
     candidates.push({
       cnic: row.cnic ?? '', name: row.name, mobile: row.mobile ?? '', posts: labels.join(' | '),
-      postCount: selected.length, centre, submission: row.submittedAt ? 'Submitted' : 'Draft',
-      voucher: row.status ?? 'Not issued', fee,
+      postCount: applied.length, centre, submission: row.submittedAt ? 'Submitted' : 'Draft',
+      voucher: row.status ?? 'Not issued', fee: totalFee(applied, row.fee, streams),
     });
   }
   const categories = [...groups.values()].sort((a, b) =>

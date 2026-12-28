@@ -165,6 +165,8 @@ The staff-only POST `/api/admin/vouchers/[voucherId]/verify` accepts an empty JS
 
 Checkbox changes and reset update the URL and refresh both reports automatically. Downloads are unavailable while new results load.
 
+Optional `category` and `post` parameters accept comma-separated lists of distinct fee category names and catalogue post keys respectively. Match any choice within each list and require the same post to satisfy both lists. Use actual B1/B2 streams. Category totals include only matching fee lines. Multi-post qualification, candidate details and candidate fees retain all posts within the selected technical or non-technical type for each matching application.
+
 Staff use `/admin/reports` and GET `/api/admin/reports?report=categories` or `report=multiple-posts` for CSV. Both accept optional flags set to `1` (multiple, submitted, paid, unpaid, rejected, technical, nontechnical). All flags intersect. Submitted uses submitted_at. Paid requires verification. Unpaid includes missing vouchers, pending, unverified and rejected. Post type filters narrow the selected posts before counting distinct keys and calculating fees. Both types together match no post.
 
 Use feeBreakdown categories (including ATS for ATC) with the stored voucher or application rate and the configured rate for drafts. Count each application once per category and once in the grand total. Only verified vouchers contribute to collected fees. The multi-post table always requires two matching posts and shows the last four CNIC digits. Only its CSV includes full CNICs. Each download audits report.export with staff ID, report, flags and exported row count excluding headers, with IP redacted.
