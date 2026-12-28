@@ -219,6 +219,9 @@ a.btn { font-family: Arial; text-align: center; text-decoration: none; }
 .admin-table details[open] p { min-width: 15ch; white-space: pre-wrap; overflow-wrap: anywhere; }
 .admin-controls { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 12px 0; }
 .admin-controls .btn { width: auto; margin: 0; padding: 8px 12px; font-size: 13px; }
+.report-filters label { display: inline-flex; align-items: center; gap: 6px; margin: 4px 8px 4px 0; cursor: pointer; }
+.report-filters input { width: auto; padding: 0; cursor: pointer; }
+.report-filters input:focus:not(:focus-visible) { outline: none; }
 .applicant-filters { display: grid; grid-template-columns: 2fr repeat(3, minmax(0, 1fr)); gap: 10px; }
 .admin-status { display: inline-block; white-space: nowrap; border-radius: 4px; padding: 3px 7px; font-size: 12px; font-weight: 700; }
 .applicant-name { color: var(--brand-green); background: transparent; border: 0; font: inherit; text-align: left; text-decoration: underline; cursor: pointer; }

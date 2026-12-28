@@ -5,7 +5,7 @@ import { usePathname, useRouter } from 'next/navigation';
 import { useState } from 'react';
 
 const links = [['/admin', 'Dashboard'], ['/admin/applicants', 'Applicants'],
-  ['/admin/admins', 'Admins'], ['/admin/account', 'My account']] as const;
+  ['/admin/reports', 'Reports'], ['/admin/admins', 'Admins'], ['/admin/account', 'My account']] as const;
 
 export function AdminNavigation() {
   const path = usePathname();
