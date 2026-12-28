@@ -67,6 +67,31 @@ it('requires two distinct matching posts, including drafts and excluding duplica
   expect(reports([mixed], { nontechnical: '1' }).categories.map(row => row.category)).toEqual(['Driver']);
 });
 
+it('filters actual streams and counts only selected fees without losing candidate context', () => {
+  const row: Row = { ...base, posts: ['tech-asst-ops', 'driver'], streams: { 'tech-asst-ops': ['B1', 'B2'] } };
+  const data = reports([row, base], { category: 'B2', multiple: '1' });
+  expect(data.categories.map(group => group.category)).toEqual(['B2']);
+  expect(data.total.collected).toBe(10);
+  expect(data.candidates).toHaveLength(1);
+  expect(data.candidates[0]).toMatchObject({ postCount: 2, fee: 30 });
+  expect(reportCsv(data, 'categories').csv).not.toContain('B1');
+  expect(reports([row], { category: 'B1,B2' }).total.collected).toBe(20);
+  expect(reports([{ ...row, streams: { 'tech-asst-ops': ['B1'] } }], { category: 'B2' }).total.paid).toBe(0);
+});
+
+it('requires a selected post to match the selected category and binds only allowed keys', () => {
+  const row: Row = { ...base, posts: ['tech-sup-ats', 'driver'] };
+  expect(reports([row], { post: 'driver', category: 'ATS' }).candidates).toHaveLength(0);
+  const data = reports([row], { post: 'tech-sup-ats', category: 'ATS' });
+  expect(data.categories.map(group => group.category)).toEqual(['ATS']);
+  expect(data.candidates[0].postCount).toBe(2);
+  const filters = reportFilters.parse({ post: 'driver,udc', category: 'Driver,UDC' });
+  expect(new PgDialect().sqlToQuery(reportConditions(reportScope(filters))!).params).toEqual(['udc', 'driver']);
+  expect(downloadQuery.safeParse({ report: 'categories', category: 'B1,B1' }).success).toBe(false);
+  expect(reportFilters.safeParse({ post: 'driver,unknown' }).success).toBe(false);
+  expect(reportFilters.safeParse({ category: 'B3' }).success).toBe(false);
+});
+
 it('validates flags and combines bound status and post predicates', () => {
   expect(reportFilters.safeParse({ paid: 'true' }).success).toBe(false);
   expect(reportFilters.safeParse({ paid: ['1', '1'] }).success).toBe(false);
