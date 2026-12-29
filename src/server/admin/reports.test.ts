@@ -15,6 +15,7 @@ it('projects only the last four digits for the screen and omits identity fields 
   expect(screen).toContain("'g'), 4)");
   const summary = reportQuery(db, scope, 'categories').toSQL().sql;
   expect(summary).not.toMatch(/cnic|mobile|full_name/);
+  expect(reportQuery(db, scope, 'centres').toSQL().sql).not.toMatch(/cnic|mobile|full_name/);
   const csv = reportQuery(db, scope, 'multiple-posts').toSQL().sql;
   expect(csv).toContain('"cnic"');
   expect(csv).not.toContain('right(');
@@ -29,6 +30,24 @@ const base: Row = {
 function reports(rows: Row[], filters: Filters = {}) {
   return buildReports(rows, reportScope(filters));
 }
+
+it('counts distinct submissions and verified vouchers per centre, excluding drafts', () => {
+  const data = reports([base, { ...base, status: 'rejected' }, { ...base, submittedAt: null, status: null },
+    { ...base, centre: 'B', posts: ['tech-asst-ops'], streams: { 'tech-asst-ops': ['B1', 'B2'] } }]);
+  expect(data.summary.headers.slice(0, 4)).toEqual(['Test centre', 'Submitted (verified)', 'B1', 'B2']);
+  expect(data.summary.rows.find(row => row[0] === 'A')?.slice(0, 4)).toEqual(['A', '2 (1)', 2, 0]);
+  expect(data.summary.rows.find(row => row[0] === 'B')?.slice(0, 4)).toEqual(['B', '1 (1)', 1, 1]);
+  expect(data.summary.rows.at(-1)?.slice(0, 4)).toEqual(['Total', '3 (2)', 3, 1]);
+  expect(reportCsv(data, 'centres').csv).toContain('"Total","3 (2)","3","1"');
+});
+
+it('limits summary columns and centre totals to selected categories and posts', () => {
+  const data = reports([base, { ...base, posts: ['tech-sup-fdr'], status: 'pending' }],
+    { category: 'B2', post: 'tech-sup-fdr' });
+  expect(data.summary.headers).toEqual(['Test centre', 'Submitted (verified)', 'B2']);
+  expect(data.summary.rows.at(-1)).toEqual(['Total', '1 (0)', 1]);
+  expect(reports([]).summary.rows.every(row => row[1] === '0 (0)')).toBe(true);
+});
 
 it('keeps unresolved streams visible without inventing a fee', () => {
   const data = reports([{ ...base, posts: ['tech-asst-ops'], streams: null }]);

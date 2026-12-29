@@ -1,6 +1,6 @@
 import { redirect } from 'next/navigation';
 import { Card } from '@/components/ui';
-import { candidateHeaders, categoryHeaders, reportFilters } from '@/features/admin/reports';
+import { candidateHeaders, categoryHeaders, reportFilters, type ReportName } from '@/features/admin/reports';
 import { ReportFilters } from '@/features/admin/ReportFilters';
 import { getAdminSession } from '@/server/admin-auth/session';
 import { loadReports } from '@/server/admin/reports';
@@ -13,9 +13,9 @@ export default async function ReportsPage({ searchParams }: {
   if (!parsed.success) return <Card><p className="result warn">Invalid report filters. <a href="/admin/reports">Reset filters</a></p></Card>;
   const filters = parsed.data;
   const { db } = await import('@/server/db/client');
-  const { categories, total, candidates } = await loadReports(db, filters, 'screen');
+  const { categories, total, candidates, summary } = await loadReports(db, filters, 'screen');
 
-  function download(report: string, label: string) {
+  function download(report: ReportName, label: string) {
     return <div className="admin-controls"><h2>{label}</h2>
       <a className="btn btn-outline" download aria-label={'Download CSV for ' + label}
         href={'/api/admin/reports?' + new URLSearchParams({ report, ...filters })}>Download CSV</a>
@@ -24,6 +24,20 @@ export default async function ReportsPage({ searchParams }: {
 
   return <ReportFilters filters={filters}>
     <Card>
+      {download('centres', 'Applications by test centre')}
+      <p className="muted">Verified payments are in brackets. Each submitted candidate counts once per centre and once
+        in each selected category. ATC posts count under ATS.</p>
+      <div className="admin-table"><table className="acad" aria-label="Applications by test centre">
+        <thead><tr>{summary.headers.map(label => <th key={label} scope="col">{label}</th>)}</tr></thead>
+        <tbody>{summary.rows.map(([centre, ...cells]) => <tr key={centre}>
+          <th scope="row">{centre}</th>
+          {cells.map((value, index) => <td key={summary.headers[index + 1]}>{value}</td>)}
+        </tr>)}</tbody>
+      </table></div>
+    </Card>
+    <Card>
+      <details>
+      <summary>View payment details by category and test centre</summary>
       {download('categories', 'Licence category by test centre')}
       <p className="muted">Each application counts once per fee category and once in the total. ATC posts fall under ATS.
         Only verified fees are collected (Rs).</p>
@@ -34,6 +48,7 @@ export default async function ReportsPage({ searchParams }: {
           <td>{row.paid}</td><td>{row.rejected}</td><td>{row.collected.toLocaleString('en-PK')}</td>
         </tr>)}</tbody>
       </table></div>
+      </details>
     </Card>
     <Card>
       {download('multiple-posts', 'Candidates with multiple posts')}

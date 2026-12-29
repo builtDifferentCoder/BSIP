@@ -1,6 +1,6 @@
 import 'server-only';
 import { and, eq, isNotNull, sql } from 'drizzle-orm';
-import { buildReports, reportScope, type Filters } from '@/features/admin/reports';
+import { buildReports, reportScope, type Filters, type ReportName } from '@/features/admin/reports';
 import type { PostLicenceStreams } from '@/features/application/data/post-streams';
 import { publicEnv } from '@/lib/env';
 import type { Database } from '../db/connection';
@@ -18,10 +18,10 @@ export function reportConditions(scope: ReturnType<typeof reportScope>) {
   );
 }
 
-type ReportView = 'screen' | 'categories' | 'multiple-posts';
+type ReportView = 'screen' | ReportName;
 
 export function reportQuery(db: Pick<Database, 'select'>, scope: ReturnType<typeof reportScope>, view: ReportView) {
-  const summary = view === 'categories';
+  const summary = view === 'categories' || view === 'centres';
   return db.select({
     posts, streams: sql<PostLicenceStreams | null>`${applications.data}->'postLicenceStreams'`,
     centre: sql<string | null>`coalesce(${applications.testCentre}, ${applications.data}->>'testCenter')`,
