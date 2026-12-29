@@ -3,7 +3,7 @@ import { postFor, postKeys, technicalPost, type PostKey } from '@/features/appli
 import type { PostLicenceStreams } from '@/features/application/data/post-streams';
 import { feeBreakdown, feeCategories } from '@/features/application/logic/fees';
 import { totalFee } from '@/features/application/logic/derive';
-import { testCentreLabel } from '@/features/application/test-centers';
+import { testCentreLabel, testCentres } from '@/features/application/test-centers';
 import type { Voucher } from '@/server/db/schema';
 
 const checked = z.literal('1').optional();
@@ -19,7 +19,8 @@ export const reportFilters = z.strictObject({
   category: selections(feeCategories), post: selections(postKeys),
 });
 export type Filters = z.infer<typeof reportFilters>;
-export const downloadQuery = reportFilters.extend({ report: z.enum(['categories', 'multiple-posts']) });
+export const downloadQuery = reportFilters.extend({ report: z.enum(['centres', 'categories', 'multiple-posts']) });
+export type ReportName = z.infer<typeof downloadQuery>['report'];
 
 export function reportScope(filters: Filters) {
   const categories = filters.category?.split(',');
@@ -61,7 +62,13 @@ function count(target: ReturnType<typeof counts>, row: ApplicationRow, amount: n
   if (row.status === 'rejected') target.rejected++;
 }
 
+function centreCounts(centre: string) {
+  return { centre, submitted: 0, verified: 0, categories: new Map<string, number>() };
+}
+
 export function buildReports(rows: ApplicationRow[], scope: ReturnType<typeof reportScope>) {
+  const centres = new Map(testCentres.map(({ label }) => [label, centreCounts(label)]));
+  const centreTotal = centreCounts('Total');
   const groups = new Map<string, ReturnType<typeof counts> & { category: string; centre: string }>();
   const total = { category: 'Total', centre: '', ...counts() };
   const candidates = [];
@@ -81,6 +88,18 @@ export function buildReports(rows: ApplicationRow[], scope: ReturnType<typeof re
     count(total, row, fee);
     const missingStream = selected.some(key => !lines.some(line => line.posts.includes(key)));
     const entries = missingStream ? [...lines, { category: 'Stream not selected', fee: 0 }] : lines;
+    if (row.submittedAt) {
+      const current = centres.get(centre) ?? centreCounts(centre);
+      centres.set(centre, current);
+      // Each fee category occurs once, even when several posts share it.
+      for (const target of [current, centreTotal]) {
+        target.submitted++;
+        if (row.status === 'verified') target.verified++;
+        for (const { category } of entries) {
+          target.categories.set(category, (target.categories.get(category) ?? 0) + 1);
+        }
+      }
+    }
     for (const line of entries) {
       const key = JSON.stringify([line.category, centre]);
       const group = groups.get(key) ?? { category: line.category, centre, ...counts() };
@@ -101,7 +120,16 @@ export function buildReports(rows: ApplicationRow[], scope: ReturnType<typeof re
   }
   const categories = [...groups.values()].sort((a, b) =>
     a.category.localeCompare(b.category) || a.centre.localeCompare(b.centre));
-  return { categories, total, candidates };
+  const columns: string[] = feeCategories.filter(category => !scope.categories || scope.categories.includes(category));
+  if (centreTotal.categories.has('Stream not selected')) columns.push('Stream not selected');
+  const ordered = [...centres.values()].sort((a, b) => a.centre.localeCompare(b.centre));
+  const summary = {
+    headers: ['Test centre', 'Submitted (verified)', ...columns],
+    rows: [...ordered, centreTotal].map(row => [
+      row.centre, row.submitted + ' (' + row.verified + ')', ...columns.map(category => row.categories.get(category) ?? 0),
+    ] as const),
+  };
+  return { categories, total, candidates, summary };
 }
 
 export const categoryHeaders = ['Category', 'Test centre', 'Submitted', 'Paid', 'Rejected', 'Fee collected'];
@@ -114,8 +142,8 @@ export function csvCell(value: string | number) {
   return '"' + prefix + text.replaceAll('"', '""') + '"';
 }
 
-export function reportCsv(data: ReturnType<typeof buildReports>, report: z.infer<typeof downloadQuery>['report']) {
-  const rows = report === 'categories'
+export function reportCsv(data: ReturnType<typeof buildReports>, report: ReportName) {
+  const rows = report === 'centres' ? [data.summary.headers, ...data.summary.rows] : report === 'categories'
     ? [categoryHeaders, ...[...data.categories, data.total].map(row =>
       [row.category, row.centre, row.submitted, row.paid, row.rejected, row.collected])]
     : [candidateHeaders, ...data.candidates.map(row =>

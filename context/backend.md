@@ -163,6 +163,8 @@ The staff-only POST `/api/admin/vouchers/[voucherId]/verify` accepts an empty JS
 
 ### Admin reports
 
+The first table and `report=centres` CSV show one row per configured test centre (including zero counts) plus historical centres with submissions and an overall total. Submitted (verified) counts distinct submitted applications and the subset with verified vouchers. Category columns count submitted candidates once per matching fee category. A dual-stream application contributes to both columns but only once to the centre total. The existing payment breakdown remains expandable.
+
 Checkbox changes and reset update the URL and refresh both reports automatically. Downloads are unavailable while new results load.
 
 Optional `category` and `post` parameters accept comma-separated lists of distinct fee category names and catalogue post keys respectively. Match any choice within each list and require the same post to satisfy both lists. Use actual B1/B2 streams. Category totals include only matching fee lines. Multi-post qualification, candidate details and candidate fees retain all posts within the selected technical or non-technical type for each matching application.
