@@ -4,6 +4,8 @@ import type { PostLicenceStreams } from '@/features/application/data/post-stream
 import { feeBreakdown, feeCategories } from '@/features/application/logic/fees';
 import { totalFee } from '@/features/application/logic/derive';
 import { testCentreLabel, testCentres } from '@/features/application/test-centers';
+import { formatCnic } from '@/features/application/schema/cnic';
+import { formatMobile } from '@/features/application/schema/common';
 import type { Voucher } from '@/server/db/schema';
 
 const checked = z.literal('1').optional();
@@ -21,6 +23,16 @@ export const reportFilters = z.strictObject({
 export type Filters = z.infer<typeof reportFilters>;
 export const downloadQuery = reportFilters.extend({ report: z.enum(['centres', 'categories', 'multiple-posts']) });
 export type ReportName = z.infer<typeof downloadQuery>['report'];
+export const templateSheets = ['verified-candidates', 'verified-centres', 'submitted-candidates',
+  'submitted-centres', 'verified-contacts', 'submitted-contacts'] as const;
+export const templateQuery = reportFilters.extend({
+  file: z.enum(['workbook', ...templateSheets]),
+  format: z.enum(['xlsx', 'csv']),
+  layout: z.enum(['full', 'compact', 'posts']).optional(),
+}).refine(({ file, format, layout }) => file === 'workbook' ? format === 'xlsx' && !layout :
+  !layout || file.endsWith('-candidates'));
+export type TemplateFile = z.infer<typeof templateQuery>['file'];
+export type CandidateLayout = NonNullable<z.infer<typeof templateQuery>['layout']>;
 
 export function reportScope(filters: Filters) {
   const categories = filters.category?.split(',');
@@ -37,7 +49,7 @@ export function reportScope(filters: Filters) {
   };
 }
 
-type ApplicationRow = {
+export type ApplicationRow = {
   posts: PostKey[] | null;
   streams: PostLicenceStreams | null;
   centre: string | null;
@@ -66,6 +78,70 @@ function centreCounts(centre: string) {
   return { centre, submitted: 0, verified: 0, categories: new Map<string, number>() };
 }
 
+// Report labels and ordering follow the supplied centre sheet, independent of the application catalogue.
+export const centreGroups = [
+  ['Islamabad/Rawalpindi', ['Abbottabad', 'Islamabad', 'Rawalpindi']],
+  ['Karachi', ['Hyderabad', 'Karachi', 'Mirpur Khas', 'Quetta']],
+  ['Lahore', ['Faisalabad', 'Gujranwala', 'Gujrat', 'Lahore', 'Sahiwal', 'Sargodha']],
+  ['Multan', ['Bahawalpur', 'Multan']],
+  ['Peshwar', ['Bannu', 'Dera Ghazi Khan', 'Dera Ismail Khan', 'Kohat', 'Mardan', 'Peshawar', 'Saidu Sharif (Swat)']],
+  ['Sukkar', ['Larkana', 'Nawabshah', 'Sukkur']],
+] as const;
+
+type CityCounts = ReturnType<typeof centreCounts>;
+
+function centreSummary(cities: Map<string, CityCounts>, total: CityCounts, columns: string[]) {
+  const remaining = new Map(cities);
+  const rows: [string, string, string, ...(string | number)[]][] = [];
+  function append(city: CityCounts, centre: string, subtotal = false) {
+    rows.push([city.centre, centre, city.submitted + ' (' + city.verified + ')',
+      ...columns.map(category => subtotal ? '' : city.categories.get(category) ?? 0)]);
+  }
+  function group(centre: string, labels: readonly string[]) {
+    const subtotal = centreCounts('Total');
+    const start = rows.length;
+    for (const label of labels) {
+      const city = remaining.get(label);
+      if (!city) continue;
+      remaining.delete(label);
+      append(city, centre);
+      subtotal.submitted += city.submitted;
+      subtotal.verified += city.verified;
+    }
+    if (rows.length > start) append(subtotal, '', true);
+  }
+  for (const [centre, labels] of centreGroups) group(centre, labels);
+  group('Unmapped', [...remaining.keys()].sort());
+  append(total, '');
+  return {
+    title: 'Test Center Wise Candidate Information',
+    headers: ['Test city', 'Test Center', 'Submitted (verified)', ...columns],
+    rows,
+  };
+}
+
+export function matchApplication(row: ApplicationRow, scope: ReturnType<typeof reportScope>) {
+  const applied = scope.keys.filter(key => row.posts?.includes(key));
+  if (applied.length < scope.minimumPosts) return null;
+  const streams = row.streams ?? undefined;
+  const allLines = feeBreakdown(applied, row.fee, streams);
+  const selected = applied.filter(key => scope.matchingKeys.includes(key) &&
+    (!scope.categories || allLines.some(line => scope.categories?.includes(line.category) && line.posts.includes(key))));
+  if (!selected.length) return null;
+  const centre = testCentreLabel(row.centre || 'Not selected');
+  const lines = allLines.filter(line => (!scope.categories || scope.categories.includes(line.category)) &&
+    line.posts.some(key => selected.includes(key)));
+  return { applied, streams, allLines, selected, centre, lines };
+}
+
+export function reportPostLabels({ applied, allLines }: NonNullable<ReturnType<typeof matchApplication>>) {
+  return applied.map(key => {
+    const categories = allLines.filter(line => line.posts.includes(key)).map(line => line.category);
+    const post = postFor(key);
+    return post.label + (post.licCat ? ' — ' + (categories.join(', ') || 'Stream not selected') : '');
+  });
+}
+
 export function buildReports(rows: ApplicationRow[], scope: ReturnType<typeof reportScope>) {
   const centres = new Map(testCentres.map(({ label }) => [label, centreCounts(label)]));
   const centreTotal = centreCounts('Total');
@@ -73,16 +149,9 @@ export function buildReports(rows: ApplicationRow[], scope: ReturnType<typeof re
   const total = { category: 'Total', centre: '', ...counts() };
   const candidates = [];
   for (const row of rows) {
-    const applied = scope.keys.filter(key => row.posts?.includes(key));
-    if (applied.length < scope.minimumPosts) continue;
-    const streams = row.streams ?? undefined;
-    const allLines = feeBreakdown(applied, row.fee, streams);
-    const selected = applied.filter(key => scope.matchingKeys.includes(key) &&
-      (!scope.categories || allLines.some(line => scope.categories?.includes(line.category) && line.posts.includes(key))));
-    if (!selected.length) continue;
-    const centre = testCentreLabel(row.centre || 'Not selected');
-    const lines = allLines.filter(line => (!scope.categories || scope.categories.includes(line.category)) &&
-      line.posts.some(key => selected.includes(key)));
+    const match = matchApplication(row, scope);
+    if (!match) continue;
+    const { applied, streams, selected, centre, lines } = match;
     const fee = lines.reduce((sum, line) => sum + line.fee, 0);
     // A single application may contribute to several categories, but only once to the total.
     count(total, row, fee);
@@ -107,11 +176,7 @@ export function buildReports(rows: ApplicationRow[], scope: ReturnType<typeof re
       groups.set(key, group);
     }
     if (applied.length < 2) continue;
-    const labels = applied.map(key => {
-      const categories = allLines.filter(line => line.posts.includes(key)).map(line => line.category);
-      const post = postFor(key);
-      return post.label + (post.licCat ? ' — ' + (categories.join(', ') || 'Stream not selected') : '');
-    });
+    const labels = reportPostLabels(match);
     candidates.push({
       cnic: row.cnic ?? '', name: row.name, mobile: row.mobile ?? '', posts: labels.join(' | '),
       postCount: applied.length, centre, submission: row.submittedAt ? 'Submitted' : 'Draft',
@@ -122,13 +187,7 @@ export function buildReports(rows: ApplicationRow[], scope: ReturnType<typeof re
     a.category.localeCompare(b.category) || a.centre.localeCompare(b.centre));
   const columns: string[] = feeCategories.filter(category => !scope.categories || scope.categories.includes(category));
   if (centreTotal.categories.has('Stream not selected')) columns.push('Stream not selected');
-  const ordered = [...centres.values()].sort((a, b) => a.centre.localeCompare(b.centre));
-  const summary = {
-    headers: ['Test centre', 'Submitted (verified)', ...columns],
-    rows: [...ordered, centreTotal].map(row => [
-      row.centre, row.submitted + ' (' + row.verified + ')', ...columns.map(category => row.categories.get(category) ?? 0),
-    ] as const),
-  };
+  const summary = centreSummary(centres, centreTotal, columns);
   return { categories, total, candidates, summary };
 }
 
@@ -147,6 +206,8 @@ export function reportCsv(data: ReturnType<typeof buildReports>, report: ReportN
     ? [categoryHeaders, ...[...data.categories, data.total].map(row =>
       [row.category, row.centre, row.submitted, row.paid, row.rejected, row.collected])]
     : [candidateHeaders, ...data.candidates.map(row =>
-      [row.cnic, row.name, row.mobile, row.posts, row.postCount, row.centre, row.submission, row.voucher, row.fee])];
-  return { rowCount: rows.length - 1, csv: '\uFEFF' + rows.map(row => row.map(csvCell).join(',')).join('\r\n') + '\r\n' };
+      [formatCnic(row.cnic), row.name, formatMobile(row.mobile), row.posts, row.postCount, row.centre, row.submission, row.voucher, row.fee])];
+  const title = report === 'centres'
+    ? csvCell(data.summary.title) + ','.repeat(data.summary.headers.length - 1) + '\r\n' : '';
+  return { rowCount: rows.length - 1, csv: '\uFEFF' + title + rows.map(row => row.map(csvCell).join(',')).join('\r\n') + '\r\n' };
 }

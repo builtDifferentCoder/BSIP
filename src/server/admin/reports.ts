@@ -18,10 +18,11 @@ export function reportConditions(scope: ReturnType<typeof reportScope>) {
   );
 }
 
-type ReportView = 'screen' | ReportName;
+type ReportView = 'screen' | ReportName | 'template' | 'template-csv' | 'contacts';
 
 export function reportQuery(db: Pick<Database, 'select'>, scope: ReturnType<typeof reportScope>, view: ReportView) {
   const summary = view === 'categories' || view === 'centres';
+  const detailed = view === 'template' || view === 'template-csv';
   return db.select({
     posts, streams: sql<PostLicenceStreams | null>`${applications.data}->'postLicenceStreams'`,
     centre: sql<string | null>`coalesce(${applications.testCentre}, ${applications.data}->>'testCenter')`,
@@ -29,13 +30,15 @@ export function reportQuery(db: Pick<Database, 'select'>, scope: ReturnType<type
     submittedAt: applications.submittedAt, status: vouchers.status,
     name: summary ? sql<string>`''` : fullName,
     mobile: summary ? sql<null>`null` : sql<string | null>`coalesce(nullif(btrim(${mobile}), ''), ${users.mobile})`,
-    cnic: summary ? sql<null>`null` : view === 'multiple-posts' ? cnic :
+    email: detailed || view === 'contacts' ? users.email : sql<string>`''`,
+    voucherNo: detailed ? vouchers.voucherNo : sql<null>`null`,
+    cnic: summary || view === 'contacts' ? sql<null>`null` : view === 'multiple-posts' || view === 'template-csv' ? cnic :
       sql<string | null>`'*********' || right(regexp_replace(${cnic}, '[^0-9]', '', 'g'), 4)`,
   }).from(applications).innerJoin(users, eq(users.id, applications.userId))
     .leftJoin(vouchers, ownedVoucher).where(reportConditions(scope)).orderBy(applications.id);
 }
 
-export async function loadReports(db: Pick<Database, 'select'>, filters: Filters, view: ReportView) {
+export async function loadReports(db: Pick<Database, 'select'>, filters: Filters, view: 'screen' | ReportName) {
   const scope = reportScope(view === 'multiple-posts' ? { ...filters, multiple: '1' } : filters);
   const rows = await reportQuery(db, scope, view);
   return buildReports(rows, scope);
