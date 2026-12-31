@@ -34,19 +34,38 @@ function reports(rows: Row[], filters: Filters = {}) {
 it('counts distinct submissions and verified vouchers per centre, excluding drafts', () => {
   const data = reports([base, { ...base, status: 'rejected' }, { ...base, submittedAt: null, status: null },
     { ...base, centre: 'B', posts: ['tech-asst-ops'], streams: { 'tech-asst-ops': ['B1', 'B2'] } }]);
-  expect(data.summary.headers.slice(0, 4)).toEqual(['Test centre', 'Submitted (verified)', 'B1', 'B2']);
-  expect(data.summary.rows.find(row => row[0] === 'A')?.slice(0, 4)).toEqual(['A', '2 (1)', 2, 0]);
-  expect(data.summary.rows.find(row => row[0] === 'B')?.slice(0, 4)).toEqual(['B', '1 (1)', 1, 1]);
-  expect(data.summary.rows.at(-1)?.slice(0, 4)).toEqual(['Total', '3 (2)', 3, 1]);
-  expect(reportCsv(data, 'centres').csv).toContain('"Total","3 (2)","3","1"');
+  expect(data.summary.headers.slice(0, 5)).toEqual(['Test city', 'Test Center', 'Submitted (verified)', 'B1', 'B2']);
+  expect(data.summary.rows.find(row => row[0] === 'A')?.slice(0, 5)).toEqual(['A', 'Unmapped', '2 (1)', 2, 0]);
+  expect(data.summary.rows.find(row => row[0] === 'B')?.slice(0, 5)).toEqual(['B', 'Unmapped', '1 (1)', 1, 1]);
+  expect(data.summary.rows.at(-1)?.slice(0, 5)).toEqual(['Total', '', '3 (2)', 3, 1]);
+  expect(reportCsv(data, 'centres').csv).toContain('"Total","","3 (2)","3","1"');
+});
+
+it('groups cities in sheet order with blank category subtotals and a single grand total', () => {
+  const data = reports(['rawalpindi', 'islamabad', 'abbottabad', 'quetta', 'dera-ghazi-khan', 'sukkur']
+    .map((centre, i) => ({ ...base, centre, status: i === 0 ? 'pending' : 'verified' })), { category: 'B1' });
+  const { rows } = data.summary;
+  expect(rows.slice(0, 4)).toEqual([
+    ['Abbottabad', 'Islamabad/Rawalpindi', '1 (1)', 1],
+    ['Islamabad', 'Islamabad/Rawalpindi', '1 (1)', 1],
+    ['Rawalpindi', 'Islamabad/Rawalpindi', '1 (0)', 1],
+    ['Total', '', '3 (2)', ''],
+  ]);
+  expect(rows).toContainEqual(['Quetta', 'Karachi', '1 (1)', 1]);
+  expect(rows).toContainEqual(['Dera Ghazi Khan', 'Peshwar', '1 (1)', 1]);
+  expect(rows).toContainEqual(['Sukkur', 'Sukkar', '1 (1)', 1]);
+  expect(rows.at(-1)).toEqual(['Total', '', '6 (5)', 6]);
+  const { csv, rowCount } = reportCsv(data, 'centres');
+  expect(csv).toContain('"Test Center Wise Candidate Information",,,\r\n"Test city","Test Center","Submitted (verified)","B1"');
+  expect(rowCount).toBe(rows.length);
 });
 
 it('limits summary columns and centre totals to selected categories and posts', () => {
   const data = reports([base, { ...base, posts: ['tech-sup-fdr'], status: 'pending' }],
     { category: 'B2', post: 'tech-sup-fdr' });
-  expect(data.summary.headers).toEqual(['Test centre', 'Submitted (verified)', 'B2']);
-  expect(data.summary.rows.at(-1)).toEqual(['Total', '1 (0)', 1]);
-  expect(reports([]).summary.rows.every(row => row[1] === '0 (0)')).toBe(true);
+  expect(data.summary.headers).toEqual(['Test city', 'Test Center', 'Submitted (verified)', 'B2']);
+  expect(data.summary.rows.at(-1)).toEqual(['Total', '', '1 (0)', 1]);
+  expect(reports([]).summary.rows.every(row => row[2] === '0 (0)')).toBe(true);
 });
 
 it('keeps unresolved streams visible without inventing a fee', () => {

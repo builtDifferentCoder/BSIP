@@ -2,6 +2,7 @@ import { redirect } from 'next/navigation';
 import { Card } from '@/components/ui';
 import { candidateHeaders, categoryHeaders, reportFilters, type ReportName } from '@/features/admin/reports';
 import { ReportFilters } from '@/features/admin/ReportFilters';
+import { TemplateDownloads } from '@/features/admin/TemplateDownloads';
 import { getAdminSession } from '@/server/admin-auth/session';
 import { loadReports } from '@/server/admin/reports';
 
@@ -23,15 +24,16 @@ export default async function ReportsPage({ searchParams }: {
   }
 
   return <ReportFilters filters={filters}>
+    <TemplateDownloads filters={filters} />
     <Card>
-      {download('centres', 'Applications by test centre')}
-      <p className="muted">Verified payments are in brackets. Each submitted candidate counts once per centre and once
+      {download('centres', summary.title)}
+      <p className="muted">Verified payments are in brackets. Each submitted candidate counts once per city and once
         in each selected category. ATC posts count under ATS.</p>
-      <div className="admin-table"><table className="acad" aria-label="Applications by test centre">
+      <div className="admin-table"><table className="acad" aria-label={summary.title}>
         <thead><tr>{summary.headers.map(label => <th key={label} scope="col">{label}</th>)}</tr></thead>
-        <tbody>{summary.rows.map(([centre, ...cells]) => <tr key={centre}>
-          <th scope="row">{centre}</th>
-          {cells.map((value, index) => <td key={summary.headers[index + 1]}>{value}</td>)}
+        <tbody>{summary.rows.map(([city, centre, ...cells], rowIndex) => <tr key={rowIndex}>
+          <th scope="row">{city}</th><td>{centre}</td>
+          {cells.map((value, index) => <td key={summary.headers[index + 2]}>{centre ? value : <strong>{value}</strong>}</td>)}
         </tr>)}</tbody>
       </table></div>
     </Card>
