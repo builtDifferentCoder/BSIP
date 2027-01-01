@@ -48,6 +48,7 @@ function request(path: string, input?: object) {
 }
 
 it('separates sessions, protects every admin route and audits successful staff actions', async () => {
+  vi.stubEnv('CANDIDATE_REGISTRATION_OPEN', 'true');
   vi.stubEnv('JWT_SECRET', 'isolated-candidate-tests-secret-123');
   vi.stubEnv('ADMIN_JWT_SECRET', 'isolated-staff-tests-secret-456789');
   vi.stubEnv('BCRYPT_ROUNDS', '4');

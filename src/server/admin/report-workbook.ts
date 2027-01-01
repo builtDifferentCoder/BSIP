@@ -2,7 +2,8 @@ import 'server-only';
 import { PassThrough } from 'node:stream';
 import { buffer } from 'node:stream/consumers';
 import ExcelJS from 'exceljs';
-import { centreGroups, csvCell, templateSheets, type CandidateLayout, type TemplateFile, matchApplication, reportPostLabels, reportScope, type ApplicationRow, type Filters } from '@/features/admin/reports';
+import { centreGroups, csvCell, templateSheets, type CandidateLayout, type TemplateFile, matchApplication,
+  reportingCentre, reportPostLabels, reportScope, type ApplicationRow, type Filters } from '@/features/admin/reports';
 import { feeCategories } from '@/features/application/logic/fees';
 import { totalFee } from '@/features/application/logic/derive';
 import { formatCnic } from '@/features/application/schema/cnic';
@@ -12,8 +13,6 @@ import { contactCells, contactHeaders, contactsCsv } from './report-contacts';
 
 const centreNames = ['Karachi', 'Sukkur', 'Multan', 'Lahore', 'Islamabad / Rawalpindi', 'Peshwar'];
 const tagging = centreGroups.flatMap(([centre, cities]) => cities.map(city => [city, centre]));
-const cityMap = new Map<string, string>(tagging.map(([city, centre]) => [city,
-  centre === 'Sukkar' ? 'Sukkur' : centre === 'Islamabad/Rawalpindi' ? 'Islamabad / Rawalpindi' : centre]));
 
 export function templatePeople(rows: (ApplicationRow & { email: string; voucherNo: string | null })[], filters: Filters) {
   const scope = reportScope(filters);
@@ -23,7 +22,7 @@ export function templatePeople(rows: (ApplicationRow & { email: string; voucherN
     if (!match) return [];
     return [{
       name: row.name, mobile: row.mobile, email: row.email, city: match.centre,
-      centre: cityMap.get(match.centre) ?? 'Unmapped', posts: reportPostLabels(match),
+      centre: reportingCentre(match.centre), posts: reportPostLabels(match),
       postCategories: match.applied.map(key => match.allLines.filter(line => line.posts.includes(key)).map(line => line.category)),
       cnic: row.cnic, voucher: row.voucherNo, submitted: portalDate(row.submittedAt),
       fee: totalFee(match.applied, row.fee, match.streams),

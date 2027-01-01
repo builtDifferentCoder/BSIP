@@ -24,6 +24,14 @@ export default async function ReportsPage({ searchParams }: {
   }
 
   return <ReportFilters filters={filters}>
+    <Card>
+      <div className="admin-controls">
+        <h2>Eligibility review</h2>
+        <a className="btn btn-primary" download href="/api/admin/reports/eligibility">Download all submitted candidates (CSV)</a>
+      </div>
+      <p className="muted">One row per submitted candidate across all payment statuses. This download ignores the filters above.
+        It includes full CNICs, date of birth, age, domicile, quota, qualifications and experience. Keep the file private.</p>
+    </Card>
     <TemplateDownloads filters={filters} />
     <Card>
       {download('centres', summary.title)}

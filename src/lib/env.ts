@@ -255,6 +255,10 @@ function duration(defaultValue: string) {
   }).pipe(z.number().int().positive());
 }
 
+export function candidateRegistrationOpen() {
+  return process.env.CANDIDATE_REGISTRATION_OPEN === 'true';
+}
+
 export function loadAuthEnv() {
   return readEnv(z.object({
     JWT_SECRET: z.string().min(32),

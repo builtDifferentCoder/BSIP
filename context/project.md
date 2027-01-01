@@ -4,7 +4,7 @@ The Bureau of Aircraft Safety Investigation Pakistan (BASIP) is recruiting for 1
 
 | Role | Permissions |
 |---|---|
-| `user` | Create an account with a CNIC, mobile number and contact email, sign in with CNIC and password, save and resume an application, submit, edit permitted fields and upload the payment receipt. Candidates create their own accounts. |
+| `user` | Registered candidates sign in with CNIC and password, save and resume an application, submit, edit permitted fields and upload the payment receipt. New registration is closed by default. |
 | `admin` | NTAS staff sign in with email and password at `/admin/login`. The seed creates the first admin. A signed-in admin can add another admin. |
 
 ## Admin flow
@@ -13,7 +13,9 @@ Sign in → review or download dashboard statistics → filter applicants → in
 
 ## Candidate flow
 
-Sign up or log in → `/apply` → complete four application pages with Save & Continue and automatic local backup → Review → Check My Eligibility → Declaration & Submit → voucher issued → voucher preview → Download PDF → pay outside the website → upload the transaction receipt → voucher becomes `unverified`. An admin can mark it `verified` or `rejected`.
+When registration is closed, the homepage and login card explain that registered candidates retain access. The login card omits the account creation link. Old signup links lead to login with any safe destination preserved. Existing sessions, password recovery, application records, vouchers and admin access remain available under their usual rules.
+
+Log in (or sign up when open) → `/apply` → complete four application pages with Save & Continue and automatic local backup → Review → Check My Eligibility → Declaration & Submit → voucher issued → voucher preview → Download PDF → pay outside the website → upload the transaction receipt → voucher becomes `unverified`. An admin can mark it `verified` or `rejected`.
 
 The form uses the CNIC from the account. The dashboard masks the middle seven digits. Each user can have one application, which can cover several posts. Authentication is required to see the form, including any style-guide preview that renders it, and to save or submit. Drafts are editable in full. After submission, fields listed in [the backend lock contract](backend.md#d-fields-locked-after-submission) are read-only. Other fields can still be updated if the application remains valid and eligible.
 

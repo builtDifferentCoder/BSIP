@@ -66,7 +66,7 @@ Use shared Zod schemas for JSON inputs. Errors have the shape `{ error: { code, 
 
 | Method and route | Contract |
 |---|---|
-| `POST /api/auth/signup` | Register full name, CNIC, mobile number, email and password, then start a session. Duplicate CNIC or email returns 409. |
+| `POST /api/auth/signup` | Closed by default. Same-origin requests return 403 `REGISTRATION_CLOSED` before reading registration fields or accessing the database. When explicitly open, register the candidate and start a session. Duplicate CNIC or email returns 409. |
 | `POST /api/auth/login` | Accept `{ cnic, password }`, enforce the CNIC/IP throttle and start a session. Invalid credentials return the same generic message. |
 | `POST /api/auth/logout` | Clear the session cookie. |
 | `GET /api/auth/me` | Read the current session and user. |
@@ -162,6 +162,8 @@ After commit, R2 removal is attempted. Files the provider could not remove stay 
 The staff-only POST `/api/admin/vouchers/[voucherId]/verify` accepts an empty JSON object and the POST `/api/admin/vouchers/[voucherId]/reject` requires a `reasonCode` from the same list as applicant deletion, with a trimmed 10–500 character `reasonText` only and always with `OTHER`. Any other body returns 422. Both require a matching origin and conditionally update only `unverified` vouchers. The voucher stores the option label, or only the written text for `OTHER`. The `voucher.reject` audit entry records the `reasonCode` and the stored text. POST `/api/admin/vouchers/[voucherId]/verify-rejected` accepts an empty JSON object, requires a matching origin and conditionally verifies only `rejected` vouchers. It records the verifier and timestamp and audits `voucher.verify_rejected` in the same transaction. A voucher in the wrong state returns 409. Rejected vouchers retain their receipt fields, appear in their own admin tab and expose the reason to the candidate until verified. The rejection reason is retained for staff after verification. The admin PDF uses the candidate voucher view and renderer. Staff can open the signed PDF inline. The verification tile embeds a PDF on desktop.
 
 ### Admin reports
+
+The staff-only GET `/api/admin/reports/eligibility` downloads a UTF-8 CSV for manual review with one row per application with a submission timestamp. This export always includes all submitted candidates regardless of page filters or payment status. It includes unmasked identity and contact fields, date of birth, age at the configured closing date (otherwise the current portal date), domicile, quota, post requirements and streams, qualifications, licences, experience, skills, test location, document presence and voucher details. Numbered columns preserve every academic and job row. General, technical and investigation totals use the shared rules and remain separate from ATC duration. The export does not decide eligibility, change records or include storage keys or file URLs. The download is audited with the report name, submitted scope and row count.
 
 Excel downloads use frozen headers, filter controls, alternating row shading and wrapped text. Candidate sheets keep mobile and masked CNIC values as text, display each post on a separate line, and store the Pakistan submission day as an Excel date. Contact sheets hide unused template columns while retaining all 36 fields. Candidate CSV downloads use hyphenated mobile and CNIC values to preserve leading zeros and avoid scientific notation in Excel. Messaging CSVs retain international numbers and all template columns.
 

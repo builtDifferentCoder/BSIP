@@ -88,6 +88,13 @@ export const centreGroups = [
   ['Sukkar', ['Larkana', 'Nawabshah', 'Sukkur']],
 ] as const;
 
+export function reportingCentre(city: string) {
+  const group = centreGroups.find(([, cities]) => cities.some(label => label === city))?.[0];
+  if (group === 'Sukkar') return 'Sukkur';
+  if (group === 'Islamabad/Rawalpindi') return 'Islamabad / Rawalpindi';
+  return group ?? 'Unmapped';
+}
+
 type CityCounts = ReturnType<typeof centreCounts>;
 
 function centreSummary(cities: Map<string, CityCounts>, total: CityCounts, columns: string[]) {
@@ -134,7 +141,7 @@ export function matchApplication(row: ApplicationRow, scope: ReturnType<typeof r
   return { applied, streams, allLines, selected, centre, lines };
 }
 
-export function reportPostLabels({ applied, allLines }: NonNullable<ReturnType<typeof matchApplication>>) {
+export function reportPostLabels({ applied, allLines }: Pick<NonNullable<ReturnType<typeof matchApplication>>, 'applied' | 'allLines'>) {
   return applied.map(key => {
     const categories = allLines.filter(line => line.posts.includes(key)).map(line => line.category);
     const post = postFor(key);
