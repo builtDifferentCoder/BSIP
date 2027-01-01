@@ -1,5 +1,7 @@
 # Environment variables
 
+`CANDIDATE_REGISTRATION_OPEN` is server-only and defaults to false. Only the exact value `true` enables new candidate accounts. Restart development or rebuild and redeploy after changing it so the homepage and API agree. Use an isolated environment with registration enabled for browser tests that create accounts.
+
 Only `src/lib/env.ts` reads environment variables. Server consumers import `serverEnv` through the guarded server entry point. Client components receive public configuration only. Copy `.env.example` to `.env.local` for local development. Keep credentials in local or deployment secrets and out of source control. Use the Neon `dev` branch for development and a separate `test` branch for tests and test migrations. Keep the pooled and direct connection strings for each branch in the corresponding environment. Configure the private bucket and its browser CORS origins using the [R2 setup guide](../docs/r2-setup.md).
 
 The example's BANK_* values specify the approved Askari Bank receiving account. The branch name is optional and is hidden on vouchers when blank.

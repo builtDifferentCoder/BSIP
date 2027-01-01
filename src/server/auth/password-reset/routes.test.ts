@@ -42,6 +42,7 @@ const expired = { error: { code: 'RESET_EXPIRED', message: 'Your reset session h
 beforeAll(() => migrateTemporaryPostgres(pg), 60_000);
 afterAll(() => pg.close());
 beforeEach(async () => {
+  vi.stubEnv('CANDIDATE_REGISTRATION_OPEN', 'true');
   await pg.exec('TRUNCATE password_reset_attempts, users, login_attempts, admins, admin_login_attempts CASCADE');
   cookies.clear();
   for (const [key, value] of Object.entries({

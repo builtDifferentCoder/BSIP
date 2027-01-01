@@ -8,11 +8,14 @@ import { Button, Card, Result, TextField } from '@/components/ui';
 import { loginSchema, signupSchema } from '@/features/application/schema/auth';
 import { formatCnic } from '@/features/application/schema/cnic';
 import type { AuthError } from '@/features/auth/types';
+import { registrationClosedMessage } from '@/features/auth/registration';
 
 type Fields = { cnic: string; mobile?: string; email?: string; password: string; fullName?: string; confirmPassword?: string };
 const fieldNames = ['cnic', 'mobile', 'email', 'password', 'fullName', 'confirmPassword'] as const;
 
-export function AuthForm({ mode, next, passwordReset = false }: { mode: 'login' | 'signup'; next: string | null; passwordReset?: boolean }) {
+export function AuthForm({ mode, next, registrationOpen, passwordReset = false }: {
+  mode: 'login' | 'signup'; next: string | null; registrationOpen: boolean; passwordReset?: boolean;
+}) {
   const signup = mode === 'signup';
   const title = signup ? 'Create account' : 'Log in';
   const pending = useRef(false);
@@ -72,8 +75,9 @@ export function AuthForm({ mode, next, passwordReset = false }: { mode: 'login' 
           <>An account with this CNIC already exists. <Link href={alternate}>Log in instead.</Link></> : errors.root.message}</Result>}
         <Button type="submit" disabled={isSubmitting}>{isSubmitting ? 'Please wait…' : title}</Button>
       </form>
-      <p className="muted">{signup ? 'Already have an account? ' : "Don't have an account? "}
-        <Link href={alternate}>{signup ? 'Log in' : 'Create one'}</Link></p>
+      {registrationOpen ? <p className="muted">{signup ? 'Already have an account? ' : "Don't have an account? "}
+        <Link href={alternate}>{signup ? 'Log in' : 'Create one'}</Link></p> :
+        <p className="muted">{registrationClosedMessage}</p>}
     </Card>
   );
 }

@@ -5,7 +5,8 @@ import Link from 'next/link';
 import { buttonClass } from '@/components/ui';
 import { newspaperNotices } from '@/config/newspapers';
 import { site } from '@/config/site';
-import { isDevelopment } from '@/lib/env';
+import { candidateRegistrationOpen, isDevelopment } from '@/lib/env';
+import { registrationClosedMessage } from '@/features/auth/registration';
 import { VisitCounter } from './visit-counter';
 
 const organisation = `${site.organisation} (${site.organisationShort})`;
@@ -32,7 +33,9 @@ export default function Home() {
       <tbody>
         <tr>
           <td colSpan={2} className="landing-disclaimer">
-            <p>Submit your application form online. Only online filled application forms will be entertained. Handwritten forms will not be entertained.</p>
+            <p>{candidateRegistrationOpen()
+              ? 'Submit your application form online. Only online filled application forms will be entertained. Handwritten forms will not be entertained.'
+              : registrationClosedMessage}</p>
             <p><span aria-hidden="true">☎ </span>Helpline: <a href={phoneLink}>{site.queriesPhone}</a></p>
           </td>
         </tr>
